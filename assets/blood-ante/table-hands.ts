@@ -144,17 +144,31 @@ export function tableIntroHands(
         from: hands.map((hand) => [hand.pos[0], hand.pos[1], hand.pos[2]] as Vector),
       };
     },
-    handleItem(item:ItemId,pos:Vector,t:number,tilt:number){
+    /**
+     * 兼容层 `ItemActions.pose` 的双手跟随：右手握在道具的 `grip.offset` 上，
+     * 左手托在 `support.offset` 上；`reach` 是 0→1 的到位进度（起手 × 未收尾）。
+     * 位置是世界坐标（动作根已抬到桌面），双手仍挂在牌桌根下。
+     */
+    handleItem(item:ItemId,grip:Vector,support:Vector,reach:number){
       const spec=ITEM_ACTION_SPECS[item];
-      const grip=easeOutCubic(Math.min(1,t*7,(1-t)*6));
+      if(reach<=0){
+        // 动作未起手或已收尾：双手回到静止位，不打断在途滑回
+        for(const hand of hands){
+          const rest=introHandRest(hand.side);
+          hand.pos=[rest[0],rest[1],rest[2]];
+          hand.quat=flatRotation(0,hand.side*.08);
+          world.set(hand.entity,Transform,{pos:hand.pos,quat:hand.quat,scale:hand.scale}).unwrap();
+        }
+        return;
+      }
       for(const hand of hands){
         const right=hand.side>0;
-        const offset=right?spec.grip.offset:spec.support.offset;
+        const point=right?grip:support;
         const rot=right?spec.rightRotation:spec.leftRotation;
         const rest=introHandRest(hand.side);
-        const point=rest.map((v,i)=>v+(pos[i]!+offset[i]!-v)*grip) as Mutable;
-        world.set(hand.entity,Transform,{pos:point,
-          quat:flatRotation((rot[0]+tilt)*grip,hand.side*.08*(1-grip)+rot[1]*grip)}).unwrap();
+        const at=rest.map((v,i)=>v+(point[i]!-v)*reach) as Mutable;
+        world.set(hand.entity,Transform,{pos:at,
+          quat:flatRotation(rot[0]*reach,hand.side*.08*(1-reach)+rot[1]*reach)}).unwrap();
       }
     },
     reach(){reach=.001},

@@ -4,6 +4,35 @@
 
 本机试玩 http://127.0.0.1:4174/?seed=909 ，若服务已停，从主工程运行 node artifacts/item-wiring/serve.mjs dist 4174。以 006 最新增量覆盖历史快照。
 
+## 2026-12-13 · 技术协作者第三批（#46 道具使用演出）
+
+分支 dev/engineering，基线 5bd46a3（第二批）。原版对照 `Nishikata99/qoder-game` main 45b0c8a，只读，未提交进移植仓库。改动：新增 `assets/blood-ante/item-actions.ts`、`assets/blood-ante/item-action-geometry.ts`；修改 `probe.pack.ts`、`table-camera.ts`、`table-hands.ts`、`table-props.ts`、`__tests__/item-motion.test.ts`。
+
+八件道具的分项部件、手势、特写机位与残留物按原版 `ItemActions.ts` 的 `setup` / `pose` 补齐：锯子（程序化锯片 + 断料，结算留断管与切痕）、重锤（枪管工件 + 冲击环）、放大镜（枪管工件 + 手部微颤）、镇定剂（针帽 + 针孔，推药时活塞与药液同步后退）、手铐（被铐手腕 + 袖筒，CuffB 扣合，残留留在腕上）、护心镜（脉冲环外扩后收到桌角）、借据（Canvas 借据纸 + 签名 + 钢笔 / 印章两段）、手套（纯轨迹）。`table-camera.ts` 新增一次性取景 `frame()`（对齐兼容层 `setCameraFraming`），玩家侧专用。
+
+接手后看图验收发现并修掉两处真 bug：
+
+- **重锤没有特写也没有冲击环**。`create2dRingGeometry({kind:'annulus',…}, 0)` 用法错误：该 API 收「闭合形状 + 内缩厚度」并明确拒绝 `annulus`，返回 `Result` 错误后 `.unwrap()` 抛错，`start()` 在 `host.focus()` 之前中断——动作照播、双手照跟，特写机位与冲击环一起静默消失。改为 `create2dRingGeometry({kind:'circle', radius: 0.035}, 0.009, 24)`。
+- **镇定剂药液变成盖住半个画面的白块**。`pose()` 对 `SerumFluid` 写绝对 `scale: [1, 1, z]`，覆盖了导入模型的归一化缩放；原版只改 `scale.z`。改为按基准缩放相乘，活塞 / 药液基准改为每次演出重记。
+
+这两处都是「只有实机看图才会暴露」的问题：前者让特写静默消失，后者把部件放大到遮住画面。几何工厂抽成 `item-action-geometry.ts` 并加单测（逐个断言工厂返回 `ok`），把前一类挡在单测里。另补一处对照差异：手铐袖筒颜色原版按层换色，原生写死，已按层接线。
+
+验证：真实 Chrome（ANGLE D3D11，RTX 4060 Laptop），4174，seed 909，正常输入，未注入状态、未改存档、未跳关。类型检查退出 0，17 文件 150 测试通过，单次完整构建退出 0，140 产物 58,262,863 字节。最终构建实机七件可达道具全部用到（镇定剂、锯子、借据、放大镜、护心镜、手铐、重锤），异常 0、失败请求 0、控制台 0（页面侧）；第一批 29 项回归 29/29 通过。
+
+- 镇定剂需要「生命未满」，seed 909 下玩家全程满血、规则拒绝使用。脚本让玩家先对自己开枪（放大镜揭示实弹时按揭示来，否则盲开；真实点击，未注入状态）再使用。
+- 快效果靠 CDP 录屏确认：单张截图要 250ms，拍不到冲击环 1.3–1.75s 的闪现窗口。
+- 最终构建这一轮用满脚本 18 分钟时限，停在第三层第 7 回合，未跑到通关；三层通关在前两轮构建上验过，最终胜利留给负责人。
+
+待验与遗留：
+
+- #46 仍是部分：手套本局补给未出现，演出未实机验证；镇定剂的活塞 / 药液后退与针孔未逐帧定量核对。
+- #27 手套：取消重选与窃取成功一致；失败归位不一致（原版 `useItem` 返回 false 时保持选择态，原生无条件退出）；原版「对手可偷道具红光脉冲」未移植。按约束只记录，未改规则与 AI。
+- #28 两段式选择：**3D 点击全部失效**。引擎 `rayAabbIntersects` 对射线起点在包围盒内返回 `tmin: 0`，`pick()` 取最近，房间网格包围盒包含相机，每次都赢过枪与血袋架（探针 97 次点击零成功）。玩家只能走 HUD 按钮。按约束本批只记录；修法是给两段式选择做定向射线测试，不用引擎 `pick()`。
+- 场景代码跑在 Worker 里，页面级 CDP 收不到它的控制台与异常，历次报告的「控制台 0」只覆盖页面侧。
+- 原版 `ActionHand` 逐顶点弯指未移植；被铐手腕只有袖筒、没有对手手模；`tameProp` 材质压暗无对应通道。
+- 未验听；本机 Node v24.22.2（COLLABORATION 记录的已验证环境为 26.13.1），构建产物哈希与 b456b 记录值不一致。
+- 证据在 `artifacts/visual-baseline/native/batch3-items-final-3/`、`batch3-items-final-2/`、`batch3-pick-probe-1/`、`batch3-regress-2/`；`artifacts/` 被 gitignore，未随仓库交付。
+
 ## 2026-12-13 · 技术协作者第二批（#12 腿部、#49 链条）
 
 分支 dev/engineering，基线 de373a8（第一批）。原版对照仓库 `Nishikata99/qoder-game` main `45b0c8a`，只读，未提交进移植仓库。改动：新增 `assets/blood-ante/boss-legs.ts`；修改 `assets/blood-ante/table-stage.ts` 与 `assets/blood-ante/probe.pack.ts`。

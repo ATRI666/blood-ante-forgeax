@@ -272,6 +272,18 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
     resetShot(seconds = 0.9): boolean {
       return begin('table', seconds);
     },
+    /**
+     * 兼容层 `setCameraFraming`（SceneManager.ts:2519-2530）：绕过机位表直接落一段一次性取景，
+     * 收尾由 `setShot('table')` 回位。道具特写用。
+     */
+    frame(target: { readonly position: Vector; readonly lookAt: Vector; readonly fov: number }, seconds: number) {
+      from = base;
+      to = target;
+      duration = Math.max(0.001, seconds);
+      blend = 0;
+      realtime = false;
+      startedAt = null;
+    },
     /** 立即落位，不做混合：走廊进牌桌这类硬切用。 */
     snap(next: CameraShot): boolean {
       const framing = shotFraming(next, focus);

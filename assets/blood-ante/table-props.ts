@@ -269,6 +269,8 @@ export type ItemModelInstantiate = (item: ItemId, parent: EntityHandle) => Entit
 export interface ItemModel {
   /** 姿态层（兼容层 `group`）：只负责槽位位置、朝向与落格缩放。 */
   readonly group: EntityHandle;
+  /** 把姿态层从父节点摘下，交给别处接管（道具演出）；调用方负责最终销毁。 */
+  detach(): void;
   dispose(): void;
 }
 
@@ -346,6 +348,9 @@ export function spawnItemModel(
 
   return {
     group,
+    detach() {
+      world.set(group, ChildOf, { parent: null }).unwrap();
+    },
     dispose() {
       worldDespawnScene(world, model).unwrap();
       world.despawn(content).unwrap();
@@ -408,6 +413,7 @@ export function tableItemGrid(
   parent: EntityHandle,
   instantiate?: ItemModelInstantiate,
   handMotion?:(item:ItemId,pos:Vector,t:number,tilt:number)=>void,
+  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number)=>void,
 ) {
   const kit = propKit(world, assets);
   type Slot = { readonly actor: ActorId; readonly index: number };
@@ -453,6 +459,8 @@ export function tableItemGrid(
   const actions:{entry:GridEntry;actor:ActorId;time:number;target?:Vector}[]=[];
   const waiters:(()=>void)[]=[];
   const held=new Set<GridEntry>();
+  /** 外部动作模块的空闲判定（道具演出进行中返回 false） */
+  let externalIdle: (() => boolean) | null = null;
   function clearActions(){
     for(const action of actions.splice(0)) action.entry.model.dispose();
     for(const done of waiters.splice(0)) done();
@@ -474,6 +482,10 @@ export function tableItemGrid(
     setHover(slot: Slot | null) {
       hovered = slot ? [...entries.values()].find(e => e.actor === slot.actor && e.index === slot.index) : undefined;
     },
+    /**
+     * 兼容层 `playItemUse`（SceneManager.ts:2475-2499）：把槽位里的道具交出去播特写。
+     * 动作本体在 `item-actions.ts`（兼容层 `ItemActions`），这里只负责腾出槽位。
+     */
     use(actor: ActorId, item: ItemId, state:GameSnapshot) {
       const take=(owner:ActorId,id:ItemId)=>{
         const entry=[...entries.values()].find(e=>e.actor===owner && e.item===id);
@@ -487,12 +499,30 @@ export function tableItemGrid(
       const other=actor==='player'?'boss':'player';
       const stolen=item==='gloves' ? removedItem([...entries.values()].filter(e=>e.actor===other).map(e=>e.item),state[other].items) : undefined;
       const victim=stolen ? take(other,stolen) : undefined;
-      if(source) actions.push({entry:source,actor,time:0,target:victim?.base});
+      // 手套偷走的那件跟着飞向使用方（兼容层 `ItemActions` 只演手套本体）
       if(victim) actions.push({entry:victim,actor,time:-ITEM_ACTION_SPECS.gloves.timings.contact});
+      if(source){
+        const from=source.base;
+        source.model.detach();
+        onUse?.(actor,item,source.model.group,from,state.round,state.levelIndex);
+      }
     },
+    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
+    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
     waitForAction() {
-      if(!actions.length) return new Promise<void>(resolve=>setTimeout(resolve,460));
-      return new Promise<void>(resolve=>waiters.push(resolve));
+      const pending = !actions.length
+        ? new Promise<void>(resolve=>setTimeout(resolve,460))
+        : new Promise<void>(resolve=>waiters.push(resolve));
+      if(!externalIdle) return pending;
+      // 兼容层 `whenReady()`：动作播完才放行，轮询到空闲为止
+      return pending.then(()=>new Promise<void>(resolve=>{
+        const poll=()=>{ if(externalIdle?.()) resolve(); else setTimeout(poll,16); };
+        poll();
+      }));
+    },
+    /** 外部动作模块的空闲判定；未接时闸门只等被偷道具。 */
+    setExternalIdle(check: (() => boolean) | null) {
+      externalIdle = check;
     },
     hideGrant(actor:ActorId,ids:readonly ItemId[]) {
       const group=[...entries.values()].filter(e=>e.actor===actor);
