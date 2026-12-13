@@ -382,7 +382,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
         const result=world.get(heads[0]!.entity,GlobalTransform);
         if(!result.ok)return null;
         const m=result.value.world;
-        return [m[12]!,m[13]!+.1,m[14]!];
+        if (cameraFocus.chapterIndex !== 2) return [m[12]!,m[13]!,m[14]!];
+        // SceneManager.bossHead: transform the local face focus with the inverted head bone.
+        return [
+          m[12]! + .11*m[4]! + .13*m[8]!,
+          m[13]! + .11*m[5]! + .13*m[9]!,
+          m[14]! + .11*m[6]! + .13*m[10]!,
+        ];
       };
       const seam=world.spawn({component:Transform,data:{pos:[0,1.87,-2.96]}},
         {component:PointLight,data:{color:linearColor(0xffbf77),range:2.4,intensity:0}},tableParent).unwrap();
