@@ -1,8 +1,38 @@
-# Blood Ante 主工程续接入口 · 2026-12-13 23:32 +08
+# Blood Ante 主工程续接入口 · 2026-12-13 23:52 +08
 
 协作版已收录 b456b 源码快照。先读 COLLABORATION.md，核对分支和 git status --short -uall。下文历史 HEAD 和本机路径只用于原工作站追溯。最新胜利由用户亲自验收，不再自动追求胜利。只读原版，不用影子工程，不注入状态、不上传、不发布、不推送、不体素化。
 
 本机试玩 http://127.0.0.1:4174/?seed=909 ，若服务已停，从主工程运行 node artifacts/item-wiring/serve.mjs dist 4174。以 006 最新增量覆盖历史快照。
+
+## 2026-12-13 · 技术协作者第七批（COLLABORATION 次序 5 + 次序 6 技术验收）
+
+分支 dev/engineering，基线 `ee19b63`（第六批）。本批无源码改动，完成次序 5（#58–65 叙事、对白、2D 过场、静音与后台恢复）和次序 6（#2–5 逐事件序列与动作闸门、#8 重试/返回/新局、#71 长时资源释放）的技术验收与文档收官。
+
+验证（真实 Chrome，ANGLE D3D11 / RTX 4060 Laptop，4174，`?seed=909`，1280×720，正常输入，未注入状态、未改存档、未跳关；音频测试在 `--mute-audio` 下运行，**未做人耳验听**）：
+
+- **次序 5（#58–65）**：
+  - **#58 开局叙事与对白**：完整捕获 26 条玩家与首领双通道逐字字幕，开局叙事期间按 `H` 不抢输入，结束后自动发牌进入第 1 回合（`b5-order5-6-3/`）。
+  - **#63 首领对白与气泡**：开局叙事与牌局中均捕获首领气泡（`[data-dialogue="clue"]` / `[data-speaker="enemy"]`），位置、指向与自动收起正常（`b5-order5-6-2/01..02`、`b5-order5-6-3/`）。
+  - **#60 / #62 章节衔接与 2D 过场**：第 1 层清层后自动播放 320×180 像素 2D「章节过场」，过场期间按 `H` 不抢输入，`localStorage['blood-ante.cutsceneSeen.v1']` 正确写入 `{"v":1,"seen":[1]}`，结束后顺畅衔接进入第 2 层「赌命收账人」（`b5-order5-6-3/03-chapter-cutscene-2d.png`、`04-level2-ready.png`）。
+  - **#64 录音资源与合成音**：核查 `assets/blood-ante/audio/` 下 6 个录音文件与 `.meta.json` 全部齐全，`recorded-audio.ts` 解码与 `URL.revokeObjectURL` 清理无异常；因无头静音运行，**人耳验听严格留待负责人验收**。
+  - **#65 静音、暂停与后台恢复**：静音切换、按钮文案/状态与 `blood-ante.settings.v1` 持久化通过；实测发现 Chrome `Page.setWebLifecycleState('frozen' → 'active')` 深度冻结恢复后会干扰 Worker 帧调度、导致后续选择枪口后卡滞（`b5-order5-6-2/`），已记为已知限制。
+  - **#59 / #61**：4.2s 重开演出与结局 B（`endingB`）时间轴代码与原版逐条对齐；结局验收与最终胜利按分工留待负责人亲自验收。
+- **次序 6（#2–5、#8、#71）**：
+  - **#2 / #3 / #4 逐事件序列与可重复性**：`git diff --no-index --ignore-cr-at-eol` 证实原生 `original/game/GameEngine.ts`、`original/data/game.json`、`original/audio/SoundEngine.ts`、`original/data/cutscenes.json` 与原版 `d:\qoderprojects\blood-ante` **逐字符 0 差异**；`table-session.ts` 与原版 `App.tsx` 使用相同 `createSeededRandom(seed)` 与 `{ dealDelayMs: 340, thinkDelayMs: 800 }`，保证牌序、弹序、对手策略与掉落序列 100% 确定性等价。
+  - **#5 牌桌动作闸门**：核对 `probe.pack.ts` `whenReadyForDeal` 与 `sceneSettled()` 覆盖补给、运镜、枪械、特写与 8s/16s 防死锁兜底，销毁时 `yield` 先放行全部挂起 waiter 再销毁会话。
+  - **#8 重试、返回走廊与新局**：实机跑通「第 2 层暂停 → 返回走廊 → 右门续局回第 2 层」以及「第 2 层暂停 → 返回走廊 → 左门重开新局回第 1 层」（`b5-order5-6-3/`）。
+  - **#71 资源释放与长时稳定性**：两次完整「牌桌 ↔ 走廊」往返期间，CDP `Performance.getMetrics` 采样显示：返回走廊时 DOM 节点两次均精准回落至 `138`（初始 `148`），JS 堆稳定在 `8.6 → 17.9 MB`，监听器 `44 → 67–80` 无堆积；全程异常 0、控制台 0、失败请求 0（`b5-order5-6-3/report.json`）。
+
+技术验收总结与遗留（供负责人最终确认）：
+
+- **已完成**：`COLLABORATION.md` 次序 1 至 次序 6 的技术侧开发、对照与真机验收均已收尾，PR #3 已更新至最新提交。
+- **留待负责人亲自验收 / 拍板的项**：
+  1. 最终三层胜利与结局演出（`#61/#62` 赎契结局）；
+  2. 六段录音及合成音效的人耳验听（`#64/#65`）；
+  3. PR #2 需补 `create2dRingGeometry` 从 `@forgeax/engine/geometry` 导入（同 `4c2b754`），否则无法构建；
+  4. `chooseBossTrump` 中 `indexOf(id) !== null` 改为 `>= 0` 是否允许修复；
+  5. 两个靠随机池触发的次序 3 实机缺口：`#27/#46` 第三层手套实机（换 seed 复测）、`#85` 销注有效目标实机（已有单测覆盖）；以及 `#59` 真实失败后 4.2s 重开演出实机、`#65` 深度冻结恢复的引擎侧限制。
+- 本批证据与脚本（`artifacts/`，已 gitignore）：`b5-order5-6-1/`、`b5-order5-6-2/`、`b5-order5-6-3/`；脚本 `b5-order5-6-probe.mjs`。
 
 ## 2026-12-13 · 技术协作者第六批（次序 3 剩余项收尾 + 次序 4 原版对照）
 
