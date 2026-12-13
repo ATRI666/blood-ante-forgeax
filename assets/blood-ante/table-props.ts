@@ -2,6 +2,7 @@ import { ITEM_ACTION_SPECS } from './item-action-config.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import {
+  create2dRingGeometry,
   createBoxGeometry,
   createCylinderGeometry,
   createSphereGeometry,
@@ -461,6 +462,17 @@ export function tableItemGrid(
   const held=new Set<GridEntry>();
   /** 外部动作模块的空闲判定（道具演出进行中返回 false） */
   let externalIdle: (() => boolean) | null = null;
+  /**
+   * 手套选目标脉冲（兼容层 SceneManager.ts:4461-4470）：对手可偷的道具发红光。
+   * 兼容层是逐实例给道具材质加红色自发光；原生导入材质全实例共享，不能逐实例改，
+   * 所以改在可偷道具脚下铺一圈加色红环，节奏与兼容层一致（5 rad/s）。
+   */
+  let stealHint = false;
+  let hintClock = 0;
+  const hintRings = new Map<string, EntityHandle>();
+  const hintMesh = kit.mesh(create2dRingGeometry({ kind: 'circle', radius: 0.17 }, 0.028, 40).unwrap());
+  const hintMaterial = kit.material(Materials.unlit([...linearColor(0x6f2010), 1], { blendMode: 'additive' }));
+  const hintQuat = asQuat(quat.fromEuler(quat.create(), -Math.PI / 2, 0, 0, 'XYZ'));
   function clearActions(){
     for(const action of actions.splice(0)) action.entry.model.dispose();
     for(const done of waiters.splice(0)) done();
@@ -481,6 +493,10 @@ export function tableItemGrid(
   return {
     setHover(slot: Slot | null) {
       hovered = slot ? [...entries.values()].find(e => e.actor === slot.actor && e.index === slot.index) : undefined;
+    },
+    /** 手套选目标：对手可偷道具脚下的脉冲红环开关 */
+    setStealHint(active: boolean) {
+      stealHint = active;
     },
     /**
      * 兼容层 `playItemUse`（SceneManager.ts:2475-2499）：把槽位里的道具交出去播特写。
@@ -647,6 +663,37 @@ export function tableItemGrid(
         write(entry);
         if (!entry.spawning && moveT >= 1) entry.settled = true;
       }
+      // 手套选目标脉冲：按当前条目对齐红环（对手的非手套道具），并按兼容层的节奏脉动
+      hintClock += delta;
+      if (stealHint || hintRings.size) {
+        const wanted = new Set<string>();
+        if (stealHint) {
+          for (const entry of entries.values()) {
+            if (entry.actor !== 'boss' || entry.item === 'gloves' || held.has(entry)) continue;
+            wanted.add(entry.key);
+            let ring = hintRings.get(entry.key);
+            if (ring === undefined) {
+              ring = world.spawn(
+                { component: ChildOf, data: { parent: itemRoot } },
+                { component: Transform, data: { pos: [entry.base[0], entry.base[1] + 0.008, entry.base[2]], quat: hintQuat } },
+                { component: MeshFilter, data: { assetHandle: hintMesh } },
+                { component: MeshRenderer, data: { materials: [hintMaterial] } },
+              ).unwrap();
+              hintRings.set(entry.key, ring);
+            }
+            world.set(ring, Transform, { pos: [entry.base[0], entry.base[1] + 0.008, entry.base[2]] }).unwrap();
+          }
+        }
+        for (const [key, ring] of [...hintRings]) {
+          if (!wanted.has(key)) {
+            world.despawn(ring).unwrap();
+            hintRings.delete(key);
+          }
+        }
+        assets.update(hintMaterial, {
+          values: { baseColor: [...linearColor(0x6f2010), 0.5 + Math.sin(hintClock * 5) * 0.22] },
+        }).unwrap();
+      }
     },
     /** 全场 pick 可能首先命中包住相机的房间网格。只比较道具子网格和槽底的距离。 */
     pickSlot(pointerRay: ray.Ray): Slot | null {
@@ -680,6 +727,8 @@ export function tableItemGrid(
         entry.model.dispose();
       }
       clearActions();
+      for (const ring of hintRings.values()) world.despawn(ring).unwrap();
+      hintRings.clear();
       hovered = undefined;
       bases.clear();
       entries.clear();

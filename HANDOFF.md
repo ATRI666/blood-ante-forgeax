@@ -1,8 +1,28 @@
-# Blood Ante 主工程续接入口 · 2026-12-13 12:49 +08
+# Blood Ante 主工程续接入口 · 2026-12-13 20:19 +08
 
 协作版已收录 b456b 源码快照。先读 COLLABORATION.md，核对分支和 git status --short -uall。下文历史 HEAD 和本机路径只用于原工作站追溯。最新胜利由用户亲自验收，不再自动追求胜利。只读原版，不用影子工程，不注入状态、不上传、不发布、不推送、不体素化。
 
 本机试玩 http://127.0.0.1:4174/?seed=909 ，若服务已停，从主工程运行 node artifacts/item-wiring/serve.mjs dist 4174。以 006 最新增量覆盖历史快照。
+
+## 2026-12-13 · 技术协作者第四批（#27 手套选择态 / #28 两段式 3D 选择）
+
+分支 dev/engineering，基线 29476b5（第三批）。改动：`assets/blood-ante/probe.pack.ts`、`assets/blood-ante/table-props.ts`。
+
+**#28 两段式选择已修，并实机验证通过。** 根因在引擎 `pick()`：它取全场最近 AABB，而 `rayAabbIntersects` 对「射线起点在包围盒内」返回 `hit: true, tmin: 0`；牌桌机位在房间内部，包住相机的房间网格每次都赢过枪与血袋架（第三批探针 97 次点击零成功）。改法是不再走 `pick()`：新增 `hitsSubtree(pointerRay, root)`，与 `table-props` 的 `pickSlot` 同法（子树逐个 `MeshFilter` → 网格 AABB → `GlobalTransform` → `box3.transformBox3` → `ray.rayAabbIntersects`）；举枪后只测两个血袋架代理，没举枪时只测枪代理与枪模。实机（`batch3-pick-probe-2/`，ANGLE D3D11 / RTX 4060，正常输入，未注入状态）：两个回合都是 3D 点枪举枪、再点血袋架分别选定对手 (440,280) 与自己 (370,460)，流程推进到「处决」，异常 0、失败请求 0。
+
+**#27 手套选择态已按原版改完，但未实机验证（待验）。**
+
+- 失败归位：原版 `App.tsx:1141` 只在 `useItem` 返回 true 时退出选择态；原生原来点完对手道具就无条件 `setSteal(false)`。现改为偷取成功由引擎 `itemUsed` 事件确认后才退出，失败（引擎放回道具、不消耗手套）保持可重选。
+- 对手可偷道具红光脉冲：原版 `SceneManager.ts:4461-4470` 逐实例给道具材质加红色自发光（0x6f2010、5 rad/s）。原生导入材质全实例共享、不能逐实例改，改为在可偷道具脚下铺加色红环（`create2dRingGeometry({kind:'circle', radius: 0.17}, 0.028, 40)`，透明度 `0.5 + sin(t*5)*0.22`），由 `tableItemGrid.setStealHint(active)` 开关、选择态期间按条目对齐。
+- 未验证原因：手套在第三层才解锁（`LEVEL_UNLOCKS[2]`），`batch3-gloves-probe-1`（14 分钟）卡在第二层反复失败、没拿到手套；改造后的探针（会用别的道具求生存、预算 30 分钟）按负责人要求未再跑。代码已过类型检查、单测与构建，手套演出与红环观感仍属待验。
+
+验证（本次构建）：`tsc --noEmit` 退出 0；17 文件 150 测试通过；`forgeax project build` 退出 0，140 产物 58,267,997 字节。未重跑第一批 29 项回归与七件道具回归（本次只动两段式选择与手套选择态两条路径）。
+
+遗留：
+
+- `probe.pack.ts` 里的 `isDescendantOf`（约 1046 行）随 `pick()` 一起不再被使用，是死代码；为保持「已验证的构建 = 已提交的源码」本批未删。
+- #27 的手套演出、红环观感、失败保持与取消重选均待实机验证。
+- 证据在 `artifacts/visual-baseline/native/batch3-pick-probe-2/`（#28 修复后）、`batch3-gloves-probe-1/`（#27 未拿到手套的一轮）；`artifacts/` 被 gitignore，未随仓库交付。
 
 ## 2026-12-13 · 技术协作者第三批（#46 道具使用演出）
 
