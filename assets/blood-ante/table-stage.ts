@@ -85,6 +85,20 @@ function drawTallyList(ctx: OffscreenCanvasRenderingContext2D): void {
   ctx.strokeRect(w * 0.12, h * 0.76, w * 0.5, h * 0.13)
 }
 
+type V = readonly [number, number, number];
+type Q = readonly [number, number, number, number];
+
+/** 兼容层 `setFromUnitVectors(suspensionUp, direction)`，from 固定为 +Y。 */
+function alignUp(dir: V): Q {
+  const r = dir[1] + 1;
+  // from=(0,1,0) 且方向相反时 three.js 走退化分支，等价于绕 Z 转 180°。
+  if (r < 1e-6) return [0, 0, 1, 0];
+  const n = Math.hypot(dir[2], dir[0], r);
+  return [dir[2] / n, 0, -dir[0] / n, r / n];
+}
+const mulQ = ([x, y, z, w]: Q, [a, b, c, d]: Q): Q =>
+  [w * a + x * d + y * c - z * b, w * b + y * d + z * a - x * c, w * c + z * d + x * b - y * a, w * d - x * a - y * b - z * c];
+
 export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle){
   const kit=propKit(world,assets);
   const texture=paintedTexture(assets,256,384,drawTallyList);
@@ -101,21 +115,41 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
   const ring=kit.mesh(createTorusGeometry(.036,.009,6,10).unwrap());
   const chains=[-1,1].map(side=>({side,links:Array.from({length:34},(_,i)=>
     kit.spawn(suspension,ring,metal,{quat:flatRotation(0,i%2*Math.PI/2)}))}));
-  let lift=0;
+  let lift=0,weight=0,sway=0,poseY=0,poseZ=0;
+  let footOf:((side:number)=>V|null)|null=null;
   function show(entity:EntityHandle,visible:boolean){
     world.set(entity,Visibility,{state:visible?VisibilityStateValue.inherited:VisibilityStateValue.hidden}).unwrap();
   }
   return {
-    update(dt:number,third:boolean,hanging:boolean,t:number,y:number,z:number){
+    /** 注入脚部世界坐标（大腿骨骼 × 关节空间脚部点）；未注入时回退到旧的近似末端。 */
+    bindFeet(provider:(side:number)=>V|null){footOf=provider},
+    /** 只推进吊升与摆动，不动链环：链环要等 Boss 姿态与腿部骨骼写完再算，否则末端拖后一帧。 */
+    prepare(dt:number,third:boolean,hanging:boolean,t:number,y:number,z:number){
       lift+=((hanging?1.84:0)-lift)*Math.min(1,dt*3.5);
-      const weight=Math.max(0,(lift-.2)/1.64);
+      weight=Math.max(0,(lift-.2)/1.64);
       show(tally,third);show(suspension,lift>.02);
-      const sway=Math.sin(t*.59)*.045*weight;
-      if(lift>.02)for(const {side,links} of chains)links.forEach((entity,i)=>{
-        const p=(i+.5)/34;
-        world.set(entity,Transform,{pos:[side*(.42-.25*p)+sway*p,5.88+(y+lift+1.97-5.88)*p,-3.24+z*p]}).unwrap();
-      });
+      sway=Math.sin(t*.59)*.045*weight;
+      poseY=y;poseZ=z;
       return {weight,lift,sway};
+    },
+    /** 兼容层 updateSuspensionRig:5431-5447：锚点与脚部之间插值，链环朝向对齐链条方向并交替扭转。 */
+    updateChains(){
+      if(lift<=.02)return;
+      for(const {side,links} of chains){
+        const ax=side*.42,ay=5.88,az=-3.24;
+        const foot:V=footOf?.(side)??[side*.17+sway,poseY+lift+1.97,-3.24+poseZ];
+        const dx=foot[0]-ax,dy=foot[1]-ay,dz=foot[2]-az;
+        const len=Math.hypot(dx,dy,dz);
+        const align=alignUp(len>1e-6?[dx/len,dy/len,dz/len]:[0,-1,0]);
+        links.forEach((entity,i)=>{
+          const p=(i+.5)/34;
+          const twist=i%2?Math.PI/2:0;
+          world.set(entity,Transform,{
+            pos:[ax+dx*p,ay+dy*p,az+dz*p],
+            quat:mulQ(align,[0,Math.sin(twist/2),0,Math.cos(twist/2)]),
+          }).unwrap();
+        });
+      }
     },
     dispose(){kit.dispose();assets.release(texture).unwrap()}
   };

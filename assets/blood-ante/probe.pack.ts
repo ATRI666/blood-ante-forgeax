@@ -17,6 +17,7 @@ import { tableHitFeedback } from './table-hit-feedback.ts';
 import { tableCamera, type CameraFocus, type CameraShot } from './table-camera.ts';
 import { tableBulletTray, tableItemGrid, subtreeBounds } from './table-props.ts';
 import { bossArms } from './boss-arms.ts';
+import { bossLegs } from './boss-legs.ts';
 import { tableScores } from './table-scores.ts';
 import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
 import { tableIntroHands } from './table-hands.ts';
@@ -305,6 +306,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => worldDespawnScene(world, weaponRoot).unwrap();
 
       const arms = bossArms(world);
+      const legs = bossLegs(world);
       const heads: { entity: EntityHandle; rest: readonly number[] }[] = [];
       const bossModel = world.spawn(
         { component: Transform, data: {
@@ -325,12 +327,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
         });
         if (head === undefined) throw new Error('Original head joint is missing from the imported scene');
         arms.bind(root);
+        legs.bind(root);
         heads.push({ entity: head, rest: Array.from(world.get(head, Transform).unwrap().quat) });
       }
 
       // 实弹命中反馈：Boss 整身闪白 + 血珠飞溅 + 血雾 + 命中红光（兼容层 playShot 2148-2151）。
       const stage=tableStage(world,assets,tableRoot);
       yield stage.dispose;
+      // 链条末端逐脚绑定：左链跟 Thigh.L，右链跟 Thigh.R（兼容层 updateSuspensionRig 的 legs[side] 配对）。
+      stage.bindFeet((side)=>legs.footWorld(side<0?'L':'R'));
       cameraFocus.bossHeadFocus=()=>{
         const result=world.get(heads[0]!.entity,GlobalTransform);
         if(!result.ok)return null;
@@ -912,7 +917,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           introHands.update(delta);
           snap=Math.max(0,snap-delta);
           const third=latestState?.levelIndex===2;
-          const rig=stage.update(delta,third,third&&(latestState!.boss.hp>0||latestState!.phase==='reloading'),lampClock,y,z);
+          const rig=stage.prepare(delta,third,third&&(latestState!.boss.hp>0||latestState!.phase==='reloading'),lampClock,y,z);
           const angle=rig.weight*Math.PI;
           const breath=.009*Math.sin(lampClock*1.7);
           const tilt=pitch+angle;
@@ -924,6 +929,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
           for (const head of heads) {
             world.set(head.entity, Transform, { quat: pitchAfter(head.rest, headPitch-.27*Math.sin(Math.PI*snap/.38)-angle*sample.lookWeight) }).unwrap();
           }
+          // 腿部骨骼与链环要等 Boss 整体姿态写完再算，链条末端才不会拖后一帧。
+          legs.update(sample, rig.weight);
+          stage.updateChains();
         },
       }).unwrap();
       yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
