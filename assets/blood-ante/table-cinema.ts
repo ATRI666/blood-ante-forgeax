@@ -1,8 +1,13 @@
 import { Cutscene2D, type Playable2D } from './original/narrative/Cutscene2D.ts';
-import { cutsceneFor } from './original/narrative/cutsceneScript.ts';
 import { ENDINGS } from './original/narrative/endingScript.ts';
 import { TYPE_CHAR_MS, TYPE_PAUSE_CHARS, TYPE_PAUSE_MS } from './original/narrative/dialogue.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
+import {
+  PixelFilmPlayer,
+  chapterFilmFor,
+  filmLineAt,
+  type PixelFilmSpec,
+} from './table-cutscene-film.ts';
 
 export function positionEnemy(box:HTMLElement,x:number,y:number,visible:boolean,airKeys=false){
   const view=box.ownerDocument.defaultView;
@@ -36,7 +41,8 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
   line.dataset.dialogue='film';
   skip.style.cssText='position:absolute;bottom:6%;right:5%;background:#160f0bba;color:#e4ca98;border:1px solid #976f48;padding:10px 18px';
   skip.textContent='跳过';overlay.append(canvas,line,skip);root.append(overlay);
-  let director:Cutscene2D|undefined,raf=0,hold=0;
+  let director:Cutscene2D|PixelFilmPlayer|undefined,raf=0,hold=0;
+  const playedInSession=new Set<number>();
   const stopHold=()=>{win.clearTimeout(hold);hold=0};
   const close=()=>{
     stopHold();director?.dispose();director=undefined;
@@ -44,8 +50,33 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
   };
   skip.onclick=()=>director?.skip();
   win.addEventListener('keyup',stopHold);win.addEventListener('blur',stopHold);
-  function play(spec:Playable2D,title:string,transition:boolean){
+  function styleFilmSubtitle(speaker:string){
+    const isEnemy=speaker==='enemy';
+    line.style.cssText=`position:absolute;left:50%;bottom:8.5%;transform:translateX(-50%);max-width:78vw;text-align:center;font-size:clamp(16px,2.1vw,25px);letter-spacing:0.13em;line-height:1.5;padding:8px 22px;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,0.96);color:${isEnemy?'#f4b88d':'#efe7da'};border-bottom:1px solid ${isEnemy?'rgba(202,62,42,0.72)':'rgba(220,206,180,0.48)'};background:linear-gradient(90deg,transparent,${isEnemy?'rgba(24,7,6,0.78)':'rgba(10,10,12,0.72)'},transparent)`;
+  }
+  function playFilm(spec:PixelFilmSpec,title:string){
     close();overlay.setAttribute('aria-label',title);overlay.style.display='grid';
+    skip.hidden=false;line.hidden=true;
+    pause(true);
+    const instance=new PixelFilmPlayer(canvas,spec,{sound,
+      onResumeEngine:()=>pause(false),
+      onFinish(){close();refresh()}});
+    director=instance;instance.start();refresh();
+    const tick=()=>{
+      const now=instance.now(),cue=filmLineAt(spec,now);
+      line.hidden=!cue;
+      if(cue){
+        line.textContent=typedText(cue.text,(now-cue.at)*1000);
+        line.dataset.speaker=cue.channel;
+        styleFilmSubtitle(cue.channel);
+      }
+      raf=win.requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  function playLegacy(spec:Playable2D,title:string,transition:boolean){
+    close();overlay.setAttribute('aria-label',title);overlay.style.display='grid';
+    canvas.style.cssText='image-rendering:pixelated;max-width:100%;max-height:100%;object-fit:contain';
     skip.hidden=title==='赎契';line.hidden=true;
     if(transition)pause(true);
     const instance=new Cutscene2D(canvas,spec,{sound,
@@ -83,17 +114,17 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
       return true;
     },
     chapter(index:number){
-      const spec=cutsceneFor(index);
-      if(!spec||director)return;
+      const spec=chapterFilmFor(index);
+      if(!spec||director||playedInSession.has(index))return;
+      playedInSession.add(index);
       try{
         const data=JSON.parse(win.localStorage.getItem(seenKey)??'{}');
         const seen=new Set<number>(Array.isArray(data?.seen)?data.seen:[]);
-        if(seen.has(index))return;
         seen.add(index);win.localStorage.setItem(seenKey,JSON.stringify({v:1,seen:[...seen]}));
       }catch{/* Storage unavailable, play this visit. */}
-      play(spec,'章节过场',true);
+      playFilm(spec,'章节过场');
     },
-    ending(win:boolean){play(win?ENDINGS.win:ENDINGS.lose,win?'赎契':'补针',false)},
+    ending(win:boolean){playLegacy(win?ENDINGS.win:ENDINGS.lose,win?'赎契':'补针',false)},
     dispose(){close();overlay.remove();win.removeEventListener('keyup',stopHold);win.removeEventListener('blur',stopHold)}
   };
 }

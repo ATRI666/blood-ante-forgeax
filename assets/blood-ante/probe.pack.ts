@@ -175,11 +175,20 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield corridor.dispose;
 
       // The voxel pendant (Opal.001) shares its imported material with the wall sconce (Opal).
-      const sharedBulb = world.get(corridor.bulb, MeshRenderer).unwrap().materials[0]!;
-      const bulb = assets.copy(sharedBulb).unwrap();
+      // Imported GLB materials live in another asset scope, so create a plugin-owned material instead of assets.copy().
+      const sharedBulb = world.get(corridor.bulb, MeshRenderer).unwrap().materials[0];
+      const sharedRead = sharedBulb ? assets.read(sharedBulb) : undefined;
+      const baseValues = (sharedRead && sharedRead.ok ? sharedRead.value.values : undefined) as Record<string, unknown> | undefined;
+      const emission = Number(baseValues?.emissiveIntensity ?? 1.8);
+      const bulb = assets.create(Materials.standard({
+        baseColor: Array.isArray(baseValues?.baseColor) ? baseValues.baseColor as [number, number, number, number] : [0.95, 0.86, 0.72, 1],
+        emissive: Array.isArray(baseValues?.emissive) ? baseValues.emissive as [number, number, number] : [1, 0.76, 0.44],
+        emissiveIntensity: emission,
+        roughness: typeof baseValues?.roughness === 'number' ? baseValues.roughness : 0.35,
+        metallic: typeof baseValues?.metallic === 'number' ? baseValues.metallic : 0,
+      })).unwrap();
       yield () => assets.release(bulb).unwrap();
       world.set(corridor.bulb, MeshRenderer, { materials: [bulb] }).unwrap();
-      const emission = Number(assets.read(bulb).unwrap().values?.emissiveIntensity ?? 1);
       let lampScale = 1;
       const updateCorridorLamp = (scale: number) => {
         if (scale === lampScale) return;
