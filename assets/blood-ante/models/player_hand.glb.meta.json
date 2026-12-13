@@ -1,0 +1,1139 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "SM_PlayerHand_Crease_Index0",
+        "SM_PlayerHand_Crease_Index1",
+        "SM_PlayerHand_Crease_Middle0",
+        "SM_PlayerHand_Crease_Middle1",
+        "SM_PlayerHand_Crease_Pinky0",
+        "SM_PlayerHand_Crease_Pinky1",
+        "SM_PlayerHand_Crease_Ring0",
+        "SM_PlayerHand_Crease_Ring1",
+        "SM_PlayerHand_Nail_Index",
+        "SM_PlayerHand_Nail_Middle",
+        "SM_PlayerHand_Nail_Pinky",
+        "SM_PlayerHand_Nail_Ring",
+        "SM_PlayerHand_Nail_Thumb",
+        "SM_PlayerHand_PalmLine_0",
+        "SM_PlayerHand_PalmLine_1",
+        "SM_PlayerHand_PalmLine_2",
+        "SM_PlayerHand_Skin",
+        "SM_PlayerHand_Vein_A",
+        "SM_PlayerHand_Vein_B"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "player_hand.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Index0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Index1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Middle0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Middle1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Pinky0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Pinky1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Ring0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Ring1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:球体.018"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:球体.019"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:球体.021"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:球体.020"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:球体.022"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_2.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_Hand_PalmWrist_Mesh.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Vein_A.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SM_PlayerHand_Vein_B.001"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:SM_Hand_PalmWrist_Mesh.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-164676340b62",
+          "slotName": "MAT_Skin.002",
+          "sourceKey": "material:MAT_Skin.002"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Index0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Index1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Middle0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Middle1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Pinky0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Pinky1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Ring0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Crease_Ring1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_PalmLine_0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_PalmLine_1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_PalmLine_2.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+          "slotName": "MAT_Creases.001",
+          "sourceKey": "material:MAT_Creases.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Vein_A.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-1647a74de5b2",
+          "slotName": "MAT_Veins.001",
+          "sourceKey": "material:MAT_Veins.001"
+        }
+      ]
+    },
+    "mesh:SM_PlayerHand_Vein_B.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-1647a74de5b2",
+          "slotName": "MAT_Veins.001",
+          "sourceKey": "material:MAT_Veins.001"
+        }
+      ]
+    },
+    "mesh:球体.018": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+          "slotName": "MAT_Nails.001",
+          "sourceKey": "material:MAT_Nails.001"
+        }
+      ]
+    },
+    "mesh:球体.019": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+          "slotName": "MAT_Nails.001",
+          "sourceKey": "material:MAT_Nails.001"
+        }
+      ]
+    },
+    "mesh:球体.020": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+          "slotName": "MAT_Nails.001",
+          "sourceKey": "material:MAT_Nails.001"
+        }
+      ]
+    },
+    "mesh:球体.021": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+          "slotName": "MAT_Nails.001",
+          "sourceKey": "material:MAT_Nails.001"
+        }
+      ]
+    },
+    "mesh:球体.022": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+          "slotName": "MAT_Nails.001",
+          "sourceKey": "material:MAT_Nails.001"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a269d8-7004-704a-823e-8c193f18a1c7",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Index0.001",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Index0.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1632fb2ba70d",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Index1.001",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Index1.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1633e7125ce6",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Middle0.001",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Middle0.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1634da4f5d31",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Middle1.001",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Middle1.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-16358567d114",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Pinky0.001",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Pinky0.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1636aa49f73c",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Pinky1.001",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Pinky1.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1637086f8fcb",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Ring0.001",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Ring0.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163877ff29fd",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Crease_Ring1.001",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:SM_PlayerHand_Crease_Ring1.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1639bfd300bb",
+      "kind": "mesh",
+      "name": "球体.018",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:球体.018"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163abd48b7c2",
+      "kind": "mesh",
+      "name": "球体.019",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:球体.019"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163b85888c60",
+      "kind": "mesh",
+      "name": "球体.021",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:球体.021"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163c7d5bff55",
+      "kind": "mesh",
+      "name": "球体.020",
+      "sourceIndex": 11,
+      "sourceKey": "mesh:球体.020"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163d2202816b",
+      "kind": "mesh",
+      "name": "球体.022",
+      "sourceIndex": 12,
+      "sourceKey": "mesh:球体.022"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163e3a43ef9b",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_PalmLine_0.001",
+      "sourceIndex": 13,
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_0.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-163fa7eb6199",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_PalmLine_1.001",
+      "sourceIndex": 14,
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_1.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1640faac0f48",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_PalmLine_2.001",
+      "sourceIndex": 15,
+      "sourceKey": "mesh:SM_PlayerHand_PalmLine_2.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-16414090251e",
+      "kind": "mesh",
+      "name": "SM_Hand_PalmWrist_Mesh.001",
+      "sourceIndex": 16,
+      "sourceKey": "mesh:SM_Hand_PalmWrist_Mesh.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1642c10be2a3",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Vein_A.001",
+      "sourceIndex": 17,
+      "sourceKey": "mesh:SM_PlayerHand_Vein_A.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-16437811e70f",
+      "kind": "mesh",
+      "name": "SM_PlayerHand_Vein_B.001",
+      "sourceIndex": 18,
+      "sourceKey": "mesh:SM_PlayerHand_Vein_B.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-16442da3b692",
+      "kind": "material",
+      "name": "MAT_Creases.001",
+      "sourceIndex": 0,
+      "sourceKey": "material:MAT_Creases.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-16452d2d5c84",
+      "kind": "material",
+      "name": "MAT_Nails.001",
+      "sourceIndex": 1,
+      "sourceKey": "material:MAT_Nails.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-164676340b62",
+      "kind": "material",
+      "name": "MAT_Skin.002",
+      "sourceIndex": 2,
+      "sourceKey": "material:MAT_Skin.002"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1647a74de5b2",
+      "kind": "material",
+      "name": "MAT_Veins.001",
+      "sourceIndex": 3,
+      "sourceKey": "material:MAT_Veins.001"
+    },
+    {
+      "guid": "01a269d8-7005-74c0-b0bf-1648528661f0",
+      "kind": "scene",
+      "name": "BloodAnte_PlayerHand",
+      "sourceIndex": 0,
+      "sourceKey": "scene:BloodAnte_PlayerHand"
+    }
+  ]
+}

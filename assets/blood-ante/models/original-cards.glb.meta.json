@@ -1,0 +1,2384 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "Card1",
+        "PlayerHole1",
+        "Card2",
+        "PlayerHole2",
+        "Card3",
+        "PlayerHole3",
+        "Card4",
+        "PlayerHole4",
+        "Card5",
+        "PlayerHole5",
+        "Card6",
+        "PlayerHole6",
+        "Card7",
+        "PlayerHole7",
+        "Card8",
+        "PlayerHole8",
+        "Card9",
+        "PlayerHole9",
+        "Card10",
+        "PlayerHole10",
+        "Card11",
+        "PlayerHole11",
+        "BossHole"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "original-cards.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card1_0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole1_1"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card2_2"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole2_3"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card3_4"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole3_5"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card4_6"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole4_7"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card5_8"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole5_9"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card6_10"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole6_11"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card7_12"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole7_13"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card8_14"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole8_15"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card9_16"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole9_17"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card10_18"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole10_19"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Card11_20"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlayerHole11_21"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BossHole_22"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:BossHole_22": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a298e9ea6f2b",
+          "slotName": "Material_55",
+          "sourceKey": "material:Material_55"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a2993e226a6c",
+          "slotName": "Material_56",
+          "sourceKey": "material:Material_56"
+        }
+      ]
+    },
+    "mesh:Card10_18": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28e5adb0422",
+          "slotName": "Material_45",
+          "sourceKey": "material:Material_45"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28fb84910ac",
+          "slotName": "Material_46",
+          "sourceKey": "material:Material_46"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a290736d3585",
+          "slotName": "Material_47",
+          "sourceKey": "material:Material_47"
+        }
+      ]
+    },
+    "mesh:Card11_20": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a2937e6072b1",
+          "slotName": "Material_50",
+          "sourceKey": "material:Material_50"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a294def31922",
+          "slotName": "Material_51",
+          "sourceKey": "material:Material_51"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a2951479b35e",
+          "slotName": "Material_52",
+          "sourceKey": "material:Material_52"
+        }
+      ]
+    },
+    "mesh:Card1_0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc895c5cf816",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8a601dbe33",
+          "slotName": "Material_1",
+          "sourceKey": "material:Material_1"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8b1ff8e6a6",
+          "slotName": "Material_2",
+          "sourceKey": "material:Material_2"
+        }
+      ]
+    },
+    "mesh:Card2_2": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8e1ec6ff2b",
+          "slotName": "Material_5",
+          "sourceKey": "material:Material_5"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8f28b76177",
+          "slotName": "Material_6",
+          "sourceKey": "material:Material_6"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc90af291242",
+          "slotName": "Material_7",
+          "sourceKey": "material:Material_7"
+        }
+      ]
+    },
+    "mesh:Card3_4": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a26bd8b5ab1f",
+          "slotName": "Material_10",
+          "sourceKey": "material:Material_10"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a26c3a0f3360",
+          "slotName": "Material_11",
+          "sourceKey": "material:Material_11"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a26d1b61f6f7",
+          "slotName": "Material_12",
+          "sourceKey": "material:Material_12"
+        }
+      ]
+    },
+    "mesh:Card4_6": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a270ed65c05e",
+          "slotName": "Material_15",
+          "sourceKey": "material:Material_15"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a2717cd2e7f1",
+          "slotName": "Material_16",
+          "sourceKey": "material:Material_16"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a2728ed29ff5",
+          "slotName": "Material_17",
+          "sourceKey": "material:Material_17"
+        }
+      ]
+    },
+    "mesh:Card5_8": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27565e85c4b",
+          "slotName": "Material_20",
+          "sourceKey": "material:Material_20"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27616d835e3",
+          "slotName": "Material_21",
+          "sourceKey": "material:Material_21"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a277604d0d64",
+          "slotName": "Material_22",
+          "sourceKey": "material:Material_22"
+        }
+      ]
+    },
+    "mesh:Card6_10": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27aca84886f",
+          "slotName": "Material_25",
+          "sourceKey": "material:Material_25"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27b99215aa5",
+          "slotName": "Material_26",
+          "sourceKey": "material:Material_26"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27c37238f77",
+          "slotName": "Material_27",
+          "sourceKey": "material:Material_27"
+        }
+      ]
+    },
+    "mesh:Card7_12": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27f308d0b5e",
+          "slotName": "Material_30",
+          "sourceKey": "material:Material_30"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28075237801",
+          "slotName": "Material_31",
+          "sourceKey": "material:Material_31"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28196fe96d5",
+          "slotName": "Material_32",
+          "sourceKey": "material:Material_32"
+        }
+      ]
+    },
+    "mesh:Card8_14": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a284696b12eb",
+          "slotName": "Material_35",
+          "sourceKey": "material:Material_35"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a285cc51ea6a",
+          "slotName": "Material_36",
+          "sourceKey": "material:Material_36"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28611bdad7e",
+          "slotName": "Material_37",
+          "sourceKey": "material:Material_37"
+        }
+      ]
+    },
+    "mesh:Card9_16": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28969f92997",
+          "slotName": "Material_40",
+          "sourceKey": "material:Material_40"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28ac033a6f1",
+          "slotName": "Material_41",
+          "sourceKey": "material:Material_41"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28b5a0ced8d",
+          "slotName": "Material_42",
+          "sourceKey": "material:Material_42"
+        }
+      ]
+    },
+    "mesh:PlayerHole10_19": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a291476b9e5d",
+          "slotName": "Material_48",
+          "sourceKey": "material:Material_48"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a292d482223f",
+          "slotName": "Material_49",
+          "sourceKey": "material:Material_49"
+        }
+      ]
+    },
+    "mesh:PlayerHole11_21": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a296c9b10e3c",
+          "slotName": "Material_53",
+          "sourceKey": "material:Material_53"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a297ea5e4ed4",
+          "slotName": "Material_54",
+          "sourceKey": "material:Material_54"
+        }
+      ]
+    },
+    "mesh:PlayerHole1_1": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8ccff85aec",
+          "slotName": "Material_3",
+          "sourceKey": "material:Material_3"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc8d5d1a1457",
+          "slotName": "Material_4",
+          "sourceKey": "material:Material_4"
+        }
+      ]
+    },
+    "mesh:PlayerHole2_3": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc91cde61c0a",
+          "slotName": "Material_8",
+          "sourceKey": "material:Material_8"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3a-7e7a-a4f8-fc921fbc7263",
+          "slotName": "Material_9",
+          "sourceKey": "material:Material_9"
+        }
+      ]
+    },
+    "mesh:PlayerHole3_5": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a26e9bf4304a",
+          "slotName": "Material_13",
+          "sourceKey": "material:Material_13"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a26fcb726b36",
+          "slotName": "Material_14",
+          "sourceKey": "material:Material_14"
+        }
+      ]
+    },
+    "mesh:PlayerHole4_7": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27326c21b4c",
+          "slotName": "Material_18",
+          "sourceKey": "material:Material_18"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27483e8106b",
+          "slotName": "Material_19",
+          "sourceKey": "material:Material_19"
+        }
+      ]
+    },
+    "mesh:PlayerHole5_9": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a278a00a7d29",
+          "slotName": "Material_23",
+          "sourceKey": "material:Material_23"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27946fbe506",
+          "slotName": "Material_24",
+          "sourceKey": "material:Material_24"
+        }
+      ]
+    },
+    "mesh:PlayerHole6_11": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27d34c81f49",
+          "slotName": "Material_28",
+          "sourceKey": "material:Material_28"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a27eebb9ccf7",
+          "slotName": "Material_29",
+          "sourceKey": "material:Material_29"
+        }
+      ]
+    },
+    "mesh:PlayerHole7_13": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28235ada12c",
+          "slotName": "Material_33",
+          "sourceKey": "material:Material_33"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a283b982a802",
+          "slotName": "Material_34",
+          "sourceKey": "material:Material_34"
+        }
+      ]
+    },
+    "mesh:PlayerHole8_15": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a287c99d9066",
+          "slotName": "Material_38",
+          "sourceKey": "material:Material_38"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a288c8e233ec",
+          "slotName": "Material_39",
+          "sourceKey": "material:Material_39"
+        }
+      ]
+    },
+    "mesh:PlayerHole9_17": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28ce232a408",
+          "slotName": "Material_43",
+          "sourceKey": "material:Material_43"
+        },
+        {
+          "defaultMaterialGuid": "01a260e0-7a3b-7506-b018-a28d250f4520",
+          "slotName": "Material_44",
+          "sourceKey": "material:Material_44"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a260e0-7a39-7cad-8d13-f4f0d4fb6749",
+      "kind": "mesh",
+      "name": "Card1_0",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Card1_0"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc73f9e65801",
+      "kind": "mesh",
+      "name": "PlayerHole1_1",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:PlayerHole1_1"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7470e940d4",
+      "kind": "mesh",
+      "name": "Card2_2",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:Card2_2"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7571d8e533",
+      "kind": "mesh",
+      "name": "PlayerHole2_3",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:PlayerHole2_3"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc76959f9305",
+      "kind": "mesh",
+      "name": "Card3_4",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:Card3_4"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc77526df299",
+      "kind": "mesh",
+      "name": "PlayerHole3_5",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:PlayerHole3_5"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7832dd0ffc",
+      "kind": "mesh",
+      "name": "Card4_6",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:Card4_6"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc79ae77619b",
+      "kind": "mesh",
+      "name": "PlayerHole4_7",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:PlayerHole4_7"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7a319299c7",
+      "kind": "mesh",
+      "name": "Card5_8",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:Card5_8"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7b952319ef",
+      "kind": "mesh",
+      "name": "PlayerHole5_9",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:PlayerHole5_9"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7c720a40e4",
+      "kind": "mesh",
+      "name": "Card6_10",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:Card6_10"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7d84daca84",
+      "kind": "mesh",
+      "name": "PlayerHole6_11",
+      "sourceIndex": 11,
+      "sourceKey": "mesh:PlayerHole6_11"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7eed40932d",
+      "kind": "mesh",
+      "name": "Card7_12",
+      "sourceIndex": 12,
+      "sourceKey": "mesh:Card7_12"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc7f9831dc8b",
+      "kind": "mesh",
+      "name": "PlayerHole7_13",
+      "sourceIndex": 13,
+      "sourceKey": "mesh:PlayerHole7_13"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc80c85b48b8",
+      "kind": "mesh",
+      "name": "Card8_14",
+      "sourceIndex": 14,
+      "sourceKey": "mesh:Card8_14"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8128c5a156",
+      "kind": "mesh",
+      "name": "PlayerHole8_15",
+      "sourceIndex": 15,
+      "sourceKey": "mesh:PlayerHole8_15"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc821665bc0a",
+      "kind": "mesh",
+      "name": "Card9_16",
+      "sourceIndex": 16,
+      "sourceKey": "mesh:Card9_16"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc83ea215c4b",
+      "kind": "mesh",
+      "name": "PlayerHole9_17",
+      "sourceIndex": 17,
+      "sourceKey": "mesh:PlayerHole9_17"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc84fffc178d",
+      "kind": "mesh",
+      "name": "Card10_18",
+      "sourceIndex": 18,
+      "sourceKey": "mesh:Card10_18"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc85d92ff905",
+      "kind": "mesh",
+      "name": "PlayerHole10_19",
+      "sourceIndex": 19,
+      "sourceKey": "mesh:PlayerHole10_19"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc861701a188",
+      "kind": "mesh",
+      "name": "Card11_20",
+      "sourceIndex": 20,
+      "sourceKey": "mesh:Card11_20"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc87efdf3372",
+      "kind": "mesh",
+      "name": "PlayerHole11_21",
+      "sourceIndex": 21,
+      "sourceKey": "mesh:PlayerHole11_21"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc88d465e783",
+      "kind": "mesh",
+      "name": "BossHole_22",
+      "sourceIndex": 22,
+      "sourceKey": "mesh:BossHole_22"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc895c5cf816",
+      "kind": "material",
+      "name": "Material_0",
+      "sourceIndex": 0,
+      "sourceKey": "material:Material_0"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8a601dbe33",
+      "kind": "material",
+      "name": "Material_1",
+      "sourceIndex": 1,
+      "sourceKey": "material:Material_1"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8b1ff8e6a6",
+      "kind": "material",
+      "name": "Material_2",
+      "sourceIndex": 2,
+      "sourceKey": "material:Material_2"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8ccff85aec",
+      "kind": "material",
+      "name": "Material_3",
+      "sourceIndex": 3,
+      "sourceKey": "material:Material_3"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8d5d1a1457",
+      "kind": "material",
+      "name": "Material_4",
+      "sourceIndex": 4,
+      "sourceKey": "material:Material_4"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8e1ec6ff2b",
+      "kind": "material",
+      "name": "Material_5",
+      "sourceIndex": 5,
+      "sourceKey": "material:Material_5"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc8f28b76177",
+      "kind": "material",
+      "name": "Material_6",
+      "sourceIndex": 6,
+      "sourceKey": "material:Material_6"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc90af291242",
+      "kind": "material",
+      "name": "Material_7",
+      "sourceIndex": 7,
+      "sourceKey": "material:Material_7"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc91cde61c0a",
+      "kind": "material",
+      "name": "Material_8",
+      "sourceIndex": 8,
+      "sourceKey": "material:Material_8"
+    },
+    {
+      "guid": "01a260e0-7a3a-7e7a-a4f8-fc921fbc7263",
+      "kind": "material",
+      "name": "Material_9",
+      "sourceIndex": 9,
+      "sourceKey": "material:Material_9"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a26bd8b5ab1f",
+      "kind": "material",
+      "name": "Material_10",
+      "sourceIndex": 10,
+      "sourceKey": "material:Material_10"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a26c3a0f3360",
+      "kind": "material",
+      "name": "Material_11",
+      "sourceIndex": 11,
+      "sourceKey": "material:Material_11"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a26d1b61f6f7",
+      "kind": "material",
+      "name": "Material_12",
+      "sourceIndex": 12,
+      "sourceKey": "material:Material_12"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a26e9bf4304a",
+      "kind": "material",
+      "name": "Material_13",
+      "sourceIndex": 13,
+      "sourceKey": "material:Material_13"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a26fcb726b36",
+      "kind": "material",
+      "name": "Material_14",
+      "sourceIndex": 14,
+      "sourceKey": "material:Material_14"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a270ed65c05e",
+      "kind": "material",
+      "name": "Material_15",
+      "sourceIndex": 15,
+      "sourceKey": "material:Material_15"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2717cd2e7f1",
+      "kind": "material",
+      "name": "Material_16",
+      "sourceIndex": 16,
+      "sourceKey": "material:Material_16"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2728ed29ff5",
+      "kind": "material",
+      "name": "Material_17",
+      "sourceIndex": 17,
+      "sourceKey": "material:Material_17"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27326c21b4c",
+      "kind": "material",
+      "name": "Material_18",
+      "sourceIndex": 18,
+      "sourceKey": "material:Material_18"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27483e8106b",
+      "kind": "material",
+      "name": "Material_19",
+      "sourceIndex": 19,
+      "sourceKey": "material:Material_19"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27565e85c4b",
+      "kind": "material",
+      "name": "Material_20",
+      "sourceIndex": 20,
+      "sourceKey": "material:Material_20"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27616d835e3",
+      "kind": "material",
+      "name": "Material_21",
+      "sourceIndex": 21,
+      "sourceKey": "material:Material_21"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a277604d0d64",
+      "kind": "material",
+      "name": "Material_22",
+      "sourceIndex": 22,
+      "sourceKey": "material:Material_22"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a278a00a7d29",
+      "kind": "material",
+      "name": "Material_23",
+      "sourceIndex": 23,
+      "sourceKey": "material:Material_23"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27946fbe506",
+      "kind": "material",
+      "name": "Material_24",
+      "sourceIndex": 24,
+      "sourceKey": "material:Material_24"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27aca84886f",
+      "kind": "material",
+      "name": "Material_25",
+      "sourceIndex": 25,
+      "sourceKey": "material:Material_25"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27b99215aa5",
+      "kind": "material",
+      "name": "Material_26",
+      "sourceIndex": 26,
+      "sourceKey": "material:Material_26"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27c37238f77",
+      "kind": "material",
+      "name": "Material_27",
+      "sourceIndex": 27,
+      "sourceKey": "material:Material_27"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27d34c81f49",
+      "kind": "material",
+      "name": "Material_28",
+      "sourceIndex": 28,
+      "sourceKey": "material:Material_28"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27eebb9ccf7",
+      "kind": "material",
+      "name": "Material_29",
+      "sourceIndex": 29,
+      "sourceKey": "material:Material_29"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a27f308d0b5e",
+      "kind": "material",
+      "name": "Material_30",
+      "sourceIndex": 30,
+      "sourceKey": "material:Material_30"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28075237801",
+      "kind": "material",
+      "name": "Material_31",
+      "sourceIndex": 31,
+      "sourceKey": "material:Material_31"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28196fe96d5",
+      "kind": "material",
+      "name": "Material_32",
+      "sourceIndex": 32,
+      "sourceKey": "material:Material_32"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28235ada12c",
+      "kind": "material",
+      "name": "Material_33",
+      "sourceIndex": 33,
+      "sourceKey": "material:Material_33"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a283b982a802",
+      "kind": "material",
+      "name": "Material_34",
+      "sourceIndex": 34,
+      "sourceKey": "material:Material_34"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a284696b12eb",
+      "kind": "material",
+      "name": "Material_35",
+      "sourceIndex": 35,
+      "sourceKey": "material:Material_35"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a285cc51ea6a",
+      "kind": "material",
+      "name": "Material_36",
+      "sourceIndex": 36,
+      "sourceKey": "material:Material_36"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28611bdad7e",
+      "kind": "material",
+      "name": "Material_37",
+      "sourceIndex": 37,
+      "sourceKey": "material:Material_37"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a287c99d9066",
+      "kind": "material",
+      "name": "Material_38",
+      "sourceIndex": 38,
+      "sourceKey": "material:Material_38"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a288c8e233ec",
+      "kind": "material",
+      "name": "Material_39",
+      "sourceIndex": 39,
+      "sourceKey": "material:Material_39"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28969f92997",
+      "kind": "material",
+      "name": "Material_40",
+      "sourceIndex": 40,
+      "sourceKey": "material:Material_40"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28ac033a6f1",
+      "kind": "material",
+      "name": "Material_41",
+      "sourceIndex": 41,
+      "sourceKey": "material:Material_41"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28b5a0ced8d",
+      "kind": "material",
+      "name": "Material_42",
+      "sourceIndex": 42,
+      "sourceKey": "material:Material_42"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28ce232a408",
+      "kind": "material",
+      "name": "Material_43",
+      "sourceIndex": 43,
+      "sourceKey": "material:Material_43"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28d250f4520",
+      "kind": "material",
+      "name": "Material_44",
+      "sourceIndex": 44,
+      "sourceKey": "material:Material_44"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28e5adb0422",
+      "kind": "material",
+      "name": "Material_45",
+      "sourceIndex": 45,
+      "sourceKey": "material:Material_45"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a28fb84910ac",
+      "kind": "material",
+      "name": "Material_46",
+      "sourceIndex": 46,
+      "sourceKey": "material:Material_46"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a290736d3585",
+      "kind": "material",
+      "name": "Material_47",
+      "sourceIndex": 47,
+      "sourceKey": "material:Material_47"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a291476b9e5d",
+      "kind": "material",
+      "name": "Material_48",
+      "sourceIndex": 48,
+      "sourceKey": "material:Material_48"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a292d482223f",
+      "kind": "material",
+      "name": "Material_49",
+      "sourceIndex": 49,
+      "sourceKey": "material:Material_49"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2937e6072b1",
+      "kind": "material",
+      "name": "Material_50",
+      "sourceIndex": 50,
+      "sourceKey": "material:Material_50"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a294def31922",
+      "kind": "material",
+      "name": "Material_51",
+      "sourceIndex": 51,
+      "sourceKey": "material:Material_51"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2951479b35e",
+      "kind": "material",
+      "name": "Material_52",
+      "sourceIndex": 52,
+      "sourceKey": "material:Material_52"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a296c9b10e3c",
+      "kind": "material",
+      "name": "Material_53",
+      "sourceIndex": 53,
+      "sourceKey": "material:Material_53"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a297ea5e4ed4",
+      "kind": "material",
+      "name": "Material_54",
+      "sourceIndex": 54,
+      "sourceKey": "material:Material_54"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a298e9ea6f2b",
+      "kind": "material",
+      "name": "Material_55",
+      "sourceIndex": 55,
+      "sourceKey": "material:Material_55"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2993e226a6c",
+      "kind": "material",
+      "name": "Material_56",
+      "sourceIndex": 56,
+      "sourceKey": "material:Material_56"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29abbae3a66",
+      "kind": "scene",
+      "name": "Card1_0",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Card1_0"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29bc44521f6",
+      "kind": "scene",
+      "name": "PlayerHole1_1",
+      "sourceIndex": 1,
+      "sourceKey": "scene:PlayerHole1_1"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29cd0d9cbb4",
+      "kind": "scene",
+      "name": "Card2_2",
+      "sourceIndex": 2,
+      "sourceKey": "scene:Card2_2"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29d2a0f9420",
+      "kind": "scene",
+      "name": "PlayerHole2_3",
+      "sourceIndex": 3,
+      "sourceKey": "scene:PlayerHole2_3"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29ef6cf0451",
+      "kind": "scene",
+      "name": "Card3_4",
+      "sourceIndex": 4,
+      "sourceKey": "scene:Card3_4"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a29f15994f07",
+      "kind": "scene",
+      "name": "PlayerHole3_5",
+      "sourceIndex": 5,
+      "sourceKey": "scene:PlayerHole3_5"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a01dc5fa09",
+      "kind": "scene",
+      "name": "Card4_6",
+      "sourceIndex": 6,
+      "sourceKey": "scene:Card4_6"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a13a235e5c",
+      "kind": "scene",
+      "name": "PlayerHole4_7",
+      "sourceIndex": 7,
+      "sourceKey": "scene:PlayerHole4_7"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a28fd82515",
+      "kind": "scene",
+      "name": "Card5_8",
+      "sourceIndex": 8,
+      "sourceKey": "scene:Card5_8"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a31cc9b02e",
+      "kind": "scene",
+      "name": "PlayerHole5_9",
+      "sourceIndex": 9,
+      "sourceKey": "scene:PlayerHole5_9"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a4589b25c4",
+      "kind": "scene",
+      "name": "Card6_10",
+      "sourceIndex": 10,
+      "sourceKey": "scene:Card6_10"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a5911a4f9a",
+      "kind": "scene",
+      "name": "PlayerHole6_11",
+      "sourceIndex": 11,
+      "sourceKey": "scene:PlayerHole6_11"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a660bfd66c",
+      "kind": "scene",
+      "name": "Card7_12",
+      "sourceIndex": 12,
+      "sourceKey": "scene:Card7_12"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a74b1a4bb5",
+      "kind": "scene",
+      "name": "PlayerHole7_13",
+      "sourceIndex": 13,
+      "sourceKey": "scene:PlayerHole7_13"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a8924f0325",
+      "kind": "scene",
+      "name": "Card8_14",
+      "sourceIndex": 14,
+      "sourceKey": "scene:Card8_14"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2a9f3c6f8c4",
+      "kind": "scene",
+      "name": "PlayerHole8_15",
+      "sourceIndex": 15,
+      "sourceKey": "scene:PlayerHole8_15"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2aa3698108b",
+      "kind": "scene",
+      "name": "Card9_16",
+      "sourceIndex": 16,
+      "sourceKey": "scene:Card9_16"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ab2663615c",
+      "kind": "scene",
+      "name": "PlayerHole9_17",
+      "sourceIndex": 17,
+      "sourceKey": "scene:PlayerHole9_17"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ac172b76fe",
+      "kind": "scene",
+      "name": "Card10_18",
+      "sourceIndex": 18,
+      "sourceKey": "scene:Card10_18"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2adc068eec2",
+      "kind": "scene",
+      "name": "PlayerHole10_19",
+      "sourceIndex": 19,
+      "sourceKey": "scene:PlayerHole10_19"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2aed9286b88",
+      "kind": "scene",
+      "name": "Card11_20",
+      "sourceIndex": 20,
+      "sourceKey": "scene:Card11_20"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2af9b29113f",
+      "kind": "scene",
+      "name": "PlayerHole11_21",
+      "sourceIndex": 21,
+      "sourceKey": "scene:PlayerHole11_21"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b02b658566",
+      "kind": "scene",
+      "name": "BossHole_22",
+      "sourceIndex": 22,
+      "sourceKey": "scene:BossHole_22"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b150f7adc4",
+      "kind": "texture",
+      "name": "Image_0",
+      "sourceIndex": 0,
+      "sourceKey": "texture:Image_0"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b2a52c19d7",
+      "kind": "texture",
+      "name": "Image_1",
+      "sourceIndex": 1,
+      "sourceKey": "texture:Image_1"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b35ea512d3",
+      "kind": "texture",
+      "name": "Image_2",
+      "sourceIndex": 2,
+      "sourceKey": "texture:Image_2"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b4b633f031",
+      "kind": "texture",
+      "name": "Image_3",
+      "sourceIndex": 3,
+      "sourceKey": "texture:Image_3"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b512db1a82",
+      "kind": "texture",
+      "name": "Image_4",
+      "sourceIndex": 4,
+      "sourceKey": "texture:Image_4"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b6fdb29a3e",
+      "kind": "texture",
+      "name": "Image_5",
+      "sourceIndex": 5,
+      "sourceKey": "texture:Image_5"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b7acd24806",
+      "kind": "texture",
+      "name": "Image_6",
+      "sourceIndex": 6,
+      "sourceKey": "texture:Image_6"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b89b9cb776",
+      "kind": "texture",
+      "name": "Image_7",
+      "sourceIndex": 7,
+      "sourceKey": "texture:Image_7"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2b92fc467da",
+      "kind": "texture",
+      "name": "Image_8",
+      "sourceIndex": 8,
+      "sourceKey": "texture:Image_8"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ba702c4bb6",
+      "kind": "texture",
+      "name": "Image_9",
+      "sourceIndex": 9,
+      "sourceKey": "texture:Image_9"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2bb46c69667",
+      "kind": "texture",
+      "name": "Image_10",
+      "sourceIndex": 10,
+      "sourceKey": "texture:Image_10"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2bcce4473ff",
+      "kind": "texture",
+      "name": "Image_11",
+      "sourceIndex": 11,
+      "sourceKey": "texture:Image_11"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2bd06449eeb",
+      "kind": "texture",
+      "name": "Image_12",
+      "sourceIndex": 12,
+      "sourceKey": "texture:Image_12"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2be275b7c35",
+      "kind": "texture",
+      "name": "Image_13",
+      "sourceIndex": 13,
+      "sourceKey": "texture:Image_13"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2bf19b6a547",
+      "kind": "texture",
+      "name": "Image_14",
+      "sourceIndex": 14,
+      "sourceKey": "texture:Image_14"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c07bb466ee",
+      "kind": "texture",
+      "name": "Image_15",
+      "sourceIndex": 15,
+      "sourceKey": "texture:Image_15"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c1e563cf4f",
+      "kind": "texture",
+      "name": "Image_16",
+      "sourceIndex": 16,
+      "sourceKey": "texture:Image_16"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c2dd1c769f",
+      "kind": "texture",
+      "name": "Image_17",
+      "sourceIndex": 17,
+      "sourceKey": "texture:Image_17"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c349117199",
+      "kind": "texture",
+      "name": "Image_18",
+      "sourceIndex": 18,
+      "sourceKey": "texture:Image_18"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c412af1f8c",
+      "kind": "texture",
+      "name": "Image_19",
+      "sourceIndex": 19,
+      "sourceKey": "texture:Image_19"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c50b2d6340",
+      "kind": "texture",
+      "name": "Image_20",
+      "sourceIndex": 20,
+      "sourceKey": "texture:Image_20"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c6582b9ac1",
+      "kind": "texture",
+      "name": "Image_21",
+      "sourceIndex": 21,
+      "sourceKey": "texture:Image_21"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c70344d923",
+      "kind": "texture",
+      "name": "Image_22",
+      "sourceIndex": 22,
+      "sourceKey": "texture:Image_22"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c83f675188",
+      "kind": "sampler",
+      "name": "Sampler_0",
+      "sourceIndex": 0,
+      "sourceKey": "sampler:Sampler_0"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2c97b6d057b",
+      "kind": "sampler",
+      "name": "Sampler_1",
+      "sourceIndex": 1,
+      "sourceKey": "sampler:Sampler_1"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ca70c288a3",
+      "kind": "sampler",
+      "name": "Sampler_2",
+      "sourceIndex": 2,
+      "sourceKey": "sampler:Sampler_2"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2cbfc3ae6a4",
+      "kind": "sampler",
+      "name": "Sampler_3",
+      "sourceIndex": 3,
+      "sourceKey": "sampler:Sampler_3"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2cc499c9dbf",
+      "kind": "sampler",
+      "name": "Sampler_4",
+      "sourceIndex": 4,
+      "sourceKey": "sampler:Sampler_4"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2cd95bc1a00",
+      "kind": "sampler",
+      "name": "Sampler_5",
+      "sourceIndex": 5,
+      "sourceKey": "sampler:Sampler_5"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ce81225d37",
+      "kind": "sampler",
+      "name": "Sampler_6",
+      "sourceIndex": 6,
+      "sourceKey": "sampler:Sampler_6"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2cf0fb423c4",
+      "kind": "sampler",
+      "name": "Sampler_7",
+      "sourceIndex": 7,
+      "sourceKey": "sampler:Sampler_7"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d07dcb2444",
+      "kind": "sampler",
+      "name": "Sampler_8",
+      "sourceIndex": 8,
+      "sourceKey": "sampler:Sampler_8"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d19fee6b03",
+      "kind": "sampler",
+      "name": "Sampler_9",
+      "sourceIndex": 9,
+      "sourceKey": "sampler:Sampler_9"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d2779f7e72",
+      "kind": "sampler",
+      "name": "Sampler_10",
+      "sourceIndex": 10,
+      "sourceKey": "sampler:Sampler_10"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d3cf2cda75",
+      "kind": "sampler",
+      "name": "Sampler_11",
+      "sourceIndex": 11,
+      "sourceKey": "sampler:Sampler_11"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d46c839e23",
+      "kind": "sampler",
+      "name": "Sampler_12",
+      "sourceIndex": 12,
+      "sourceKey": "sampler:Sampler_12"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d555b4d7d9",
+      "kind": "sampler",
+      "name": "Sampler_13",
+      "sourceIndex": 13,
+      "sourceKey": "sampler:Sampler_13"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d678d2cab0",
+      "kind": "sampler",
+      "name": "Sampler_14",
+      "sourceIndex": 14,
+      "sourceKey": "sampler:Sampler_14"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d73c0c6166",
+      "kind": "sampler",
+      "name": "Sampler_15",
+      "sourceIndex": 15,
+      "sourceKey": "sampler:Sampler_15"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d8741c01cc",
+      "kind": "sampler",
+      "name": "Sampler_16",
+      "sourceIndex": 16,
+      "sourceKey": "sampler:Sampler_16"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2d9e12b8edb",
+      "kind": "sampler",
+      "name": "Sampler_17",
+      "sourceIndex": 17,
+      "sourceKey": "sampler:Sampler_17"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2dabaacf7d1",
+      "kind": "sampler",
+      "name": "Sampler_18",
+      "sourceIndex": 18,
+      "sourceKey": "sampler:Sampler_18"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2db52711a33",
+      "kind": "sampler",
+      "name": "Sampler_19",
+      "sourceIndex": 19,
+      "sourceKey": "sampler:Sampler_19"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2dc8817b509",
+      "kind": "sampler",
+      "name": "Sampler_20",
+      "sourceIndex": 20,
+      "sourceKey": "sampler:Sampler_20"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2ddb48067cb",
+      "kind": "sampler",
+      "name": "Sampler_21",
+      "sourceIndex": 21,
+      "sourceKey": "sampler:Sampler_21"
+    },
+    {
+      "guid": "01a260e0-7a3b-7506-b018-a2dee94b26c5",
+      "kind": "sampler",
+      "name": "Sampler_22",
+      "sourceIndex": 22,
+      "sourceKey": "sampler:Sampler_22"
+    }
+  ]
+}

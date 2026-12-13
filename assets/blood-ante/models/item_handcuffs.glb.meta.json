@@ -1,0 +1,555 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "ChainLink0",
+        "ChainLink1",
+        "ChainLink2",
+        "CuffA",
+        "CuffB",
+        "KeyholeA",
+        "KeyholeB",
+        "LockBodyA",
+        "LockBodyB"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "item_handcuffs.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ChainLink0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ChainLink1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ChainLink2.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:CuffA"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:CuffB"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:KeyholeA"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:KeyholeB"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LockBodyA"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LockBodyB"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:ChainLink0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:ChainLink1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:ChainLink2.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:CuffA": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:CuffB": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:KeyholeA": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69c007dd8b4e",
+          "slotName": "CuffKeyhole",
+          "sourceKey": "material:CuffKeyhole"
+        }
+      ]
+    },
+    "mesh:KeyholeB": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69c007dd8b4e",
+          "slotName": "CuffKeyhole",
+          "sourceKey": "material:CuffKeyhole"
+        }
+      ]
+    },
+    "mesh:LockBodyA": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    },
+    "mesh:LockBodyB": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+          "slotName": "CuffSteel",
+          "sourceKey": "material:CuffSteel"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a267e0-1f96-7d42-a2cf-4fa693a239fa",
+      "kind": "mesh",
+      "name": "ChainLink0.001",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:ChainLink0.001"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69b7ced6990d",
+      "kind": "mesh",
+      "name": "ChainLink1.001",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:ChainLink1.001"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69b89e56d16b",
+      "kind": "mesh",
+      "name": "ChainLink2.001",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:ChainLink2.001"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69b951d7c534",
+      "kind": "mesh",
+      "name": "CuffA",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:CuffA"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69ba0cc63864",
+      "kind": "mesh",
+      "name": "CuffB",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:CuffB"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69bb11cda88f",
+      "kind": "mesh",
+      "name": "KeyholeA",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:KeyholeA"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69bc664921df",
+      "kind": "mesh",
+      "name": "KeyholeB",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:KeyholeB"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69bda230ba5d",
+      "kind": "mesh",
+      "name": "LockBodyA",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:LockBodyA"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69be531e5bef",
+      "kind": "mesh",
+      "name": "LockBodyB",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:LockBodyB"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
+      "kind": "material",
+      "name": "CuffSteel",
+      "sourceIndex": 0,
+      "sourceKey": "material:CuffSteel"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69c007dd8b4e",
+      "kind": "material",
+      "name": "CuffKeyhole",
+      "sourceIndex": 1,
+      "sourceKey": "material:CuffKeyhole"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69c100e71e7f",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    }
+  ]
+}

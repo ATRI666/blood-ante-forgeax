@@ -1,0 +1,119 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "marble_bust_01"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "marble_bust_01.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:marble_bust_01"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:marble_bust_01": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-4fb5-7f41-bb2d-d1876baf4fe2",
+          "slotName": "marble_bust_01",
+          "sourceKey": "material:marble_bust_01"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a269d8-4fb4-7c1a-ba63-0217140d4ff5",
+      "kind": "mesh",
+      "name": "marble_bust_01",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:marble_bust_01"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d1876baf4fe2",
+      "kind": "material",
+      "name": "marble_bust_01",
+      "sourceIndex": 0,
+      "sourceKey": "material:marble_bust_01"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d188063a6a6f",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d189c611d65c",
+      "kind": "texture",
+      "name": "marble_bust_01_nor_gl",
+      "sourceIndex": 0,
+      "sourceKey": "texture:marble_bust_01_nor_gl"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d18a59aebebe",
+      "kind": "texture",
+      "name": "marble_bust_01_diff",
+      "sourceIndex": 1,
+      "sourceKey": "texture:marble_bust_01_diff"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d18bca036603",
+      "kind": "texture",
+      "name": "marble_bust_01_arm",
+      "sourceIndex": 2,
+      "sourceKey": "texture:marble_bust_01_arm"
+    },
+    {
+      "guid": "01a269d8-4fb5-7f41-bb2d-d18c919e7854",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}

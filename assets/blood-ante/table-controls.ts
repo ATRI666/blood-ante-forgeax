@@ -1,0 +1,888 @@
+import { tableAtmosphere } from './table-atmosphere.ts';
+import { cinema, seenKey } from './table-cinema.ts';
+import { guide } from './table-guide.ts';
+import { trumpHand } from './trump-hand.ts';
+import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
+import type { SoundEngine } from './original/audio/SoundEngine.ts';
+import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
+import { isSceneControlMessage, isSceneMessage, isTableMessage, sceneChannel, tableChannel, type ItemHover, type SceneControlMessage, type TableAction, type TableMessage } from './table-session.ts';
+import type { NarrativeMode, NarrativeVisual } from './table-narrative.ts';
+
+/** 只用宿主真实暴露的能力，不臆造画质 DPR / Bloom 写入接口。 */
+export interface TableControlHost {
+  readonly controlMode?: {
+    read(): 'pointer' | 'pointer-locked' | 'touch';
+    subscribe(listener: () => void): () => void;
+  };
+  readonly drawingBufferSize?: () => { readonly width: number; readonly height: number };
+  readonly canvas?: HTMLCanvasElement | OffscreenCanvas;
+}
+
+const phases: Record<Phase, string> = {
+  idle: '等待开局', reloading: '装填', dealing: '发牌', playerTurn: '你的行动',
+  bossTurn: '对手行动', resolving: '结算牌面', targeting: '选择枪口',
+  execution: '处决', roundEnd: '回合结束', levelClear: '清层',
+  supply: '门前补给', bossSupply: '对手补给', gameOver: '本层失败', victory: '三层通关',
+};
+export function attachTableControls(
+  root: HTMLElement,
+  port: MessagePort,
+  audio: SoundEngine,
+  prepareAudio: () => Promise<void>,
+  host: TableControlHost = {},
+) {
+  const doc = root.ownerDocument;
+  const panel = doc.createElement('section');
+  panel.setAttribute('aria-label','牌局');
+  panel.className='ba-hud';
+  const heading = doc.createElement('div');
+  const player = doc.createElement('div');
+  const dealer = doc.createElement('div');
+  const supply = doc.createElement('div');
+  const hint = doc.createElement('div');
+  hint.setAttribute('aria-live', 'polite');
+  hint.style.cssText = 'color:#f0c487;min-height:1em';
+  const notice = doc.createElement('div');
+  notice.setAttribute('aria-live', 'polite');
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+  const showNotice = (message: string) => {
+    clearTimeout(noticeTimer);
+    notice.textContent = message;
+    if (message) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
+  };
+
+  const flash=doc.createElement('div');
+  flash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:61;opacity:0';
+  root.append(flash);
+  const blackout=doc.createElement('div');
+  blackout.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:62;background:#000;opacity:0';
+  root.append(blackout);
+  const tooltip = doc.createElement('aside');
+  tooltip.hidden = true;
+  tooltip.setAttribute('role', 'tooltip');
+  tooltip.setAttribute('aria-label', '道具说明');
+  tooltip.style.cssText = 'position:fixed;z-index:60;box-sizing:border-box;width:min(276px,calc(100vw - 24px));padding:12px 15px 14px;border:1px solid #98704b;border-top:2px solid #d69b59;background:#150e0af5;color:#edddc7;box-shadow:0 8px 24px #0009;font:14px/1.55 system-ui;pointer-events:none';
+  const itemTitle = doc.createElement('strong');
+  itemTitle.style.cssText = 'display:block;color:#ffce89;font-size:16px;margin-bottom:4px';
+  const description = doc.createElement('div');
+  tooltip.append(itemTitle, description);
+  const showItem = (hover: ItemHover | null) => {
+    tooltip.hidden = true;
+    if (!hover || film.active || book.visible || !inside || directorActive || portrait || latest?.paused) return;
+    const info = ITEM_CATALOG[hover.item];
+    const owner = hover.actor === 'boss' ? '对手' : '你的道具';
+    itemTitle.textContent = info.name + ' · ' + (hover.steal ? (hover.actor === 'boss' ? '点击窃取' : '取消窃取') : owner);
+    description.textContent = info.summary;
+    const rect = surface?.getBoundingClientRect();
+    const w = doc.documentElement.clientWidth, h = doc.documentElement.clientHeight;
+    const x = (rect?.left ?? 0) + hover.x * (rect?.width ?? w);
+    const y = (rect?.top ?? 0) + hover.y * (rect?.height ?? h);
+    tooltip.hidden = false;
+    const left = Math.min(x + 18, w - tooltip.offsetWidth - 12);
+    const above = y - tooltip.offsetHeight - 22;
+    tooltip.style.left = Math.max(12, left) + 'px';
+    tooltip.style.top = Math.max(12, above >= 12 ? above : Math.min(y + 22, h - tooltip.offsetHeight - 12)) + 'px';
+  };
+  const actions = doc.createElement('div');
+  const tools=doc.createElement('nav');
+  tools.setAttribute('aria-label','牌局工具');
+  panel.append(heading, player, dealer, supply, hint, notice, tools, actions);
+
+  // D7：旋转门禁只在粗指针 + 竖屏出现；移动条只在粗指针横屏的牌局阶段出现。
+  const gate = doc.createElement('section');
+  gate.setAttribute('aria-label', '旋转设备');
+  gate.hidden = true;
+  gate.style.cssText = 'position:fixed;inset:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;background:#05080a;color:#eadccd;text-align:center;padding:2rem;pointer-events:auto';
+  const phone = doc.createElement('div');
+  phone.style.cssText = 'width:7rem;height:4rem;border:2px solid #eadccd73;border-radius:.4rem;animation:ba-phone-turn 2.6s ease-in-out infinite';
+  const rotateTitle = doc.createElement('p');
+  rotateTitle.textContent = '请横屏游玩';
+  rotateTitle.style.cssText = 'font-size:1.5rem;letter-spacing:.2em';
+  const rotateBody = doc.createElement('p');
+  rotateBody.textContent = '牌桌和操作键需要横向空间，把手机转过来即可继续';
+  rotateBody.style.cssText = 'max-width:20rem;font-size:.75rem;opacity:.55';
+  gate.append(phone, rotateTitle, rotateBody);
+  const gateStyle = doc.createElement('style');
+  gateStyle.textContent = '@keyframes ba-phone-turn{0%,18%{transform:rotate(0)}58%,100%{transform:rotate(90deg)}}'
+    + '@media(prefers-reduced-motion:reduce){[aria-label="旋转设备"] div:first-child{animation:none;transform:rotate(90deg)}}';
+  doc.head.append(gateStyle);
+  const mobileBar = doc.createElement('div');
+  mobileBar.setAttribute('aria-label', '触屏操作');
+  mobileBar.hidden = true;
+  mobileBar.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;padding:.75rem;padding-bottom:max(.75rem,env(safe-area-inset-bottom,0px));pointer-events:none';
+  const narration = doc.createElement('div');
+  narration.setAttribute('aria-live', 'polite');
+  narration.style.cssText = 'position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:60;max-width:min(90vw,44rem);padding:.7rem 1rem;color:#efe1cf;background:#0b0809e8;border:1px solid #5a443a;text-align:center;pointer-events:none';
+  narration.hidden = true;
+
+  // 叙事导演覆盖层（对齐兼容层 `NarrativeOverlay`）：黑场 / 对焦 / 遮幅 / 账页 / 字幕 / 跳过。
+  // 导演暗角随分镜更新，常态颗粒由 tableAtmosphere 管理。
+  const narrativeLayer = doc.createElement('section');
+  narrativeLayer.setAttribute('aria-label', '叙事');
+  narrativeLayer.hidden = true;
+  narrativeLayer.style.cssText = 'position:fixed;inset:0;z-index:65;pointer-events:none;overflow:hidden';
+  const nBlack = doc.createElement('div');
+  nBlack.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;transition:opacity .7s';
+  const nVignette = doc.createElement('div');
+  nVignette.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse 78% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(0,0,0,.55) 72%, rgba(0,0,0,.9) 100%)';
+  const nFocus = doc.createElement('div');
+  nFocus.style.cssText = 'position:absolute;inset:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:backdrop-filter 1.6s ease-out,-webkit-backdrop-filter 1.6s ease-out';
+  const nBarTop = doc.createElement('div');
+  const nBarBottom = doc.createElement('div');
+  nBarTop.style.cssText = 'position:absolute;inset-inline:0;top:0;background:#000;height:0;transition:height .7s';
+  nBarBottom.style.cssText = 'position:absolute;inset-inline:0;bottom:0;background:#000;height:0;transition:height .7s';
+  const nLedger = doc.createElement('div');
+  nLedger.style.cssText = 'position:absolute;top:50%;right:7vw;width:14rem;padding:1.25rem;font-size:.8rem;line-height:1.6;color:#2c2016;background:linear-gradient(160deg,#c9b998,#b3a184);box-shadow:0 25px 50px -12px rgba(0,0,0,.6);transition:transform .7s;transform:translateY(-50%) rotate(2deg) translateX(150%)';
+  const ledgerTitle = doc.createElement('p');
+  ledgerTitle.textContent = '账房 · 血债转记';
+  ledgerTitle.style.cssText = 'margin:0;font-size:.6rem;letter-spacing:.3em;opacity:.6';
+  const ledgerRows = doc.createElement('dl');
+  ledgerRows.style.cssText = 'margin:.75rem 0 0;padding-top:.75rem;border-top:1px solid rgba(90,70,50,.4);display:grid;grid-template-columns:auto 1fr;gap:.35rem .5rem';
+  for (const [label, value] of [['原担保人', '小棠'], ['欠血', '已付七袋'], ['去向', '转三楼补针 · 已收']] as const) {
+    const term = doc.createElement('dt');
+    term.textContent = label;
+    term.style.cssText = 'opacity:.55';
+    const detail = doc.createElement('dd');
+    detail.textContent = value;
+    detail.style.cssText = 'margin:0;text-align:right';
+    ledgerRows.append(term, detail);
+  }
+  nLedger.append(ledgerTitle, ledgerRows);
+  const nSubtitle = doc.createElement('div');
+  nSubtitle.setAttribute('aria-live', 'polite');
+  nSubtitle.hidden = true;
+  nSubtitle.style.cssText = 'position:absolute;inset-inline:0;bottom:12vh;display:flex;justify-content:center;padding:0 1.5rem;text-align:center;letter-spacing:.18em;font-size:1rem;color:#e8dccb;text-shadow:0 2px 4px #000';
+  const nEnemy = doc.createElement('div');
+  nEnemy.setAttribute('aria-live', 'polite');
+  nEnemy.hidden = true;
+  // 原生没有 Boss 屏幕锚点投影：对手台词固定在画面上三分之一处（兼容层锚在人物身上，见 005 已知差异）
+  nEnemy.style.cssText = 'position:absolute;inset-inline:0;top:16vh;display:flex;justify-content:center;padding:0 1.5rem;text-align:center;letter-spacing:.14em;font-size:1rem;color:#f1c9c0;text-shadow:0 2px 4px #000';
+  const nSkip = doc.createElement('button');
+  nSkip.type = 'button';
+  nSkip.textContent = '跳过本段';
+  nSkip.hidden = true;
+  nSkip.style.cssText = 'position:absolute;right:1rem;bottom:4vh;pointer-events:auto;padding:.35rem .75rem;font-size:10px;letter-spacing:.3em;color:#cfc2b0;background:#0000008c;border:1px solid #ffffff1f';
+  narrativeLayer.append(nBlack, nVignette, nFocus, nBarTop, nBarBottom, nLedger, nSubtitle, nEnemy, nSkip);
+
+  const settingsKey = 'blood-ante.settings.v1';
+  const readSettings = (): { muted?: boolean; volume?: number; quality?: string } => {
+    try {
+      const raw = doc.defaultView?.localStorage.getItem(settingsKey);
+      const value = raw ? JSON.parse(raw) : null;
+      return value && typeof value === 'object' ? value : {};
+    } catch { return {}; }
+  };
+  const writeSettings = (settings: { muted: boolean; volume: number }) => {
+    try { doc.defaultView?.localStorage.setItem(settingsKey, JSON.stringify({ v: 1, quality, ...settings })); }
+    catch { /* 隐私模式下本次会话仍然生效。 */ }
+  };
+  const settings = readSettings();
+  let muted = settings.muted === true;
+  let volume = typeof settings.volume === 'number' && settings.volume >= 0 && settings.volume <= 1 ? settings.volume : 0.9;
+  audio.setMasterVolume(muted ? 0 : volume);
+
+  let quality = settings.quality ?? 'auto';
+  const atmosphere=tableAtmosphere(root,quality);
+  const book=guide(root,(level,mode)=>{
+    if(volume!==level)muted=false;
+    volume=level;
+    quality=mode;
+    audio.setMasterVolume(muted ? 0 : volume);
+    writeSettings({muted, volume});
+    reflectSound();atmosphere.apply(mode);
+  });
+  const showGuide=(page:string)=>{
+    if(!latest || book.visible) return;
+    const resume=!latest.paused && latest.started && !['victory','gameOver'].includes(latest.phase);
+    if(resume) send({type:'pause'});
+    showItem(null);
+    book.open(latest.log,volume,quality,page,()=>{
+      if(resume) send({type:'resume'});
+      tools.querySelector<HTMLButtonElement>('[data-page='+page+']')?.focus({preventScroll:true});
+    });
+  };
+  const send = (action: TableAction) => {
+    port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
+  };
+  const addButton = (label: string, action: () => void) => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', action);
+    actions.append(button);
+  };
+  for(const page of ['规则','记录','设置']){
+    const b=doc.createElement('button');b.type='button';b.textContent=page;
+    b.dataset.page=page;b.onclick=()=>showGuide(page);tools.append(b);
+  }
+  const mute=doc.createElement('button');
+  const slider=doc.createElement('input');
+  slider.type='range';slider.min='0';slider.max='100';slider.step='1';slider.setAttribute('aria-label','主音量');
+  function reflectSound(){
+    mute.textContent=muted?'取消静音':'静音';
+    mute.setAttribute('aria-pressed',String(muted));
+    slider.value=String(Math.round(volume*100));
+    audio.setMasterVolume(muted?0:volume);
+  }
+  mute.onclick=()=>{muted=!muted;reflectSound();writeSettings({muted,volume})};
+  slider.oninput=()=>{muted=false;volume=Number(slider.value)/100;reflectSound();writeSettings({muted,volume})};
+  tools.append(mute,slider);reflectSound();
+  let starting = false;
+  let active = true;
+  /** 最近一次快照：键盘快捷键按它判定阶段与锁状态（对齐兼容层 `snapshotRef`） */
+  let latest: GameSnapshot | null = null;
+  const hand = trumpHand(root,(index,id)=>{
+    if (latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked &&
+        latest.player.trumps[index]===id && !directorActive) send({type:'trump',index});
+  });
+  const openHand=()=>{
+    if (!book.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps);
+  };
+  /** 场景闸门是否已放行枪口选择（引擎 `targetAwaitingGun` 不进快照） */
+  let pickReady = false;
+  /** 场景私有态：点枪后才允许点血袋；手套窃取独占拾取。 */
+  let targetArmed = false;
+  let stealTargeting = false;
+  let sceneHint: string | null = null;
+  let touchMode = false;
+  let portrait = false;
+  interface NarrationLine { readonly text: string; readonly ms: number; readonly channel: 'player' | 'enemy' | 'sister' }
+  let narrativeActive = false;
+  let narrationQueue: readonly NarrationLine[] = [];
+  let narrationTimer: ReturnType<typeof setTimeout> | undefined;
+  let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  let heartbeatBpm = 0;
+  const postScene = (message: SceneControlMessage) => port.postMessage(message);
+
+  // ── 叙事导演画面（兼容层 NarrativeDirector + NarrativeOverlay）──
+  const narrativeSeenKey = (mode: NarrativeMode) => `blood-ante.narrativeSeen.${mode}`;
+  const hasSeenNarrative = (mode: NarrativeMode) => {
+    try { return doc.defaultView?.localStorage.getItem(narrativeSeenKey(mode)) === '1'; }
+    catch { return false; }
+  };
+  const markNarrativeSeen = (mode: NarrativeMode) => {
+    try { doc.defaultView?.localStorage.setItem(narrativeSeenKey(mode), '1'); }
+    catch { /* 写不进去就下次再看一遍，不阻塞流程 */ }
+  };
+  let narrativeVisual: NarrativeVisual | null = null;
+  /** 导演是否在播（兼容层 `narrative !== null`）：期间桌面动作、键盘与移动条全部让位 */
+  let directorActive = false;
+  /** 叙事期间到达的线索对白（兼容层 `pendingClueRef`） */
+  let pendingClue: readonly NarrationLine[] | null = null;
+  /** 兜底放行：table 事件先于场景 `narrative` 消息到达时，导演画面还没开，不能让对白一直卡着 */
+  let pendingClueTimer: ReturnType<typeof setTimeout> | undefined;
+  /** ch3 线索句延半拍（兼容层 `App.tsx:1024` 的 3000ms） */
+  let delayedClueTimer: ReturnType<typeof setTimeout> | undefined;
+  let typeRaf = 0;
+  let typedLast = -1;
+  let subtitleReceivedAt = 0;
+  // 兼容层 `narrative/dialogue.ts` 的逐字节奏
+  const TYPE_CHAR_MS = 55;
+  const TYPE_PAUSE_MS = 180;
+  const TYPE_PAUSE_CHARS = '，。、！？…—';
+  const stopTyping = () => {
+    if (typeRaf !== 0) doc.defaultView?.cancelAnimationFrame(typeRaf);
+    typeRaf = 0;
+  };
+  const paintSubtitle = () => {
+    const subtitle = narrativeVisual?.subtitle ?? null;
+    const shown = subtitle ? subtitle.text.slice(0, Math.max(0, typedLast)) : '';
+    const enemy = subtitle?.channel === 'enemy';
+    nSubtitle.hidden = !subtitle || enemy;
+    nEnemy.hidden = !subtitle || !enemy;
+    nSubtitle.textContent = subtitle && !enemy ? shown : '';
+    nEnemy.textContent = subtitle && enemy ? shown : '';
+    nSubtitle.style.color = subtitle?.channel === 'sister' ? '#fde8c3' : '#e8dccb';
+  };
+  const tickTyping = () => {
+    const view = doc.defaultView;
+    const subtitle = narrativeVisual?.subtitle;
+    if (!view || !subtitle) {
+      typeRaf = 0;
+      return;
+    }
+    typeRaf = view.requestAnimationFrame(tickTyping);
+    // 导演时钟 + 本地接收后的经过时间（兼容层用 `director.now() - subtitle.at`）。
+    // 取两者较大值：导演消息可能滞后于画面，但也不能把「导演已走的时间」和本地时间叠加成双倍速。
+    const elapsed = Math.max(
+      ((narrativeVisual?.now ?? 0) - subtitle.at) * 1000,
+      view.performance.now() - subtitleReceivedAt,
+    );
+    let acc = 0;
+    let count = 0;
+    for (const ch of subtitle.text) {
+      if (elapsed < acc) break;
+      count += 1;
+      acc += TYPE_CHAR_MS + (TYPE_PAUSE_CHARS.includes(ch) ? TYPE_PAUSE_MS : 0);
+    }
+    if (count !== typedLast) {
+      if (count > typedLast && typedLast >= 0 && audio.isReady) audio.playTypeTick();
+      typedLast = count;
+      paintSubtitle();
+    }
+  };
+  const flushPendingClue = () => {
+    if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
+    pendingClueTimer = undefined;
+    if (!pendingClue) return;
+    const lines = pendingClue;
+    pendingClue = null;
+    narrate(lines);
+  };
+  /**
+   * 强制排队（兼容层 `pendingClueRef.current = lines`）：
+   * `fallbackMs > 0` 时若导演画面迟迟没开（消息竞态或未触发），到点自行放行。
+   */
+  const holdClue = (lines: readonly NarrationLine[], fallbackMs = 0) => {
+    pendingClue = lines;
+    if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
+    pendingClueTimer = undefined;
+    if (fallbackMs > 0) {
+      pendingClueTimer = setTimeout(() => {
+        pendingClueTimer = undefined;
+        if (!directorActive) flushPendingClue();
+      }, fallbackMs);
+    }
+  };
+  const queueClue = (lines: readonly NarrationLine[]) => {
+    if (film.active || directorActive || narrativeActive) {
+      holdClue(lines);
+      return;
+    }
+    narrate(lines);
+  };
+  const film=cinema(root,audio,pause=>send({type:pause?'pause':'resume'}),()=>{
+    if(latest)render(latest);
+    if(!film.active)flushPendingClue();
+  });
+  const renderNarrative = (visual: NarrativeVisual, vignette: number) => {
+    const previous = narrativeVisual;
+    narrativeVisual = visual;
+    directorActive = visual.active;
+    narrativeLayer.hidden = !visual.active;
+    nBlack.style.opacity = String(visual.black);
+    nVignette.style.opacity = String(Math.max(0, Math.min(1, vignette / 1.2)) * 0.85);
+    const blur = `blur(${visual.focus}px)`;
+    nFocus.style.backdropFilter = blur;
+    nFocus.style.setProperty('-webkit-backdrop-filter', blur);
+    const bar = visual.letterbox ? '9vh' : '0vh';
+    nBarTop.style.height = bar;
+    nBarBottom.style.height = bar;
+    nLedger.style.transform = `translateY(-50%) rotate(2deg) translateX(${visual.ledger ? '0%' : '150%'})`;
+    const subtitle = visual.subtitle;
+    if (!subtitle) {
+      stopTyping();
+      typedLast = -1;
+      paintSubtitle();
+    } else if (!previous?.subtitle || previous.subtitle.text !== subtitle.text || previous.subtitle.at !== subtitle.at) {
+      typedLast = -1;
+      subtitleReceivedAt = doc.defaultView?.performance.now() ?? 0;
+      paintSubtitle();
+      if (typeRaf === 0) typeRaf = doc.defaultView?.requestAnimationFrame(tickTyping) ?? 0;
+    }
+    nSkip.hidden = visual.mode==='endingB'||!(visual.active && hasSeenNarrative(visual.mode));
+    if (visual.active) {
+      // 导演画面已开：兜底定时器作废，改由播完时统一放行
+      if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
+      pendingClueTimer = undefined;
+    } else {
+      // 播完或跳过：记已读，并放行排队中的线索对白
+      markNarrativeSeen(visual.mode);
+      if(visual.mode==='endingB'&&previous?.active)film.ending(true);
+      flushPendingClue();
+    }
+    if (latest) render(latest);
+  };
+  nSkip.addEventListener('click', () => {
+    if (!directorActive || !narrativeVisual) return;
+    markNarrativeSeen(narrativeVisual.mode);
+    postScene({ channel: sceneChannel, type: 'skipNarrative' });
+  });
+
+  const clearNarration = () => {
+    if (narrationTimer !== undefined) clearTimeout(narrationTimer);
+    narrationTimer = undefined;
+    narrationQueue = [];
+    narrativeActive = false;
+    narration.hidden = true;
+    narration.replaceChildren();
+    if (latest) render(latest);
+  };
+  const advanceNarration = () => {
+    const next = narrationQueue[0];
+    if (!next) {
+      clearNarration();
+      return;
+    }
+    narrativeActive = true;
+    narration.hidden = false;
+    const prefix = next.channel === 'enemy' ? '对手' : next.channel === 'sister' ? '小棠' : '我';
+    narration.style.bottom=next.channel==='enemy'?'49vh':touchMode?'5.4rem':'25vh';
+    narration.dataset.speaker=next.channel;
+    narration.textContent = prefix+'：'+next.text;
+    narrationQueue = narrationQueue.slice(1);
+    narrationTimer = setTimeout(advanceNarration, next.ms);
+  };
+  const narrate = (lines: readonly NarrationLine[]) => {
+    if (narrationTimer !== undefined) clearTimeout(narrationTimer);
+    narrationTimer = undefined;
+    narrationQueue = lines;
+    if (lines.length === 0) {
+      clearNarration();
+      return;
+    }
+    narrativeActive = true;
+    if (latest) render(latest);
+    advanceNarration();
+  };
+  const syncHeartbeat = (state: GameSnapshot) => {
+    const ratio = state.player.maxHp > 0 ? state.player.hp / state.player.maxHp : 0;
+    const wanted = state.started && !state.paused && state.phase !== 'gameOver' && state.phase !== 'victory'
+      ? Math.round(64 + (1 - Math.max(0, Math.min(1, ratio))) * 66) : 0;
+    if (wanted === heartbeatBpm) return;
+    if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer);
+    heartbeatTimer = undefined;
+    heartbeatBpm = wanted;
+    if (wanted > 0 && audio.isReady) {
+      heartbeatTimer = setInterval(() => {
+        if (doc.defaultView?.document.hidden !== true && audio.isReady) audio.playHeartbeat(heartbeatBpm);
+      }, 60000 / wanted);
+    }
+  };
+
+  const addMobileButton = (label: string, action: () => void, disabled = false) => {
+    const button = doc.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.disabled = disabled;
+    button.style.cssText = 'pointer-events:auto;touch-action:none;min-width:4.5rem;min-height:2.75rem;padding:.4rem .8rem;color:#efe1cf;background:#1b1210ee;border:1px solid #8a6a55;border-radius:.35rem';
+    button.addEventListener('click', action);
+    mobileBar.append(button);
+  };
+  const renderMobile = (state: GameSnapshot | null) => {
+    if (!touchMode || portrait || !state) {
+      mobileBar.hidden = true;
+      mobileBar.style.display = 'none';
+      return;
+    }
+    const targeting = state.phase === 'targeting' && state.pendingShot === 'player';
+    // 兼容层 `mobileControlsVisible`（App.tsx:1185）只让位导演 / 2D 过场，不含线索对白
+    if ((state.phase !== 'playerTurn' && !targeting) || !state.started || state.paused || directorActive || film.active || stealTargeting) {
+      mobileBar.hidden = true;
+      mobileBar.style.display = 'none';
+      return;
+    }
+    mobileBar.hidden = false;
+    mobileBar.style.display = 'flex';
+    mobileBar.replaceChildren();
+    // 兼容层 `tableActionsAllowed`（App.tsx:1184）同理：线索对白期间不锁桌面动作
+    const allowed = !state.inputLocked && !state.paused && !directorActive;
+    if (targeting) {
+      if (!pickReady || !targetArmed) {
+        addMobileButton('点枪选目标', () => postScene({ channel: sceneChannel, type: 'armTarget' }), !pickReady);
+      } else {
+        addMobileButton('射向它', () => send({ type: 'target', actor: 'boss' }));
+        addMobileButton('射向自己', () => send({ type: 'target', actor: 'player' }));
+      }
+      return;
+    }
+    addMobileButton('要牌', () => send({ type: 'hit' }), !allowed || state.player.hand.busted);
+    addMobileButton('停牌', () => send({ type: 'stand' }), !allowed);
+    if (state.player.trumps.length > 0) {
+      addMobileButton(`王牌 ${state.player.trumps.length}`, openHand, !allowed);
+    }
+  };
+  // Input mode changes on interaction. Media queries also cover rotation before the first tap.
+  const coarse = doc.defaultView?.matchMedia('(pointer: coarse)');
+  const vertical = doc.defaultView?.matchMedia('(orientation: portrait)');
+  const syncLayout = () => {
+    touchMode = coarse?.matches === true || host.controlMode?.read() === 'touch';
+    const size = host.drawingBufferSize?.();
+    portrait = touchMode && (vertical?.matches ?? (!!size && size.height > size.width));
+    narration.style.bottom = narration.dataset.speaker==='enemy'?'49vh':touchMode?'5.4rem':'25vh';
+    if (portrait && hand.visible) hand.clear();
+    gate.style.display = portrait ? 'flex' : 'none';
+    renderMobile(latest);
+    panel.hidden = portrait || directorActive || film.active;
+  };
+
+  const begin = async (action: TableAction) => {
+    if (starting) return;
+    starting = true;
+    try {
+      await audio.unlock();
+      await prepareAudio();
+    } catch (error) {
+      notice.textContent = '音频准备失败：' + String(error);
+    } finally {
+      starting = false;
+      if (active) {
+        send(action);
+        if (audio.isReady) audio.startAmbient();
+      }
+    }
+  };
+  /**
+   * 开播叙事段落（入场 / 重开）：先解锁音频，再让场景导演接管。
+   * 引擎开局动作由导演的 `startGame` 分镜下发，界面不直接 `start` / `restart`。
+   */
+  const beginScene = async (mode: NarrativeMode) => {
+    if (starting) return;
+    starting = true;
+    try {
+      await audio.unlock();
+      await prepareAudio();
+    } catch (error) {
+      notice.textContent = '音频准备失败：' + String(error);
+    } finally {
+      starting = false;
+      if (active) {
+        postScene({ channel: sceneChannel, type: 'beginNarrative', mode });
+        if (audio.isReady) audio.startAmbient();
+      }
+    }
+  };
+  const render = (state: GameSnapshot) => {
+    latest = state;
+    if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
+    syncHeartbeat(state);
+    atmosphere.sync(state.levelIndex,state.paused||directorActive);
+    panel.style.setProperty("--shade",String(.31+.06*state.levelIndex));
+    syncLayout();
+    hint.textContent = sceneHint ?? '';
+    panel.dataset.title='BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
+    panel.dataset.round='回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
+    heading.textContent = state.level.name + ' · 回合 ' + state.round + ' · ' + phases[state.phase];
+    player.textContent = '你的牌 ' + state.player.hand.cards.map(formatCard).join(' ')
+      + ' · ' + state.player.hand.total + '/' + state.roundTarget + ' · 血袋 ' + state.player.hp;
+    dealer.textContent = '对手的牌 ' + state.boss.visibleHand.visible.map((card) => card ? formatCard(card) : '暗牌').join(' ')
+      + ' · 血袋 ' + state.boss.hp;
+    const offer = state.phase === 'bossSupply' ? state.bossSupplyOptions : state.supplyOptions;
+    supply.textContent = offer.map((item) => ITEM_CATALOG[item].name).join('、');
+    const rest=state.paused||state.phase==='victory'||state.phase==='gameOver';
+    panel.dataset.rest=String(rest);
+    actions.setAttribute('aria-label',state.paused?'牌局暂停':phases[state.phase]);
+    actions.replaceChildren();
+    // 导演画面占满期间不挂任何桌面动作（兼容层 `tableActionsAllowed` / `mobileControlsVisible` 都含 `!narrativeActive`）
+    tools.hidden=directorActive||film.active||!state.started;
+    if (directorActive || film.active) return;
+    if (!state.started) {
+      addButton('开始对局', () => void beginScene('intro'));
+      const checkpoint = readCheckpoint(doc.defaultView);
+      if (checkpoint) addButton('继续第 ' + (checkpoint.levelIndex + 1) + ' 层', () => begin({
+        type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver,
+      }));
+      return;
+    }
+
+    if (rest) addButton('返回走廊',()=>doc.defaultView?.location.reload());
+    if (state.paused) {
+      addButton('继续', () => send({ type: 'resume' }));
+      return;
+    }
+    if (state.phase === 'playerTurn' && !state.inputLocked) {
+      if (!state.player.hand.busted) addButton('要牌', () => send({ type: 'hit' }));
+      addButton('停牌', () => send({ type: 'stand' }));
+      state.player.trumps.forEach((id, index) => {
+        addButton(TRUMP_CATALOG[id].name, () => send({ type: 'trump', index }));
+      });
+    }
+    // 处决悬念停顿可跳过（兼容层只有 Space 键；原生补一个按钮入口，D5）
+    if (state.phase === 'execution' && !state.paused) {
+      addButton('跳过处决', () => send({ type: 'skipExecution' }));
+    }
+    // 枪口选择：引擎在枪弹出到位前会拒收 `chooseTarget`（`targetAwaitingGun`，不进快照）。
+    // D3 与兼容层一致：先点枪（按钮 / 场景）进入 armed，再点血袋架提交；F/R 快捷键仍可直接选。
+    if (state.phase === 'targeting' && state.pendingShot === 'player' && !state.inputLocked && !state.paused) {
+      if (stealTargeting) {
+        addButton('取消窃取', () => postScene({ channel: sceneChannel, type: 'cancelSteal' }));
+      } else if (pickReady) {
+        if (!targetArmed) {
+          addButton('点枪选目标', () => postScene({ channel: sceneChannel, type: 'armTarget' }));
+        } else {
+          addButton('射向对手', () => send({ type: 'target', actor: 'boss' }));
+          addButton('射向自己', () => send({ type: 'target', actor: 'player' }));
+        }
+      }
+      if (!targetArmed) for (const id of new Set(state.player.items)) {
+        // D11：引擎 `applyItemEffect` 只校验持有，不校验解锁；界面按 `unlockedItems` 前置拦截
+        //（对齐兼容层 `App.tsx:1163-1166`）。
+        const unlocked = () => {
+          if (state.unlockedItems.includes(id)) return true;
+          showNotice(`【${ITEM_CATALOG[id].name}】尚未解锁。`);
+          return false;
+        };
+        if (id === 'gloves') {
+          if (!stealTargeting) {
+            addButton(ITEM_CATALOG[id].name, () => {
+              if (!unlocked()) return;
+              if (!state.boss.items.some((item) => item !== 'gloves')) {
+                showNotice('它身上没有可以偷取的道具。');
+                return;
+              }
+              postScene({ channel: sceneChannel, type: 'enterSteal' });
+            });
+          }
+        } else {
+          addButton(ITEM_CATALOG[id].name, () => {
+            if (!unlocked()) return;
+            send({ type: 'item', item: id });
+          });
+        }
+      }
+    }
+    if (state.phase === 'gameOver') addButton('重试本层', () => send({ type: 'retry' }));
+    if (state.phase === 'gameOver' || state.phase === 'victory') {
+      // 兼容层：结算屏「重新开始」先播 ~4.2s 迷你入场（restart 分镜），引擎重开动作由导演下发
+      addButton('重新开始', () => void beginScene('restart'));
+    } else {
+      addButton('暂停', () => send({ type: 'pause' }));
+    }
+    renderMobile(state);
+  };
+
+  const receive = ({ data }: MessageEvent<unknown>) => {
+    if (isSceneControlMessage(data)) return;
+    if (isSceneMessage(data)) {
+      let changed = false;
+      switch (data.type) {
+        case 'recovery':
+          blackout.style.opacity=String(data.opacity);
+          blackout.style.backdropFilter=data.opacity>0?'blur('+data.opacity*7+'px)':'none';
+          break;
+        case 'targetPickReady':
+          changed = pickReady !== data.ready;
+          pickReady = data.ready;
+          break;
+        case 'targetArmed':
+          changed = targetArmed !== data.armed;
+          targetArmed = data.armed;
+          break;
+        case 'stealTargeting':
+          changed = stealTargeting !== data.active;
+          stealTargeting = data.active;
+          break;
+        case 'openTrump': openHand(); break;
+        case 'itemHover':
+          showItem(data.hover);
+          break;
+        case 'hint':
+          changed = sceneHint !== data.text;
+          sceneHint = data.text;
+          break;
+        case 'audioCue':
+          // 两条滑轨 / 托盘音都由场景在动画真正开始的那一帧发出（兼容层 cueBulletTrayReveal /
+          // cueSupplyTrayRise），不在引擎事件当帧抢跑。
+          if (audio.isReady && data.cue === 'bulletTrayReveal') audio.playBulletTrayReveal();
+          else if (audio.isReady && data.cue === 'supplyTrayRise') audio.playSupplyTrayRise();
+          break;
+        // 叙事导演画面：覆盖层 / 字幕 / 跳过按钮都跟着场景时钟走（renderNarrative 内部自行重绘面板）
+        case 'narrative':
+          renderNarrative(data.visual, data.vignette);
+          break;
+      }
+      if (changed && latest) render(latest);
+      return;
+    }
+    if (!isTableMessage(data) || !('event' in data)) return;
+    const event = data.event;
+    switch (event.type) {
+      case 'state': render(event.snapshot); break;
+      case 'notice': showNotice(event.message); break;
+      case 'itemUsed':
+        if (event.actor === 'player') showNotice(ITEM_CATALOG[event.item].name + ' · ' + event.detail);
+        break;
+      case 'cardDealt': if (audio.isReady) audio.playCardDealRecorded(); break;
+      // D10：兼容层 `playSpin` 由王牌亮牌触发；装弹改由场景 audioCue 播滑轨音。
+      case 'trumpPlayed':
+        if (audio.isReady) audio.playSpin();
+        if (event.actor==='boss') hand.show([event.trump],true);
+        else showNotice(TRUMP_CATALOG[event.trump].name+' · '+event.detail);
+        break;
+      case 'reload': break;
+      // 兼容层 cueSupplyTrayRise:7012-7014：托盘音在玩家托盘载着道具升回桌面那一帧由场景发 `audioCue`，
+      // Boss 托盘在镜头外不发声；引擎事件当帧不再抢跑。
+      case 'supplyOffer': break;
+      case 'bossSupply': break;
+      case 'shot':
+        if(event.chamber==='live'){
+          flash.style.background=event.target==='player'
+            ?'radial-gradient(circle 30vmin at 24% 20%,#680000ee,transparent 72%),radial-gradient(circle 24vmin at 76% 68%,#4e0000dd,transparent 76%),radial-gradient(ellipse,transparent 35%,#470000e0)'
+            :'radial-gradient(ellipse 78% 70%,transparent 38%,#7a08086b 72%,#3a0000db)';
+          flash.animate([{opacity:1},{opacity:0}],{duration:850,easing:'ease-out'});
+        }
+        if (!audio.isReady) break;
+        if (event.chamber === 'live') audio.playGunshot({ selfShot: event.target === 'player' });
+        else audio.playEmptyClickRecorded();
+        break;
+      case 'roundStart':
+        showNotice('');
+        // 兼容层 `App.tsx:1014-1017`：ch1 首回合线索句，入场没播完就排队
+        if (event.level === 1 && event.round === 1) queueClue([
+          { text: '想知道你妹妹的下落，就得坐下来玩完这场游戏', ms: 1735, channel: 'enemy' },
+          { text: '她还活着？', ms: 855, channel: 'player' },
+          { text: '当然，她的账可还没还清。', ms: 1420, channel: 'enemy' },
+        ]);
+        // 兼容层 `App.tsx:1024`：ch3 首回合线索句延 3000ms，让场景的刻痕扫镜先落
+        if (event.level === 3 && event.round === 1) {
+          if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
+          delayedClueTimer = setTimeout(() => {
+            delayedClueTimer = undefined;
+            queueClue([
+              { text: '看到最下面的名字了吗？你再熟悉不过', ms: 1515, channel: 'enemy' },
+              { text: '接下来的招数，你会很熟悉的', ms: 1295, channel: 'player' },
+              { text: '现在，我就是她', ms: 965, channel: 'enemy' },
+            ]);
+          }, 3000);
+        }
+        break;
+      case 'bossBark':
+        // 兼容层 `App.tsx:992`：叙事占用期间不插话
+        if (!directorActive && !narrativeActive) {
+          narrate([{ text: event.action === 'hit' ? '再来一张' : '我不要了', ms: event.action === 'hit' ? 1100 : 1400, channel: 'enemy' }]);
+        }
+        break;
+      case 'checkpoint':
+        if(event.levelIndex===0){
+          try{doc.defaultView?.localStorage.removeItem(seenKey)}catch{/* optional */}
+        }else film.chapter(event.levelIndex);
+        writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, runRounds: event.runRounds });
+        break;
+      case 'gameOver':
+        writeCheckpoint(doc.defaultView, null);
+        clearNarration();
+        if(event.winner==='boss')film.ending(false);
+        break;
+    }
+  };
+
+  /**
+   * 键盘快捷键（对齐兼容层 `App.tsx:640-721`，D4）：
+   * Esc 暂停 / 继续、Space 跳过处决、F/1 射向对手、R/2 射向自己、H 要牌、S 停牌。
+   * 兼容层的开发者面板（连按 4 次 E）不移植。
+   */
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (portrait || book.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (film.key(event)) return;
+    if(event.target===slider&&event.key==='Escape')slider.blur();
+    if (hand.visible) {
+      if (event.key==='Escape') { event.preventDefault(); hand.close(); }
+      return;
+    }
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || (target.tagName === 'INPUT' && event.key!=='Escape') || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+    ) {
+      return;
+    }
+    const state = latest;
+    // 兼容层 Esc（App.tsx:671）与其它键（:689）都只让位导演 / 2D 过场，线索对白期间照常响应
+    if (!state || !state.started || directorActive) return;
+    const finished = state.phase === 'gameOver' || state.phase === 'victory';
+    if (event.key === 'Escape') {
+      if (stealTargeting) {
+        event.preventDefault();
+        postScene({ channel: sceneChannel, type: 'cancelSteal' });
+        return;
+      }
+      if (finished) return;
+      event.preventDefault();
+      send({ type: state.paused ? 'resume' : 'pause' });
+      return;
+    }
+    if (state.paused) return;
+    if (state.phase === 'execution') {
+      if (event.code === 'Space' || event.key === ' ') {
+        event.preventDefault();
+        send({ type: 'skipExecution' });
+      }
+      return;
+    }
+    if (state.phase === 'targeting') {
+      if (stealTargeting || state.pendingShot !== 'player' || state.inputLocked || !pickReady) return;
+      const key = event.key.toLowerCase();
+      if (key === 'f' || key === '1') {
+        event.preventDefault();
+        send({ type: 'target', actor: 'boss' });
+      } else if (key === 'r' || key === '2') {
+        event.preventDefault();
+        send({ type: 'target', actor: 'player' });
+      }
+      return;
+    }
+    if (state.phase !== 'playerTurn' || state.inputLocked) return;
+    const key = event.key.toLowerCase();
+    if (key === 'h') {
+      event.preventDefault();
+      if (!event.repeat && !state.player.hand.busted) send({ type: 'hit' });
+    } else if (key === 's') {
+      event.preventDefault();
+      if (!event.repeat) send({ type: 'stand' });
+    }
+  };
+
+  const onVisibility = () => {
+    if (doc.defaultView?.document.hidden === true) audio.suspend();
+    else audio.resume();
+  };
+  const onResize = () => syncLayout();
+  coarse?.addEventListener('change', onResize);
+  vertical?.addEventListener('change', onResize);
+  const releaseControl = host.controlMode?.subscribe(syncLayout);
+  // 界面只报告指针是否还在画布内。拾取坐标和点击仍由 Engine 的 InputSnapshot 提供。
+  const surface = doc.querySelector('canvas');
+  let inside = false;
+  const boundary = (value: boolean) => {
+    if (value === inside) return;
+    inside = value;
+    if (!inside) showItem(null);
+    postScene({ channel: sceneChannel, type: 'hoverBoundary', inside });
+  };
+  const onSurface = (e: PointerEvent) => boundary(e.pointerType === 'mouse' && e.target === surface);
+  const leave = () => boundary(false);
+  doc.addEventListener('pointermove', onSurface, true);
+  surface?.addEventListener('pointerleave', leave);
+  doc.defaultView?.addEventListener('blur', leave);
+  root.append(panel, gate, mobileBar, narration, narrativeLayer, tooltip);
+  port.addEventListener('message', receive);
+  port.start();
+  doc.defaultView?.addEventListener('keydown', onKeyDown);
+  doc.defaultView?.addEventListener('resize', onResize);
+  doc.defaultView?.addEventListener('orientationchange', onResize);
+  doc.addEventListener('visibilitychange', onVisibility);
+  syncLayout();
+  send({ type: 'sync' });
+  return () => {
+    active = false;
+    film.dispose();
+    book.dispose();
+    atmosphere.dispose();
+    hand.dispose();
+    if (narrationTimer !== undefined) clearTimeout(narrationTimer);
+    if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer);
+    if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
+    if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
+    stopTyping();
+    coarse?.removeEventListener('change', onResize);
+    vertical?.removeEventListener('change', onResize);
+    releaseControl?.();
+    port.removeEventListener('message', receive);
+    doc.defaultView?.removeEventListener('keydown', onKeyDown);
+    doc.defaultView?.removeEventListener('resize', onResize);
+    doc.defaultView?.removeEventListener('orientationchange', onResize);
+    doc.removeEventListener('visibilitychange', onVisibility);
+    clearTimeout(noticeTimer);
+    doc.removeEventListener('pointermove', onSurface, true);
+    surface?.removeEventListener('pointerleave', leave);
+    doc.defaultView?.removeEventListener('blur', leave);
+    flash.remove();blackout.remove();
+    tooltip.remove();
+    panel.remove();
+    gate.remove();
+    gateStyle.remove();
+    mobileBar.remove();
+    narration.remove();
+    narrativeLayer.remove();
+  };
+}

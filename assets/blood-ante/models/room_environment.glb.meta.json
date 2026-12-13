@@ -1,0 +1,1323 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "LampBulb",
+        "LampCable0",
+        "LampCable1",
+        "LampCable2",
+        "LampCage",
+        "LampCanopy",
+        "LampFilaments0",
+        "LampFilaments1",
+        "LampFilaments2",
+        "LampShade",
+        "LampTop",
+        "RM_Chain",
+        "RM_Copper",
+        "RM_Frame",
+        "RM_Glass",
+        "RM_Pipe",
+        "RM_Rust",
+        "RM_Sheet",
+        "RM_Shelf",
+        "RM_WindowGlow",
+        "RM_Wood"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "room_environment.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampBulb.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCable0.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCable1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCable2.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCage"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCanopy.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Filament0.003"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Filament1.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Filament2.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampShade"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampTop.001"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Chain0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:RoomCopper0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BarH0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:WinGlass"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BarrelRing0_0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Barrel0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:WallFar"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ShelfBoard0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:WinGlow"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Crate0"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:BarH0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-063422a746c3",
+          "slotName": "RmFrame",
+          "sourceKey": "material:RmFrame"
+        }
+      ]
+    },
+    "mesh:Barrel0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062f58986b61",
+          "slotName": "RmRust",
+          "sourceKey": "material:RmRust"
+        }
+      ]
+    },
+    "mesh:BarrelRing0_0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062ddd72649a",
+          "slotName": "RmPipe",
+          "sourceKey": "material:RmPipe"
+        }
+      ]
+    },
+    "mesh:Chain0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-0632bb931ad5",
+          "slotName": "RmChain",
+          "sourceKey": "material:RmChain"
+        }
+      ]
+    },
+    "mesh:Crate0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06395df827b0",
+          "slotName": "RmWood",
+          "sourceKey": "material:RmWood"
+        }
+      ]
+    },
+    "mesh:Filament0.003": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06302cbce0a2",
+          "slotName": "RmLampFilament",
+          "sourceKey": "material:RmLampFilament"
+        }
+      ]
+    },
+    "mesh:Filament1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06302cbce0a2",
+          "slotName": "RmLampFilament",
+          "sourceKey": "material:RmLampFilament"
+        }
+      ]
+    },
+    "mesh:Filament2.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06302cbce0a2",
+          "slotName": "RmLampFilament",
+          "sourceKey": "material:RmLampFilament"
+        }
+      ]
+    },
+    "mesh:LampBulb.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062c0ee2f863",
+          "slotName": "RmLampBulb",
+          "sourceKey": "material:RmLampBulb"
+        }
+      ]
+    },
+    "mesh:LampCable0.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062ddd72649a",
+          "slotName": "RmPipe",
+          "sourceKey": "material:RmPipe"
+        }
+      ]
+    },
+    "mesh:LampCable1.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062ddd72649a",
+          "slotName": "RmPipe",
+          "sourceKey": "material:RmPipe"
+        }
+      ]
+    },
+    "mesh:LampCable2.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062ddd72649a",
+          "slotName": "RmPipe",
+          "sourceKey": "material:RmPipe"
+        }
+      ]
+    },
+    "mesh:LampCage": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062ebf917a91",
+          "slotName": "RmLampCage",
+          "sourceKey": "material:RmLampCage"
+        }
+      ]
+    },
+    "mesh:LampCanopy.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062f58986b61",
+          "slotName": "RmRust",
+          "sourceKey": "material:RmRust"
+        }
+      ]
+    },
+    "mesh:LampShade": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-0631a67c5ef7",
+          "slotName": "RmLampShade",
+          "sourceKey": "material:RmLampShade"
+        }
+      ]
+    },
+    "mesh:LampTop.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-062f58986b61",
+          "slotName": "RmRust",
+          "sourceKey": "material:RmRust"
+        }
+      ]
+    },
+    "mesh:RoomCopper0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06337f5e299b",
+          "slotName": "RmCopper",
+          "sourceKey": "material:RmCopper"
+        }
+      ]
+    },
+    "mesh:ShelfBoard0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06376bebe099",
+          "slotName": "RmShelf",
+          "sourceKey": "material:RmShelf"
+        }
+      ]
+    },
+    "mesh:WallFar": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-0636d60fbe91",
+          "slotName": "RmSheet",
+          "sourceKey": "material:RmSheet"
+        }
+      ]
+    },
+    "mesh:WinGlass": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-06350d2a9ce6",
+          "slotName": "RmGlass",
+          "sourceKey": "material:RmGlass"
+        }
+      ]
+    },
+    "mesh:WinGlow": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a260b7-4184-730d-9fc5-063871d582d3",
+          "slotName": "RmWindowGlow",
+          "sourceKey": "material:RmWindowGlow"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a260b7-4183-7a62-b156-e0e0f440c0e4",
+      "kind": "mesh",
+      "name": "LampBulb.001",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:LampBulb.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06188c18b918",
+      "kind": "mesh",
+      "name": "LampCable0.001",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:LampCable0.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06190ecaa984",
+      "kind": "mesh",
+      "name": "LampCable1.001",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:LampCable1.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061a0c60e364",
+      "kind": "mesh",
+      "name": "LampCable2.001",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:LampCable2.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061b64b3c9da",
+      "kind": "mesh",
+      "name": "LampCage",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:LampCage"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061c023c2ebc",
+      "kind": "mesh",
+      "name": "LampCanopy.001",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:LampCanopy.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061d12ef51b1",
+      "kind": "mesh",
+      "name": "Filament0.003",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:Filament0.003"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061e0b7689b8",
+      "kind": "mesh",
+      "name": "Filament1.001",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:Filament1.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-061f0d899908",
+      "kind": "mesh",
+      "name": "Filament2.001",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:Filament2.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0620e6158179",
+      "kind": "mesh",
+      "name": "LampShade",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:LampShade"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0621492806a5",
+      "kind": "mesh",
+      "name": "LampTop.001",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:LampTop.001"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06221d4a4d5d",
+      "kind": "mesh",
+      "name": "Chain0",
+      "sourceIndex": 11,
+      "sourceKey": "mesh:Chain0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06233c7b387c",
+      "kind": "mesh",
+      "name": "RoomCopper0",
+      "sourceIndex": 12,
+      "sourceKey": "mesh:RoomCopper0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0624de838979",
+      "kind": "mesh",
+      "name": "BarH0",
+      "sourceIndex": 13,
+      "sourceKey": "mesh:BarH0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0625775cee9b",
+      "kind": "mesh",
+      "name": "WinGlass",
+      "sourceIndex": 14,
+      "sourceKey": "mesh:WinGlass"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062669f886d0",
+      "kind": "mesh",
+      "name": "BarrelRing0_0",
+      "sourceIndex": 15,
+      "sourceKey": "mesh:BarrelRing0_0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0627663e4529",
+      "kind": "mesh",
+      "name": "Barrel0",
+      "sourceIndex": 16,
+      "sourceKey": "mesh:Barrel0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06280c009238",
+      "kind": "mesh",
+      "name": "WallFar",
+      "sourceIndex": 17,
+      "sourceKey": "mesh:WallFar"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0629ee5afbc3",
+      "kind": "mesh",
+      "name": "ShelfBoard0",
+      "sourceIndex": 18,
+      "sourceKey": "mesh:ShelfBoard0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062a2d90d65e",
+      "kind": "mesh",
+      "name": "WinGlow",
+      "sourceIndex": 19,
+      "sourceKey": "mesh:WinGlow"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062b60606131",
+      "kind": "mesh",
+      "name": "Crate0",
+      "sourceIndex": 20,
+      "sourceKey": "mesh:Crate0"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062c0ee2f863",
+      "kind": "material",
+      "name": "RmLampBulb",
+      "sourceIndex": 0,
+      "sourceKey": "material:RmLampBulb"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062ddd72649a",
+      "kind": "material",
+      "name": "RmPipe",
+      "sourceIndex": 1,
+      "sourceKey": "material:RmPipe"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062ebf917a91",
+      "kind": "material",
+      "name": "RmLampCage",
+      "sourceIndex": 2,
+      "sourceKey": "material:RmLampCage"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-062f58986b61",
+      "kind": "material",
+      "name": "RmRust",
+      "sourceIndex": 3,
+      "sourceKey": "material:RmRust"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06302cbce0a2",
+      "kind": "material",
+      "name": "RmLampFilament",
+      "sourceIndex": 4,
+      "sourceKey": "material:RmLampFilament"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0631a67c5ef7",
+      "kind": "material",
+      "name": "RmLampShade",
+      "sourceIndex": 5,
+      "sourceKey": "material:RmLampShade"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0632bb931ad5",
+      "kind": "material",
+      "name": "RmChain",
+      "sourceIndex": 6,
+      "sourceKey": "material:RmChain"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06337f5e299b",
+      "kind": "material",
+      "name": "RmCopper",
+      "sourceIndex": 7,
+      "sourceKey": "material:RmCopper"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-063422a746c3",
+      "kind": "material",
+      "name": "RmFrame",
+      "sourceIndex": 8,
+      "sourceKey": "material:RmFrame"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06350d2a9ce6",
+      "kind": "material",
+      "name": "RmGlass",
+      "sourceIndex": 9,
+      "sourceKey": "material:RmGlass"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-0636d60fbe91",
+      "kind": "material",
+      "name": "RmSheet",
+      "sourceIndex": 10,
+      "sourceKey": "material:RmSheet"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06376bebe099",
+      "kind": "material",
+      "name": "RmShelf",
+      "sourceIndex": 11,
+      "sourceKey": "material:RmShelf"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-063871d582d3",
+      "kind": "material",
+      "name": "RmWindowGlow",
+      "sourceIndex": 12,
+      "sourceKey": "material:RmWindowGlow"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-06395df827b0",
+      "kind": "material",
+      "name": "RmWood",
+      "sourceIndex": 13,
+      "sourceKey": "material:RmWood"
+    },
+    {
+      "guid": "01a260b7-4184-730d-9fc5-063af00c086d",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    }
+  ]
+}

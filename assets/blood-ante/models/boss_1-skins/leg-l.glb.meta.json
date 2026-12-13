@@ -1,0 +1,322 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "Head",
+        "Neck",
+        "Forearm.L",
+        "UpperArm.L",
+        "Forearm.R",
+        "UpperArm.R",
+        "Chest",
+        "Spine",
+        "Thigh.L",
+        "Thigh.R",
+        "Hips",
+        "Root",
+        "Arm.L",
+        "Arm.R",
+        "BossHead",
+        "Leg.L",
+        "Leg.R",
+        "Torso",
+        "Boss1Armature"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "leg-l.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Leg.L.001"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:Leg.L.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a25fa0-82ed-763c-9c57-df9650ff3402",
+          "slotName": "EXPH_Leg.L_0",
+          "sourceKey": "material:EXPH_Leg.L_0"
+        },
+        {
+          "defaultMaterialGuid": "01a25fa0-82ed-763c-9c57-df97325fa44c",
+          "slotName": "EXPH_Leg.L_1",
+          "sourceKey": "material:EXPH_Leg.L_1"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a25fa0-82eb-7013-89ec-ab3c9817f4d6",
+      "kind": "mesh",
+      "name": "Leg.L.001",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Leg.L.001"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea14f1114a0",
+      "kind": "material",
+      "name": "EXPH_Arm.L_0",
+      "sourceIndex": 0,
+      "sourceKey": "material:EXPH_Arm.L_0"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea271c2c6a0",
+      "kind": "material",
+      "name": "EXPH_Arm.L_1",
+      "sourceIndex": 1,
+      "sourceKey": "material:EXPH_Arm.L_1"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea3d6db0174",
+      "kind": "material",
+      "name": "EXPH_Arm.L_3",
+      "sourceIndex": 2,
+      "sourceKey": "material:EXPH_Arm.L_3"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea45713e826",
+      "kind": "material",
+      "name": "EXPH_Arm.R_0",
+      "sourceIndex": 3,
+      "sourceKey": "material:EXPH_Arm.R_0"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea5cdfd1e08",
+      "kind": "material",
+      "name": "EXPH_Arm.R_1",
+      "sourceIndex": 4,
+      "sourceKey": "material:EXPH_Arm.R_1"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea677723a28",
+      "kind": "material",
+      "name": "EXPH_Arm.R_3",
+      "sourceIndex": 5,
+      "sourceKey": "material:EXPH_Arm.R_3"
+    },
+    {
+      "guid": "01a25fa0-82ec-7bc1-887d-3ea755b34b5a",
+      "kind": "material",
+      "name": "EXPH_Head_0",
+      "sourceIndex": 6,
+      "sourceKey": "material:EXPH_Head_0"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df92a88aa963",
+      "kind": "material",
+      "name": "EXPH_Head_1",
+      "sourceIndex": 7,
+      "sourceKey": "material:EXPH_Head_1"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df932278db2e",
+      "kind": "material",
+      "name": "EXPH_Head_2",
+      "sourceIndex": 8,
+      "sourceKey": "material:EXPH_Head_2"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df94d8ace13d",
+      "kind": "material",
+      "name": "EXPH_Head_3",
+      "sourceIndex": 9,
+      "sourceKey": "material:EXPH_Head_3"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df95ac96b0ba",
+      "kind": "material",
+      "name": "boss_eye",
+      "sourceIndex": 10,
+      "sourceKey": "material:boss_eye"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9650ff3402",
+      "kind": "material",
+      "name": "EXPH_Leg.L_0",
+      "sourceIndex": 11,
+      "sourceKey": "material:EXPH_Leg.L_0"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df97325fa44c",
+      "kind": "material",
+      "name": "EXPH_Leg.L_1",
+      "sourceIndex": 12,
+      "sourceKey": "material:EXPH_Leg.L_1"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9847421d74",
+      "kind": "material",
+      "name": "EXPH_Leg.R_0",
+      "sourceIndex": 13,
+      "sourceKey": "material:EXPH_Leg.R_0"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df995f02b4bd",
+      "kind": "material",
+      "name": "EXPH_Leg.R_1",
+      "sourceIndex": 14,
+      "sourceKey": "material:EXPH_Leg.R_1"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9a6fb79ef9",
+      "kind": "material",
+      "name": "EXPH_Torso_0",
+      "sourceIndex": 15,
+      "sourceKey": "material:EXPH_Torso_0"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9b2fec0de2",
+      "kind": "material",
+      "name": "EXPH_Torso_1",
+      "sourceIndex": 16,
+      "sourceKey": "material:EXPH_Torso_1"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9c5c30b58f",
+      "kind": "material",
+      "name": "EXPH_Torso_2",
+      "sourceIndex": 17,
+      "sourceKey": "material:EXPH_Torso_2"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9d5aa211ed",
+      "kind": "material",
+      "name": "EXPH_Torso_3",
+      "sourceIndex": 18,
+      "sourceKey": "material:EXPH_Torso_3"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9e828a1bbe",
+      "kind": "scene",
+      "name": "Boss1Rig",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Boss1Rig"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-df9f9355c8b0",
+      "kind": "scene",
+      "name": "Boss3",
+      "sourceIndex": 1,
+      "sourceKey": "scene:Boss3"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa0eaf22ec6",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 2,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa168ad505e",
+      "kind": "scene",
+      "name": "Scene.001",
+      "sourceIndex": 3,
+      "sourceKey": "scene:Scene.001"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa29a55a0c0",
+      "kind": "texture",
+      "name": "COL_Arm.L",
+      "sourceIndex": 0,
+      "sourceKey": "texture:COL_Arm.L"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa3978ff2e9",
+      "kind": "texture",
+      "name": "COL_Arm.R",
+      "sourceIndex": 1,
+      "sourceKey": "texture:COL_Arm.R"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa4d7c0a661",
+      "kind": "texture",
+      "name": "COL_Head",
+      "sourceIndex": 2,
+      "sourceKey": "texture:COL_Head"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa56e035572",
+      "kind": "texture",
+      "name": "COL_Leg.L",
+      "sourceIndex": 3,
+      "sourceKey": "texture:COL_Leg.L"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa664247796",
+      "kind": "texture",
+      "name": "COL_Leg.R",
+      "sourceIndex": 4,
+      "sourceKey": "texture:COL_Leg.R"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa71db7d92c",
+      "kind": "texture",
+      "name": "COL_Torso",
+      "sourceIndex": 5,
+      "sourceKey": "texture:COL_Torso"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa80335db15",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfa9154ed408",
+      "kind": "skeleton",
+      "sourceIndex": 0,
+      "sourceKey": "skeleton"
+    },
+    {
+      "guid": "01a25fa0-82ed-763c-9c57-dfaafc8e7a83",
+      "kind": "skin",
+      "sourceIndex": 0,
+      "sourceKey": "skin"
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+import { TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
+
+export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId) => void) {
+  const doc=root.ownerDocument;
+  const style=doc.createElement('style');
+  style.textContent=`
+@keyframes trump-card-in {
+  from {
+    opacity: 0;
+    transform: translateX(110vw) rotate(16deg) scale(0.82);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(var(--fan)) translateY(var(--lift)) scale(1);
+  }
+}
+
+@keyframes trump-card-out {
+  from {
+    opacity: 1;
+    transform: rotate(var(--fan)) translateY(var(--lift)) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-110vw) rotate(-18deg) scale(0.86);
+  }
+}
+
+.trump-card-in {
+  animation: trump-card-in 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.trump-card-out {
+  animation: trump-card-out 300ms cubic-bezier(0.7, 0, 0.84, 0) both;
+}
+  .trump-card{display:flex;flex-direction:column;align-items:center;position:relative;width:clamp(132px,15vw,178px);height:clamp(220px,36vh,330px);
+    transform-origin:bottom;border:2px solid #fcd34da6;background:#1b1511;color:#e8dbc6;
+    padding:14px;box-shadow:0 18px 50px #000b;text-align:center;font-family:serif;box-sizing:border-box}
+  .trump-card:hover{z-index:20!important;filter:brightness(1.25)}
+  .trump-card:before{content:"";position:absolute;inset:7px;border:1px solid #fde68a40}
+  .trump-card span{display:block}
+  @media(max-width:420px){.trump-card{width:96px;min-width:96px;height:clamp(200px,30vh,280px);padding:8px}}
+  @media(prefers-reduced-motion:reduce){.trump-card{animation-duration:1ms}}
+  `;
+  const layer=doc.createElement('div');
+  layer.setAttribute('role','dialog');
+  layer.setAttribute('aria-modal','true');
+  root.append(style,layer);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closing=false;
+  let enemy=false;
+  const clear=()=>{
+    clearTimeout(timer);
+    layer.replaceChildren();
+    layer.style.display='none';
+    closing=false;
+  };
+  clear();
+  const close=(index?:number,id?:TrumpId)=>{
+    if (closing || !layer.childElementCount) return;
+    closing=true;
+    clearTimeout(timer);
+    layer.querySelectorAll('.trump-card').forEach(card=>card.classList.replace('trump-card-in','trump-card-out'));
+    layer.style.opacity='0';
+    timer=setTimeout(()=>{
+      clear();
+      if (index!==undefined && id) use(index,id);
+    },320);
+  };
+  layer.onpointerdown=e=>{e.stopPropagation();if(e.target===layer) close();};
+  layer.onpointerup=e=>e.stopPropagation();
+  return {
+    get visible(){return layer.childElementCount>0;},
+    get player(){return !enemy && layer.childElementCount>0;},
+    clear, close,
+    show(cards: readonly TrumpId[], boss=false) {
+      if (!cards.length || (layer.childElementCount && !boss)) return;
+      clear();
+      enemy=boss;
+      layer.setAttribute('aria-label',boss?'敌方王牌':'王牌手牌');
+      layer.style.cssText='display:flex;position:fixed;inset:0;z-index:100;pointer-events:auto;justify-content:center;overflow:hidden;color:#fde68a;transition:opacity .3s;'+
+        (boss?'align-items:flex-start;padding-top:14vh;background:radial-gradient(ellipse at 50% 32%,#0406050a,#0406058c)':'align-items:flex-end;padding-bottom:12vh;background:radial-gradient(ellipse at 50% 58%,#04060520,#040605c2)');
+      const heading=doc.createElement('div');
+      heading.style.cssText='position:absolute;text-align:center;white-space:pre-line;letter-spacing:.22em;pointer-events:none;top:'+(boss?'5.5vh':'16vh');
+      heading.textContent=(boss?'它亮出了一张王牌':'选择王牌')+'\n点击空白处收起 · ESC';
+      layer.append(heading);
+      const narrow=(doc.defaultView?.innerWidth??1280)<=420;
+      cards.forEach((id,i)=>{
+        const card=doc.createElement(boss?'div':'button');
+        const def=TRUMP_CATALOG[id];
+        const offset=i-(cards.length-1)/2;
+        card.className='trump-card trump-card-in';
+        card.style.setProperty('--fan',(boss?-4:offset*(narrow?2.5:8))+'deg');
+        card.style.setProperty('--lift',Math.abs(offset)*(narrow?4:9)+'px');
+        card.style.marginLeft=i?(narrow?'-62px':'-42px'):'0';
+        card.style.animationDelay=i*45+'ms';
+        card.style.zIndex=String(i+1);
+        const line=(text:string,css:string)=>{
+          const span=doc.createElement('span');
+          span.textContent=text;
+          span.style.cssText=css;
+          card.append(span);
+        };
+        line('TRUMP','margin-top:12px;font-size:10px;letter-spacing:.28em;color:#fde68a90');
+        line(def.glyph,'font-size:48px;line-height:1;margin:8px 0;color:#fde68a');
+        line(def.name,'font-size:18px');
+        line(def.enName,'font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.45');
+        line(def.summary,'font-size:11px;line-height:1.6;margin-top:8px;opacity:.7');
+        if(!boss){
+          card.setAttribute('aria-label','使用'+def.name+'（'+def.enName+'）'+def.summary);
+          card.onclick=()=>close(i,id);
+        }
+        layer.append(card);
+      });
+      if(boss) timer=setTimeout(()=>close(),9000);
+    },
+    dispose(){clear();layer.remove();style.remove();},
+  };
+}

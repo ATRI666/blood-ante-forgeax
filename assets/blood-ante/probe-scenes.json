@@ -1,0 +1,37 @@
+{
+  "props": {
+    "gothic_statue": "01a269d8-2a83-7e79-872d-b61f42da4186",
+    "marble_bust_01": "01a269d8-4fb5-7f41-bb2d-d188063a6a6f",
+    "player_hand": "01a269d8-7005-74c0-b0bf-1648528661f0"
+  },
+  "shotgun": "01a25f9a-85f7-747d-9684-0f2074975019",
+  "room": "01a260b7-4184-730d-9fc5-063af00c086d",
+  "table": "01a260b7-598d-7c6f-ab7b-057fcfb82b8a",
+  "corridor": "01a262ac-de0f-773b-a3e8-37b9a79c3201",
+  "audio": {
+    "intro-door": "01a260c8-4978-7708-aa52-7616e697c04b",
+    "card-place-1": "01a260c8-0a3a-7cdf-8cf0-223bf8a80fad",
+    "supply-tray-slide": "01a260c8-98b7-79e0-aa59-989f9fee1cad",
+    "chamber-click": "01a260c8-2f1a-7eb5-8095-b4597f1effc0",
+    "plate-drop": "01a260c8-62b2-718b-b836-0b23d73e7585",
+    "rush-scare": "01a260c8-7de1-7802-b5cd-08c5afe948b5"
+  },
+  "items": {
+    "magnifier": "01a267e8-3fd9-780d-ae40-f568191ee8bd",
+    "sedative": "01a267e8-5f7b-71a3-9002-87acd51042eb",
+    "saw": "01a267df-fc03-7de4-9c8c-a67068927bbd",
+    "handcuffs": "01a267e0-1f97-7b4f-9b0e-69c100e71e7f",
+    "aegis": "01a267e9-65b2-79bb-b575-5f985d5a9573",
+    "hammer": "01a267e9-830f-7c05-8592-53e048dce735",
+    "iou": "01a267e1-aa59-77eb-99e2-7ed843818c18",
+    "gloves": "01a267e1-c90a-7003-aea9-d4650afa5833"
+  },
+  "boss": [
+    "01a25f9f-f2c6-7b82-8f70-05d248639432",
+    "01a25fa0-21e4-79ab-9616-4009e68ac747",
+    "01a25fa0-5370-7e7f-bacd-bb1a840dec63",
+    "01a25fa0-82ed-763c-9c57-df9e828a1bbe",
+    "01a25fa0-b542-76ec-b936-ee5312586f92",
+    "01a25fa0-e3e6-7165-abab-f5df4bc6ae72"
+  ]
+}

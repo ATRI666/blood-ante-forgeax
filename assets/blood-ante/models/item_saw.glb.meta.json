@@ -1,0 +1,334 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "BrassBrace",
+        "Rivet0",
+        "Rivet1",
+        "SawBlade",
+        "WoodHandle"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "item_saw.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BrassBrace"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Rivet0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Rivet1"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SawBlade"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:WoodHandle.002"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:BrassBrace": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267df-fc03-7de4-9c8c-a66d7111abe5",
+          "slotName": "SawBrass",
+          "sourceKey": "material:SawBrass"
+        }
+      ]
+    },
+    "mesh:Rivet0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267df-fc03-7de4-9c8c-a66d7111abe5",
+          "slotName": "SawBrass",
+          "sourceKey": "material:SawBrass"
+        }
+      ]
+    },
+    "mesh:Rivet1": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267df-fc03-7de4-9c8c-a66d7111abe5",
+          "slotName": "SawBrass",
+          "sourceKey": "material:SawBrass"
+        }
+      ]
+    },
+    "mesh:SawBlade": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267df-fc03-7de4-9c8c-a66e10c005a9",
+          "slotName": "SawRustIron",
+          "sourceKey": "material:SawRustIron"
+        }
+      ]
+    },
+    "mesh:WoodHandle.002": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267df-fc03-7de4-9c8c-a66f693555f6",
+          "slotName": "SawWood",
+          "sourceKey": "material:SawWood"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a267df-fc02-7c3c-8e6f-5c041df3bc84",
+      "kind": "mesh",
+      "name": "BrassBrace",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:BrassBrace"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a669b6dbb83d",
+      "kind": "mesh",
+      "name": "Rivet0",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:Rivet0"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66aea651b85",
+      "kind": "mesh",
+      "name": "Rivet1",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:Rivet1"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66b32cd5fc8",
+      "kind": "mesh",
+      "name": "SawBlade",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:SawBlade"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66cde9f1fde",
+      "kind": "mesh",
+      "name": "WoodHandle.002",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:WoodHandle.002"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66d7111abe5",
+      "kind": "material",
+      "name": "SawBrass",
+      "sourceIndex": 0,
+      "sourceKey": "material:SawBrass"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66e10c005a9",
+      "kind": "material",
+      "name": "SawRustIron",
+      "sourceIndex": 1,
+      "sourceKey": "material:SawRustIron"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a66f693555f6",
+      "kind": "material",
+      "name": "SawWood",
+      "sourceIndex": 2,
+      "sourceKey": "material:SawWood"
+    },
+    {
+      "guid": "01a267df-fc03-7de4-9c8c-a67068927bbd",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    }
+  ]
+}

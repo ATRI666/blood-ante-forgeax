@@ -1,0 +1,119 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "gothic_statue"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "gothic_statue.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Plane"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:Plane": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a269d8-2a83-7e79-872d-b61e03e29ae1",
+          "slotName": "gothic_statue",
+          "sourceKey": "material:gothic_statue"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a269d8-2a82-743d-a059-42dd324d8d20",
+      "kind": "mesh",
+      "name": "Plane",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Plane"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b61e03e29ae1",
+      "kind": "material",
+      "name": "gothic_statue",
+      "sourceIndex": 0,
+      "sourceKey": "material:gothic_statue"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b61f42da4186",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b620536c61d5",
+      "kind": "texture",
+      "name": "gothic_statue_nor_gl",
+      "sourceIndex": 0,
+      "sourceKey": "texture:gothic_statue_nor_gl"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b6217cd97f2b",
+      "kind": "texture",
+      "name": "gothic_statue_diff",
+      "sourceIndex": 1,
+      "sourceKey": "texture:gothic_statue_diff"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b622037e13c1",
+      "kind": "texture",
+      "name": "gothic_statue_rough",
+      "sourceIndex": 2,
+      "sourceKey": "texture:gothic_statue_rough"
+    },
+    {
+      "guid": "01a269d8-2a83-7e79-872d-b623287eada0",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}

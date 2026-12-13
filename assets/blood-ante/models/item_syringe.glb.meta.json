@@ -1,0 +1,519 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "GlassTube",
+        "Needle",
+        "Nozzle",
+        "Plunger",
+        "PlungerStop",
+        "ScaleRing",
+        "SerumFluid",
+        "ThumbFlange"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "item_syringe.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:GlassTube"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Needle"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Nozzle"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Plunger"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:PlungerStop"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ScaleRing"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SerumFluid"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ThumbFlange"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:GlassTube": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a7738a9e55",
+          "slotName": "SyringeGlass",
+          "sourceKey": "material:SyringeGlass"
+        }
+      ]
+    },
+    "mesh:Needle": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a825cbe206",
+          "slotName": "NeedleSteel",
+          "sourceKey": "material:NeedleSteel"
+        }
+      ]
+    },
+    "mesh:Nozzle": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a9b303f719",
+          "slotName": "SyringeMetal",
+          "sourceKey": "material:SyringeMetal"
+        }
+      ]
+    },
+    "mesh:Plunger": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a9b303f719",
+          "slotName": "SyringeMetal",
+          "sourceKey": "material:SyringeMetal"
+        }
+      ]
+    },
+    "mesh:PlungerStop": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87aab2c1a2bf",
+          "slotName": "PlungerRubber",
+          "sourceKey": "material:PlungerRubber"
+        }
+      ]
+    },
+    "mesh:ScaleRing": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a9b303f719",
+          "slotName": "SyringeMetal",
+          "sourceKey": "material:SyringeMetal"
+        }
+      ]
+    },
+    "mesh:SerumFluid": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87ab585c06eb",
+          "slotName": "SerumFluid",
+          "sourceKey": "material:SerumFluid"
+        }
+      ]
+    },
+    "mesh:ThumbFlange": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-5f7b-71a3-9002-87a9b303f719",
+          "slotName": "SyringeMetal",
+          "sourceKey": "material:SyringeMetal"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc0cb473cff5",
+      "kind": "mesh",
+      "name": "GlassTube",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:GlassTube"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc0d90493dcf",
+      "kind": "mesh",
+      "name": "Needle",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:Needle"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc0e20a5e2ee",
+      "kind": "mesh",
+      "name": "Nozzle",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:Nozzle"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc0f04f7dbad",
+      "kind": "mesh",
+      "name": "Plunger",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:Plunger"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc10ed62d0c7",
+      "kind": "mesh",
+      "name": "PlungerStop",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:PlungerStop"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc117e900e6d",
+      "kind": "mesh",
+      "name": "ScaleRing",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:ScaleRing"
+    },
+    {
+      "guid": "01a267e8-5f7a-7a59-a684-fc122c2b6fc2",
+      "kind": "mesh",
+      "name": "SerumFluid",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:SerumFluid"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87a6c45f4801",
+      "kind": "mesh",
+      "name": "ThumbFlange",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:ThumbFlange"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87a7738a9e55",
+      "kind": "material",
+      "name": "SyringeGlass",
+      "sourceIndex": 0,
+      "sourceKey": "material:SyringeGlass"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87a825cbe206",
+      "kind": "material",
+      "name": "NeedleSteel",
+      "sourceIndex": 1,
+      "sourceKey": "material:NeedleSteel"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87a9b303f719",
+      "kind": "material",
+      "name": "SyringeMetal",
+      "sourceIndex": 2,
+      "sourceKey": "material:SyringeMetal"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87aab2c1a2bf",
+      "kind": "material",
+      "name": "PlungerRubber",
+      "sourceIndex": 3,
+      "sourceKey": "material:PlungerRubber"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87ab585c06eb",
+      "kind": "material",
+      "name": "SerumFluid",
+      "sourceIndex": 4,
+      "sourceKey": "material:SerumFluid"
+    },
+    {
+      "guid": "01a267e8-5f7b-71a3-9002-87acd51042eb",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    }
+  ]
+}

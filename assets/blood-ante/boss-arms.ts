@@ -1,0 +1,117 @@
+import type { EntityHandle, World } from '@forgeax/engine/ecs';
+import { Name, Transform } from '@forgeax/engine/scene';
+import type { BossPoseSample } from './BossPose.ts';
+import { bossPosition } from './table-layout.ts';
+
+type V = [number,number,number];
+type Q = [number,number,number,number];
+const add = (a:V,b:V,k=1):V => [a[0]+k*b[0],a[1]+k*b[1],a[2]+k*b[2]];
+const dot = (a:V,b:V) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross = ([x,y,z]:V,[a,b,c]:V):V => [y*c-z*b,z*a-x*c,x*b-y*a];
+const unit = (a:V):V => add([0,0,0],a,1/Math.hypot(...a));
+const inv = ([x,y,z,w]:Q):Q => [-x,-y,-z,w];
+const mul = ([x,y,z,w]:Q,[a,b,c,d]:Q):Q =>
+  [w*a+x*d+y*c-z*b,w*b+y*d+z*a-x*c,w*c+z*d+x*b-y*a,w*d-x*a-y*b-z*c];
+function rotate(q:Q,v:V):V {
+  const [x,y,z] = mul(mul(q,[...v,0]),inv(q));
+  return [x,y,z];
+}
+function aim(rest:Q,offset:V,target:V):Q {
+  const a=unit(rotate(rest,offset)), b=unit(target);
+  const [x,y,z]=cross(a,b), w=1+dot(a,b), n=Math.hypot(x,y,z,w);
+  if(n<1e-7) return mul([...unit(cross(a,Math.abs(a[0])<.9?[1,0,0]:[0,1,0])),0],rest);
+  return mul([x/n,y/n,z/n,w/n],rest);
+}
+function blend(a:Q,b:Q,t:number):Q {
+  const d=a.reduce((sum,x,i)=>sum+x*b[i]!,0);
+  const angle=Math.acos(Math.min(1,Math.abs(d)));
+  if(angle<1e-6) return a;
+  const k=Math.sin(angle);
+  const u=Math.sin((1-t)*angle)/k, v=Math.sin(t*angle)/k*(d<0?-1:1);
+  return a.map((x,i)=>x*u+b[i]!*v) as Q;
+}
+function offset(pitch:number,spread:number):Q {
+  return mul([Math.sin(pitch/2),0,0,Math.cos(pitch/2)],[0,0,Math.sin(spread/2),Math.cos(spread/2)]);
+}
+
+// Distal 12% of vertices with forearm weight >= .35, in joint space.
+// Reproduce with artifacts/visual-baseline/tools/armMeasure.mjs.
+const palms:Record<'L'|'R',V>={L:[.332532,.564470,-.385082],R:[-.326608,.567394,-.387647]};
+/**
+ * 兼容层 `updateBoss`（3962-3966）在途按压的清除条件：
+ * 超时、姿态离开 idle、离开桌面机位、血袋特写、道具演出。
+ * 原生没有道具演出，`itemActions.busy` 无对应物。
+ */
+export function bossPressCleared(time:number, poseIdle:boolean, atTable:boolean, closeup:boolean):boolean {
+  return time>.46 || !poseIdle || !atTable || closeup;
+}
+type Joint={entity:EntityHandle;rest:Q};
+export function bossArms(world:World) {
+  const arms:{side:'L'|'R';upper:Joint;lower:Joint}[]=[];
+  let press:{side:'L'|'R';time:number}|undefined;
+  let dirty=false;
+  function bind(root:EntityHandle) {
+    const joints=new Map<string,Joint>();
+    for(const entity of world.iterDescendants(root)){
+      const name=world.get(entity,Name);
+      if(!name.ok) continue;
+      const key=name.value.value.replace(/[._]/g,'');
+      if(!/^(UpperArm|Forearm)[LR]$/.test(key)) continue;
+      joints.set(key,{entity,rest:Array.from(world.get(entity,Transform).unwrap().quat) as Q});
+    }
+    for(const side of ['L','R'] as const){
+      const upper=joints.get('UpperArm'+side),lower=joints.get('Forearm'+side);
+      if(upper && lower) arms.push({side,upper,lower});
+    }
+  }
+  function update(
+    dt:number,
+    p:BossPoseSample,
+    knock:boolean,
+    active:boolean,
+    capY?:(action:'hit'|'stand')=>number,
+    guards:{poseIdle?:boolean;atTable?:boolean;closeup?:boolean}={},
+  ){
+    if(press){
+      press.time+=dt;
+      const cleared=bossPressCleared(press.time,guards.poseIdle??true,guards.atTable??true,guards.closeup??false);
+      if(!active || cleared) press=undefined;
+    }
+    const moving=active && !!(press||p.armL||p.armR||p.forearmL||p.forearmR);
+    if(!dirty && !moving) return;
+    dirty=moving;
+    for(const {side,upper,lower} of arms){
+      const left=side==='L', sign=left?-1:1;
+      const a=active?(left?p.armL:p.armR):0, f=active?(left?p.forearmL:p.forearmR):0;
+      let up=mul(offset(-a*(knock?.9:.3),sign*a*(knock?.42:.28)),upper.rest);
+      let low=mul(offset(-f*1.05,sign*f*.12),lower.rest);
+      if(press?.side===side){
+        const t=press.time/.44, q=(t-.52)/.48;
+        const w=t<.3?1-(1-t/.3)**3:t<.52?1:q<.5?1-4*q**3:4*(1-q)**3;
+        // 兼容层 updateBossButtonPress:4195-4196：真臂目标取 `button.cap` 局部 (±0.22, 0, 0.18)
+        // 再 localToWorld。键帽高度是逐帧逼近的，这里跟随实时值，不再写死按下高度 0.026。
+        const cap=capY?capY(press.side==='L'?'stand':'hit'):.026;
+        const y=1.0605+.82*(cap*Math.cos(.2)-.18*Math.sin(.2));
+        const z=-2.12-.82*(cap*Math.sin(.2)+.18*Math.cos(.2));
+        const local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
+        const target=add([0,0,0],add(local,[0,0,.1064566]),1/.826923107);
+        const delta=add(target,[sign*.52,1.72,.15],-1);
+        const dir=unit(delta), palm=palms[side], l=.616117,r=Math.hypot(...palm);
+        const d=Math.max(Math.abs(l-r)+.001,Math.min(l+r-.001,Math.hypot(...delta)));
+        const along=(l*l-r*r+d*d)/(2*d);
+        const pole:V=[sign*1.4,-.65,-.45];
+        const bend=unit(add(pole,dir,-dot(dir,pole)));
+        const elbow=add(add([0,0,0],dir,along),bend,Math.sqrt(Math.max(0,l*l-along*along)));
+        const solved=aim(upper.rest,[0,1,0],elbow);
+        const fore=rotate(inv(solved),add(add([0,0,0],dir,d),elbow,-1));
+        up=blend(up,solved,w);
+        low=blend(low,aim(lower.rest,palm,fore),w);
+      }
+      world.set(upper.entity,Transform,{quat:up}).unwrap();
+      world.set(lower.entity,Transform,{quat:low}).unwrap();
+    }
+  }
+  return {bind,update,reset(){press=undefined;},press(action:'hit'|'stand'){
+    press={side:action==='stand'?'L':'R',time:0};
+  }};
+}

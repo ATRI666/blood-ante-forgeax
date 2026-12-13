@@ -1,0 +1,153 @@
+import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
+import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
+import type { SoundEngine } from './original/audio/SoundEngine.ts';
+import script from './original/data/corridor.json' with { type: 'json' };
+import type { TableAction } from './table-session.ts';
+
+export function attachCorridorControls(root: HTMLElement, port: MessagePort, sound: SoundEngine, prepare: () => Promise<void>, onEnter: (action: TableAction) => void) {
+  const doc = root.ownerDocument;
+  const window = doc.defaultView;
+  const checkpoint = readCheckpoint(window);
+  const overlay = doc.createElement('section');
+  overlay.setAttribute('aria-label', '走廊');
+  overlay.style.cssText = 'position:absolute;inset:0;pointer-events:none;color:#eadccd';
+  const controls = doc.createElement('div');
+  controls.style.cssText = 'position:absolute;inset:0';
+  const subtitle = doc.createElement('div');
+  subtitle.setAttribute('aria-live', 'polite');
+  subtitle.style.cssText = 'position:absolute;z-index:1;bottom:12%;left:1rem;right:1rem;text-align:center;text-shadow:0 2px 4px #000';
+  overlay.append(controls, subtitle);
+  const send = (action: CorridorAction) => port.postMessage({ channel: corridorChannel, action });
+  let active = true;
+  let starting = false;
+  let rushCovered = false;
+  let skipTimer: number | undefined;
+  subtitle.textContent='正在载入走廊…';
+  let hold: Animation | undefined;
+  const retry=()=>{
+    if(!active||overlay.dataset.phase) return;
+    controls.replaceChildren();
+    subtitle.textContent='场景尚未就绪，可继续等待或重新加载';
+    button('重新加载',()=>window?.location.reload(),'left:50%;top:50%;transform:translate(-50%,-50%);padding:1rem;border:1px solid #906842');
+  };
+  const timeout=window?.setTimeout(retry,45000);
+  window?.addEventListener('error',retry);
+  window?.addEventListener('unhandledrejection',retry);
+  const clearLoading=()=>{
+    window?.clearTimeout(timeout);
+    window?.removeEventListener('error',retry);
+    window?.removeEventListener('unhandledrejection',retry);
+  };
+  const resetHold = () => {
+    hold?.cancel();hold=undefined;
+    if (skipTimer !== undefined) window?.clearTimeout(skipTimer);
+    skipTimer = undefined;
+  };
+  const button = (label: string, action: () => void, styling: string) => {
+    const element = doc.createElement('button');
+    element.type = 'button';
+    element.textContent = label;
+    element.style.cssText = 'position:absolute;border:0;background:transparent;color:inherit;pointer-events:auto;' + styling;
+    element.addEventListener('click', action);
+    controls.append(element);
+    return element;
+  };
+  const seenKey = 'blood-ante.corridorSilhouetteSeen';
+  const silhouetteUnseen = () => {
+    try { return window?.sessionStorage.getItem(seenKey) !== '1'; } catch { return false; }
+  };
+  const walk = async () => {
+    if (starting) return;
+    starting = true;
+    try {
+      await sound.unlock();
+      await prepare();
+    } catch (error) {
+      subtitle.textContent = '音频准备失败：' + String(error);
+    }
+    if (!active) return;
+    if (sound.isReady) sound.startCorridorDrone();
+    send({ type: 'walk', reducedMotion: window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false, showSilhouette: silhouetteUnseen() });
+  };
+  const detach = () => {
+    clearLoading();
+    active = false;
+    resetHold();
+    port.removeEventListener('message', receive);
+    overlay.remove();
+  };
+  const receive = ({ data }: MessageEvent) => {
+    if (data?.channel !== corridorChannel || !data.event) return;
+    const event: CorridorEvent = data.event;
+    if (event.type === 'line') {
+      subtitle.textContent = event.text ?? '';
+      // 对齐兼容层 `NarrativeOverlay` / `CorridorIntro` 的逐字提示音入口。
+      if (sound.isReady) sound.playTypeTick();
+    }
+    if (event.type === 'silhouette') {
+      try { window?.sessionStorage.setItem(seenKey, '1'); } catch { /* The visual remains once per visit. */ }
+    }
+    if (event.type === 'audio' && sound.isReady) {
+      if (event.cue === 'plate') sound.playPlateDrop();
+      if (event.cue === 'door') {
+        sound.playIntroDoor();
+        sound.playTinnitus();
+        sound.setCorridorDroneLevel(3.2, 0.6);
+      }
+      if (event.cue === 'rush') sound.playRushScare();
+    }
+    if (event.type === 'rushCover') {
+      rushCovered = true;
+      overlay.style.backgroundColor = `rgba(0,0,0,${event.opacity})`;
+      return;
+    }
+    if (event.type !== 'phase') return;
+    if(!overlay.dataset.phase){clearLoading();subtitle.textContent="";}
+    overlay.dataset.phase = event.phase;
+    resetHold();
+    controls.replaceChildren();
+    if (event.phase === 'ready') {
+      button(script.cta, () => void walk(), 'inset:0;padding-top:70vh;text-shadow:0 2px 4px #000');
+    }
+    if (event.phase === 'walk') {
+      const skip = button('长按跳过行走', () => {}, 'right:2rem;bottom:2rem');
+      const startHold = () => {
+        resetHold();
+        hold=skip.animate([{boxShadow:'inset 0 -3px #edc688'},{boxShadow:'inset 0 -42px #edc68866'}],{duration:650,fill:'forwards'});
+        skipTimer = window?.setTimeout(() => send({ type: 'skip' }), 650); };
+      skip.addEventListener('pointerdown', startHold);
+      for (const eventName of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) {
+        skip.addEventListener(eventName, resetHold);
+      }
+      skip.addEventListener('keydown', (event) => {
+        if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) startHold();
+      });
+    }
+    if (event.phase === 'choose') {
+      const half = 'top:0;bottom:0;width:50%;padding-top:62vh;text-shadow:0 2px 4px #000;';
+      button(script.doorHints.hoverLeft, () => send({ type: 'door', side: 'L' }), half + 'left:0');
+      const right = checkpoint
+        ? script.doorHints.hoverRightResume.replace('{n}', String(checkpoint.levelIndex + 1))
+        : script.doorHints.hoverRightSealed;
+      button(right, () => send({ type: 'door', side: 'R' }), half + 'right:0').disabled = !checkpoint;
+    }
+    if (event.phase === 'black' && !rushCovered) {
+      overlay.animate([{ backgroundColor: '#0000' }, { backgroundColor: '#000' }], { duration: 500, fill: 'forwards' });
+    }
+    if (event.phase === 'done') {
+      if (sound.isReady) sound.stopCorridorDrone();
+      detach();
+      if (event.side === 'R' && checkpoint) {
+        onEnter({ type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver });
+      } else {
+        writeCheckpoint(window, null);
+        onEnter({ type: 'start' });
+      }
+    }
+  };
+  port.addEventListener('message', receive);
+  root.append(overlay);
+  port.start();
+  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null });
+  return detach;
+}

@@ -1,0 +1,13 @@
+{
+  "id": "blood-ante",
+  "name": "Blood Ante",
+  "schemaVersion": "3.0.0",
+  "assetRoots": [
+    "assets/blood-ante"
+  ],
+  "assetLibraries": [],
+  "roots": {
+    "engine": "e0988a43-75cb-55f7-9ae6-952a211b44ae",
+    "frontend": "6a39c4bf-06d6-5c3f-b816-7438b2f85fb1"
+  }
+}

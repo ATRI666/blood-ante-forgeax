@@ -1,0 +1,83 @@
+diff --git a/node_modules/@forgeax/engine-devkit/dist/chunk-USPY4QUX.mjs b/node_modules/@forgeax/engine-devkit/dist/chunk-USPY4QUX.mjs
+index fc0e6f2fc36e60843e90eed146cfab47ee03659a..dcbb55c5f1881c99d9088c07666fcb1330a14209 100644
+--- a/node_modules/@forgeax/engine-devkit/dist/chunk-USPY4QUX.mjs
++++ b/node_modules/@forgeax/engine-devkit/dist/chunk-USPY4QUX.mjs
+@@ -5534,6 +5534,24 @@ async function buildProject(options = {}, initialSources) {
+     );
+     if (options.target === "wechat") await writeWechatProject(facts.value, options, outDir);
+     if (options.target === "tauri") await writeTauriProject(facts.value, outDir);
++    if (base === "./" && (options.target === undefined || options.target === "browser")) {
++      // Keep a single public entry for Game Builder's platform bootstrap while
++      // preserving the SDK's split program chunks and their original imports.
++      const htmlPath = resolve(outDir, "index.html");
++      const html = await readFile(htmlPath, "utf8");
++      const tags = [...html.matchAll(/<script type="module" crossorigin src="(\.\/assets\/[^"<>]+\.js)"><\/script>/g)];
++      if (!tags.some((tag) => /^\.\/assets\/index-/.test(tag[1]))) {
++        for (const [tag, href] of tags) {
++          const source = await readFile(resolve(outDir, href), "utf8");
++          if (!source.includes("__forgeaxStartup") || !source.includes("forgeax-startup-retry")) continue;
++          const wrapper = "import " + JSON.stringify("./" + href.split("/").at(-1)) + ";\n";
++          const name = "index-" + createHash("sha256").update(wrapper).digest("hex").slice(0, 16) + ".js";
++          await writeFile(resolve(outDir, "assets", name), wrapper);
++          await writeFile(htmlPath, html.replace(tag, tag.replace(href, "./assets/" + name)));
++          break;
++        }
++      }
++    }
+     const manifest = await writeDistManifest(
+       facts.value,
+       base,
+diff --git a/node_modules/@forgeax/engine-devkit/dist/index.mjs b/node_modules/@forgeax/engine-devkit/dist/index.mjs
+index cd29fb5f85200e95f003ecf82ce19aa0fa63c3ee..79d3f8edbc7ad046830fa8d14098fdad6f9e4a2d 100644
+--- a/node_modules/@forgeax/engine-devkit/dist/index.mjs
++++ b/node_modules/@forgeax/engine-devkit/dist/index.mjs
+@@ -10975,6 +10975,24 @@ async function buildProject(options = {}, initialSources) {
+     );
+     if (options.target === "wechat") await writeWechatProject(facts.value, options, outDir);
+     if (options.target === "tauri") await writeTauriProject(facts.value, outDir);
++    if (base === "./" && (options.target === undefined || options.target === "browser")) {
++      // Keep a single public entry for Game Builder's platform bootstrap while
++      // preserving the SDK's split program chunks and their original imports.
++      const htmlPath = resolve(outDir, "index.html");
++      const html = await readFile(htmlPath, "utf8");
++      const tags = [...html.matchAll(/<script type="module" crossorigin src="(\.\/assets\/[^"<>]+\.js)"><\/script>/g)];
++      if (!tags.some((tag) => /^\.\/assets\/index-/.test(tag[1]))) {
++        for (const [tag, href] of tags) {
++          const source = await readFile(resolve(outDir, href), "utf8");
++          if (!source.includes("__forgeaxStartup") || !source.includes("forgeax-startup-retry")) continue;
++          const wrapper = "import " + JSON.stringify("./" + href.split("/").at(-1)) + ";\n";
++          const name = "index-" + createHash("sha256").update(wrapper).digest("hex").slice(0, 16) + ".js";
++          await writeFile(resolve(outDir, "assets", name), wrapper);
++          await writeFile(htmlPath, html.replace(tag, tag.replace(href, "./assets/" + name)));
++          break;
++        }
++      }
++    }
+     const manifest = await writeDistManifest(
+       facts.value,
+       base,
+diff --git a/node_modules/@forgeax/engine-shader-compiler/dist/index.mjs b/node_modules/@forgeax/engine-shader-compiler/dist/index.mjs
+index 1fa4240f22a1170dd7376725b6d2a962b7a7ff55..dc6a1073dc466c2e9967d8d6e2d9f1109adec488 100644
+--- a/node_modules/@forgeax/engine-shader-compiler/dist/index.mjs
++++ b/node_modules/@forgeax/engine-shader-compiler/dist/index.mjs
+@@ -3987,6 +3987,20 @@ function rayMaterialProgram(program, pass, input) {
+   };
+ }
+ function cookedRecord(input, resolved, sourceClosure, layoutIdentity, programs, inputFingerprint, layerPlanIdentity) {
++  // Runtime admission associates the complete, default-free parameter schema
++  // with each program key, even for passes that read only part of the schema.
++  // Keep the shader bytes content-addressed and include this contract in the key.
++  const parameterSchema = projectMaterialParameterSchema(
++    resolved.parameters ?? [],
++    input.guid,
++    "runtime"
++  ).unwrap().map(({ default: _default, ...parameter }) => parameter);
++  programs = programs.map((program) => ({
++    ...program,
++    specializationKey: createMaterialArtifactDigest(new TextEncoder().encode(
++      JSON.stringify([program.specializationKey, parameterSchema])
++    ))
++  }));
+   const artifactDigest = createMaterialProgramSetDigest(programs, resolved.passes ?? []);
+   const materialSpecializationKey = artifactDigest;
+   const materialContractDigest = createMaterialArtifactDigest(

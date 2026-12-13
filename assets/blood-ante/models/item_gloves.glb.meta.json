@@ -1,0 +1,112 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "garden_gloves_01"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "item_gloves.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:mesh.002"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:mesh.002": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e1-c90a-7003-aea9-d4641de65403",
+          "slotName": "garden_gloves_01",
+          "sourceKey": "material:garden_gloves_01"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a267e1-c909-7aac-a0c5-bd30c9b0cafc",
+      "kind": "mesh",
+      "name": "mesh.002",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:mesh.002"
+    },
+    {
+      "guid": "01a267e1-c90a-7003-aea9-d4641de65403",
+      "kind": "material",
+      "name": "garden_gloves_01",
+      "sourceIndex": 0,
+      "sourceKey": "material:garden_gloves_01"
+    },
+    {
+      "guid": "01a267e1-c90a-7003-aea9-d4650afa5833",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a267e1-c90a-7003-aea9-d46613b900c8",
+      "kind": "texture",
+      "name": "garden_gloves_01_diff_1k",
+      "sourceIndex": 0,
+      "sourceKey": "texture:garden_gloves_01_diff_1k"
+    },
+    {
+      "guid": "01a267e1-c90a-7003-aea9-d467f55123ac",
+      "kind": "texture",
+      "name": "garden_gloves_01_arm_1k",
+      "sourceIndex": 1,
+      "sourceKey": "texture:garden_gloves_01_arm_1k"
+    },
+    {
+      "guid": "01a267e1-c90a-7003-aea9-d46821e0b75e",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}

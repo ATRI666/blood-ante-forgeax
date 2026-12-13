@@ -1,0 +1,1116 @@
+import { tableStage } from './table-stage.ts';
+import { Time, Update, type EntityHandle, type World } from '@forgeax/engine/ecs';
+import { createBoxGeometry } from '@forgeax/engine/geometry';
+import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSnapshot } from '@forgeax/engine/input';
+import { definePack, definePackageId } from '@forgeax/engine/pack/source';
+import { pick, viewportToWorld } from '@forgeax/engine/picking';
+import type { Plugin } from '@forgeax/engine/plugin';
+import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
+import { ChildOf, GlobalTransform, Name, PROPAGATE_TRANSFORMS_SYSTEM, Transform, worldDespawnScene } from '@forgeax/engine/scene';
+import { ok, type AssetHandle } from '@forgeax/engine/types';
+import { BossPoseController } from './BossPose.ts';
+import sources from './probe-scenes.json' with { type: 'json' };
+import { bossPosition, lightDirection, linearColor, tableScale } from './table-layout.ts';
+import { tableBloodRack } from './table-blood-rack.ts';
+import { tableBloodCloseup } from './table-blood-closeup.ts';
+import { tableHitFeedback } from './table-hit-feedback.ts';
+import { tableCamera, type CameraFocus, type CameraShot } from './table-camera.ts';
+import { tableBulletTray, tableItemGrid, subtreeBounds } from './table-props.ts';
+import { bossArms } from './boss-arms.ts';
+import { tableScores } from './table-scores.ts';
+import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
+import { tableIntroHands } from './table-hands.ts';
+import { tableTrumpDecks } from './table-trump-deck.ts';
+import { tableSupplyTrays } from './table-supply-tray.ts';
+import { createTableSession, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
+import { tableNarrative, type NarrativeGrade, type NarrativeMode } from './table-narrative.ts';
+import type { GameSnapshot, ItemId } from './original/game/GameEngine.ts';
+import { ITEM_IDS } from './original/game/GameEngine.ts';
+import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
+import { attachCorridorMotion } from './corridor-motion.ts';
+import cards from './card-meshes.json' with { type: 'json' };
+import { tableTrumps } from "./table-trumps.ts";
+import { cardModels, tableCards, tableDeckPile, type CardModel } from './table-cards.ts';
+import { tableWeapon, weaponLight } from './table-weapon.ts';
+
+export const probePackage = definePackageId('55ce2245-d0c5-4cc6-b210-a6d246bf5975');
+
+function pitchAfter(rotation: ArrayLike<number>, angle: number) {
+  const [x, y, z, w] = [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1];
+  const s = Math.sin(angle / 2);
+  const c = Math.cos(angle / 2);
+  return [w * s + x * c, y * c + z * s, z * c - y * s, w * c - x * s] as const;
+}
+
+interface ProbeConfig {
+  readonly bossScenes: readonly string[];
+  readonly weaponScene: string;
+  readonly roomScene: string;
+  readonly props: Record<keyof typeof sources.props,string>;
+  readonly tableScene: string;
+  readonly corridorScene: string;
+  readonly audio: Record<RecordedCue, string>;
+  readonly cards: Record<CardModel, string>;
+  readonly items: Record<ItemId, string>;
+}
+
+export const probe: Plugin.Object<ProbeConfig> = {
+  name: 'blood-ante/compatibility',
+  inject: ['world', 'assets', 'gameHost'],
+  async apply(ctx, config) {
+    const { world, assets, gameHost } = ctx;
+    if (!assets || !gameHost) throw new Error('Compatibility scene requires the Engine asset registry and game host');
+    const port = gameHost.port;
+    if (!port) throw new Error('Blood Ante requires a presentation message port');
+    const pose = new BossPoseController();
+    let elapsed = Number.POSITIVE_INFINITY;
+
+    await ctx.effect(async function* () {
+      const corridorColor = linearColor(0x030504);
+      const tableColor = linearColor(0x070a0e);
+      const camera = world.spawn(
+        { component: Name, data: { value: 'Blood Ante camera' } },
+        { component: Transform, data: { pos: [0, 1.6, 0] } },
+        { component: Camera, data: {
+          ...perspective({ fov: 58 * Math.PI / 180, aspect: 16 / 9, near: 0.05, far: 40 }),
+          clearColor: [...corridorColor, 1], exposure: 1.3,
+          tonemap: TONEMAP_ACES_FILMIC,
+        } },
+      ).unwrap();
+      yield () => world.despawn(camera).unwrap();
+      // 机位系统：取景表与过渡语义对齐兼容层；Boss 头骨焦点在实体就位后接入。
+      const cameraFocus: CameraFocus = {
+        chapterIndex: 0,
+        bloodFocus: () => null,
+        bossHeadFocus: () => null,
+      };
+      const cameraRig = tableCamera(world, camera, cameraFocus);
+      /**
+       * D8：真实视口宽高比。
+       *
+       * 渲染路径在 `autoAspect !== false` 时用渲染范围覆盖 aspect（engine-render `cameraForView`），
+       * 而本相机用的就是 schema 默认 `autoAspect: true`；但 `Camera.aspect` 的**存储值**只有
+       * canvas-aspect sidecar 才会逐帧改写，场景自己的布局判定不能依赖它，一律读真实视口。
+       */
+      const viewportAspect = () => {
+        const size = gameHost.drawingBufferSize?.();
+        if (size && size.width > 0 && size.height > 0) return size.width / size.height;
+        const surface = gameHost.canvas;
+        if (surface && 'clientWidth' in surface && surface.clientWidth > 0 && surface.clientHeight > 0) {
+          return surface.clientWidth / surface.clientHeight;
+        }
+        return 16 / 9;
+      };
+
+      const fog = world.spawn({ component: Fog, data: {
+        mode: FogModeValue.exp2, color: corridorColor, density: 0.085,
+      } }).unwrap();
+      yield () => world.despawn(fog).unwrap();
+
+      const tableRoot = world.spawn(
+        { component: Transform, data: {} },
+        { component: Visibility, data: { state: VisibilityStateValue.hidden } },
+      ).unwrap();
+      yield () => world.despawn(tableRoot).unwrap();
+      const tableParent = { component: ChildOf, data: { parent: tableRoot } } as const;
+      const corridorRoot = world.spawn(
+        { component: Transform, data: {} },
+        { component: Visibility, data: { state: VisibilityStateValue.inherited } },
+      ).unwrap();
+      yield () => world.despawn(corridorRoot).unwrap();
+      const corridorAsset = (await assets.load(config.corridorScene, 'scene')).unwrap();
+      yield () => assets.release(corridorAsset).unwrap();
+      const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
+      yield () => worldDespawnScene(world, corridorScene).unwrap();
+      const corridorLights = [
+        { pos: [0, 2.45, -12], hex: 0xff9e52, intensity: 20, range: 14 },
+        { pos: [0, 2.4, -1], hex: 0x5a728f, intensity: 2.6, range: 12 },
+        { pos: [-1.1, 2, -3.2], hex: 0xffa45c, intensity: 8, range: 5.5 },
+        { pos: [1, 2.02, -6.8], hex: 0x86b6c4, intensity: 2.6, range: 4.5 },
+        { pos: [0, 2.3, -13.5], hex: 0xffb066, intensity: 2, range: 3.6 },
+      ] as const;
+      const chapterLights: { entity: EntityHandle; intensity: number; kind: 'point' | 'spot' }[] = [];
+      const introLights = corridorLights.map(({ pos, hex, ...light }) => world.spawn(
+        { component: Transform, data: { pos } },
+        { component: PointLight, data: { ...light, color: linearColor(hex) } },
+      ).unwrap());
+      const chandelier = introLights[0]!;
+      world.addComponent(chandelier, { component: PointLightShadow, data: { mapSize: 512, depthBias: 0.002 } }).unwrap();
+      for (const light of introLights) yield () => world.despawn(light).unwrap();
+      const corridor = attachCorridorMotion(world, camera, corridorScene, port, () => {
+        world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
+        world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
+        for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
+        world.removeComponent(chandelier, PointLightShadow).unwrap();
+        for (const { entity, intensity, kind } of chapterLights) {
+          if (kind === 'spot') world.set(entity, SpotLight, { intensity }).unwrap();
+          else world.set(entity, PointLight, { intensity }).unwrap();
+        }
+        world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
+        cameraRig.snap('table');
+        world.set(fog, Fog, { color: tableColor, density: 0.042 }).unwrap();
+      });
+      yield corridor.dispose;
+
+      const lights = [
+        { pos: [-2.6, 2.75, -1.25], hex: 0xffc492, intensity: 13, range: 7 },
+        { pos: [2.55, 2.35, .7], hex: 0xf5ba89, intensity: 7.5, range: 5 },
+        { pos: [0.3, 3.15, -4.35], hex: 0x6a9be0, intensity: 9, range: 7 },
+        { pos: [-1.7, 2.5, -4.55], hex: 0x4a7cb8, intensity: 8, range: 6.5 },
+        { pos: [-3.6, 2.2, 1.2], hex: 0x33506e, intensity: 3.2, range: 11 },
+        { pos: [3.4, 1.3, -4.9], hex: 0x7a2416, intensity: 10, range: 8 },
+        { pos: [-0.9, 1.25, 1], hex: 0x8fb0d0, intensity: 2.5, range: 3.6 },
+        { pos: [-5.4, 2.4, 3], hex: 0x345f8c, intensity: 5, range: 10 },
+        { pos: [0, 2.5, 5.4], hex: 0xbfd8e8, intensity: 40, range: 10 },
+      ] as const;
+      for (const { pos, hex, ...data } of lights) {
+        const light = world.spawn(
+          { component: Transform, data: { pos } },
+          { component: PointLight, data: { ...data, intensity: 0, color: linearColor(hex) } },
+        ).unwrap();
+        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'point' });
+        yield () => world.despawn(light).unwrap();
+      }
+
+      const spots = [
+        { pos: [0, 3.97, -0.05], target: [0, 1.08, -0.25], hex: 0xffb066, intensity: 82, range: 18, angle: 0.88, penumbra: 0.78, castShadow: true },
+        { pos: [-1.85, 1.15, -2.05], target: [0, 2.05, -3.4], hex: 0xffb98a, intensity: 30, range: 8, angle: 0.4, penumbra: 0.55, castShadow: false },
+        { pos: [0, 4.8, -0.9], target: [0, 2.2, -5.6], hex: 0xc98f65, intensity: 20, range: 16, angle: 1.25, penumbra: 1, castShadow: false },
+      ] as const;
+      /** 叙事调色用：主灯（第一盏聚光）实体与其基准位置 / 强度 */
+      let lampSpot: EntityHandle | null = null;
+      let lampBase: { readonly pos: readonly number[]; readonly intensity: number } | null = null;
+      for (const { pos, target, hex, angle, penumbra, ...data } of spots) {
+        const light = world.spawn(
+          { component: Transform, data: { pos } },
+          { component: SpotLight, data: {
+            ...data,
+            intensity: 0,
+            color: linearColor(hex),
+            direction: lightDirection(pos, target),
+            outerConeDeg: angle * 180 / Math.PI,
+            innerConeDeg: angle * (1 - penumbra) * 180 / Math.PI,
+          } },
+        ).unwrap();
+        if (lampSpot === null) {
+          lampSpot = light;
+          lampBase = { pos, intensity: data.intensity };
+        }
+        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'spot' });
+        yield () => world.despawn(light).unwrap();
+      }
+
+      for (const { scene, scale } of [
+        { scene: config.roomScene, scale: [1, 1, 1] as const },
+        { scene: config.tableScene, scale: tableScale },
+      ]) {
+        const anchor = world.spawn({ component: Transform, data: { scale } }, tableParent).unwrap();
+        yield () => world.despawn(anchor).unwrap();
+        const material = (await assets.load(scene, 'scene')).unwrap();
+        yield () => assets.release(material).unwrap();
+        const roomRoot = assets.instantiate(material, world, anchor).unwrap();
+        yield () => worldDespawnScene(world, roomRoot).unwrap();
+      }
+
+      // SceneManager.refreshProps: place on the floor and the shelf using local mesh bounds.
+      for (const [key,height,pos,yaw] of [
+        ['gothic_statue',1.74,[-3.35,0,-4.35],.55],
+        ['marble_bust_01',.51,[2.15,1.48,-5.05],.5],
+      ] as const) {
+        const anchor = world.spawn({component:Transform,data:{pos,quat:flatRotation(0,yaw)}},tableParent).unwrap();
+        yield () => world.despawn(anchor).unwrap();
+        const fit = world.spawn({component:ChildOf,data:{parent:anchor}},{component:Transform,data:{}}).unwrap();
+        yield () => world.despawn(fit).unwrap();
+        const asset = (await assets.load(config.props[key],'scene')).unwrap();
+        yield () => assets.release(asset).unwrap();
+        const model = assets.instantiate(asset,world,fit).unwrap();
+        yield () => worldDespawnScene(world,model).unwrap();
+        const b = subtreeBounds(world,assets,model);
+        if (!b || b[4]!<=b[1]!) throw new Error('Missing prop bounds: '+key);
+        const k=height/(b[4]!-b[1]!);
+        world.set(fit,Transform,{scale:[k,k,k],pos:[-(b[0]!+b[3]!)*k/2,-b[1]!*k,-(b[2]!+b[5]!)*k/2]}).unwrap();
+      }
+
+      const boss = world.spawn(
+        { component: Name, data: { value: 'Blood Ante Boss' } },
+        { component: Transform, data: { pos: bossPosition } },
+        tableParent,
+      ).unwrap();
+      yield () => world.despawn(boss).unwrap();
+
+      // 枪械层级对齐兼容层：gunGroup（后坐）→ gunAim（抬枪/瞄准）→ gunShake（抖动 + 显隐）→ 枪模 / 枪口光。
+      const gunGroup = world.spawn(
+        { component: Transform, data: {} },
+        tableParent,
+      ).unwrap();
+      yield () => world.despawn(gunGroup).unwrap();
+      const weapon = world.spawn(
+        { component: Name, data: { value: 'Blood Ante prop' } },
+        { component: Transform, data: { pos: [0, 1.0448936814923628 - 0.5084190134759101, 0.08] } },
+        { component: ChildOf, data: { parent: gunGroup } },
+      ).unwrap();
+      yield () => world.despawn(weapon).unwrap();
+      const gunShake = world.spawn(
+        { component: Transform, data: {} },
+        { component: Visibility, data: { state: VisibilityStateValue.hidden } },
+        { component: ChildOf, data: { parent: weapon } },
+      ).unwrap();
+      yield () => world.despawn(gunShake).unwrap();
+      const weaponModel = world.spawn(
+        { component: ChildOf, data: { parent: gunShake } },
+        { component: Transform, data: {
+          pos: [0.016947545820479373, 0.2089900759498396, 0.5793457565962029],
+          scale: [1.9822187595538405, 1.9822187595538405, 1.9822187595538405],
+        } },
+      ).unwrap();
+      yield () => world.despawn(weaponModel).unwrap();
+      const muzzle = world.spawn(
+        { component: ChildOf, data: { parent: gunShake } },
+        { component: Transform, data: { pos: [0.01694754582047933, 0.3180121071345535, -1.5019838464157742] } },
+        { component: PointLight, data: weaponLight },
+      ).unwrap();
+      yield () => world.despawn(muzzle).unwrap();
+      // D3 第一段命中体：枪模本体的 AABB 代理。引擎 `pick()` 不检查 Visibility，
+      // 隐藏代理不参与画面，但给斜放的枪一个连续可点区域（兼容层用真实模型 raycast）。
+      const gunPickMesh = assets.create(createBoxGeometry(0.44, 0.38, 1.35).unwrap()).unwrap() as AssetHandle<'mesh'>;
+      const gunPickMat = assets.create(Materials.standard({
+        baseColor: [0, 0, 0, 0], metallic: 0, roughness: 1,
+      })).unwrap() as AssetHandle<'material'>;
+      yield () => {
+        assets.release(gunPickMat).unwrap();
+        assets.release(gunPickMesh).unwrap();
+      };
+      const gunPick = world.spawn(
+        { component: ChildOf, data: { parent: gunShake } },
+        { component: Transform, data: { pos: [0.017, 0.22, 0.58] } },
+        { component: MeshFilter, data: { assetHandle: gunPickMesh } },
+        { component: MeshRenderer, data: { materials: [gunPickMat] } },
+        { component: Visibility, data: { state: VisibilityStateValue.hidden } },
+      ).unwrap();
+      yield () => world.despawn(gunPick).unwrap();
+      const gunMotion = tableWeapon(world, weapon, muzzle, gunGroup, gunShake, () => {
+        const rotation = world.get(camera, Transform).unwrap().quat;
+        return {
+          position: cameraRig.view,
+          quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1] as const,
+          shot: cameraRig.shot,
+          settled: cameraRig.settled,
+          bloodCloseupActive: closeup.active,
+        };
+      });
+
+      const weaponAsset = (await assets.load(config.weaponScene, 'scene')).unwrap();
+      yield () => assets.release(weaponAsset).unwrap();
+      const weaponRoot = assets.instantiate(weaponAsset, world, weaponModel).unwrap();
+      yield () => worldDespawnScene(world, weaponRoot).unwrap();
+
+      const arms = bossArms(world);
+      const heads: { entity: EntityHandle; rest: readonly number[] }[] = [];
+      const bossModel = world.spawn(
+        { component: Transform, data: {
+          pos: [0, 0, -0.10645660030911872],
+          scale: [0.8269231072544345, 0.8269231072544345, 0.8269231072544345],
+        } },
+        { component: ChildOf, data: { parent: boss } },
+      ).unwrap();
+      yield () => world.despawn(bossModel).unwrap();
+      for (const scene of config.bossScenes) {
+        const asset = (await assets.load(scene, 'scene')).unwrap();
+        yield () => assets.release(asset).unwrap();
+        const root = assets.instantiate(asset, world, bossModel).unwrap();
+        yield () => worldDespawnScene(world, root).unwrap();
+        const head = Array.from(world.iterDescendants(root)).find((entity) => {
+          const name = world.get(entity, Name);
+          return name.ok && name.value.value === 'Head';
+        });
+        if (head === undefined) throw new Error('Original head joint is missing from the imported scene');
+        arms.bind(root);
+        heads.push({ entity: head, rest: Array.from(world.get(head, Transform).unwrap().quat) });
+      }
+
+      // 实弹命中反馈：Boss 整身闪白 + 血珠飞溅 + 血雾 + 命中红光（兼容层 playShot 2148-2151）。
+      const stage=tableStage(world,assets,tableRoot);
+      yield stage.dispose;
+      cameraFocus.bossHeadFocus=()=>{
+        const result=world.get(heads[0]!.entity,GlobalTransform);
+        if(!result.ok)return null;
+        const m=result.value.world;
+        return [m[12]!,m[13]!+.1,m[14]!];
+      };
+      const seam=world.spawn({component:Transform,data:{pos:[0,1.87,-2.96]}},
+        {component:PointLight,data:{color:linearColor(0xffbf77),range:2.4,intensity:0}},tableParent).unwrap();
+      yield ()=>world.despawn(seam).unwrap();
+      let glow=0,snap=0,dark=0,recoveryLight=1;
+      const hitFeedback = tableHitFeedback(world, assets, tableRoot, boss);
+      yield hitFeedback.dispose;
+
+      // The SDK serializes every scene of the multi-scene GLB with node-0.
+      // Use its distinct mesh subassets and their original default material slots.
+      const cardAssets = new Map<CardModel, AssetHandle<'mesh'>>();
+      for (const model of cardModels) {
+        const handle = (await assets.load(config.cards[model], 'mesh')).unwrap();
+        yield () => assets.release(handle).unwrap();
+        cardAssets.set(model, handle);
+      }
+      const spawnCard = (model: CardModel, parent: EntityHandle) => {
+        const handle = cardAssets.get(model);
+        if (!handle) throw new Error('Missing original card mesh ' + model);
+        return world.spawn(
+          { component: Name, data: { value: model } },
+          { component: ChildOf, data: { parent } },
+          { component: Transform, data: {} },
+          { component: MeshFilter, data: { assetHandle: handle } },
+          { component: MeshRenderer, data: { materials: [] } },
+        ).unwrap();
+      };
+      const renderedCards = tableCards(world, tableRoot, spawnCard);
+      yield renderedCards.dispose;
+      const deckPile = tableDeckPile(world, tableRoot, spawnCard);
+      yield deckPile.dispose;
+      const activeTrumps = tableTrumps(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
+      yield activeTrumps.dispose;
+      const scores = tableScores(world, assets, tableRoot);
+      yield scores.dispose;
+
+      // 血袋架：挂在牌桌根下（走廊阶段整桌隐藏），逐帧驱动排空 / 注满动画。
+      const bloodRacks = {
+        player: tableBloodRack(world, assets, tableRoot, 'player'),
+        boss: tableBloodRack(world, assets, tableRoot, 'boss'),
+      };
+      yield () => {
+        bloodRacks.player.dispose();
+        bloodRacks.boss.dispose();
+      };
+      cameraFocus.bloodFocus = (actor) => bloodRacks[actor].focus();
+
+      // 血袋特写时序：冻结 / 排空血架、挂起结算机位、驱动 Boss 姿态保持。
+      const closeup = tableBloodCloseup({
+        camera: cameraRig,
+        pose,
+        racks: bloodRacks,
+        recovery(step){
+          if(step==='dark'){dark=1.7;recoveryLight=.24}
+          if(step==='grip')introHands.grip();
+          if(step==='rise')introHands.rest(1.9);
+          if(step==='reset'){
+            introHands.reset();dark=0;recoveryLight=1;
+            postScene({channel:sceneChannel,type:'recovery',opacity:0});
+          }
+        },
+        snapshot: () => latestState,
+        levelIndex: () => latestState?.levelIndex ?? 0,
+      });
+      yield closeup.dispose;
+      /** 兼容层 `setShot`：非特写机位会打断在途的血袋特写。 */
+      const setShot = (shot: CameraShot, seconds?: number) => {
+        closeup.beforeShot(shot);
+        return cameraRig.setShot(shot, seconds);
+      };
+
+      // 道具模型：8 个 `item_*.glb` 各加载一次，栏格与补给托盘按快照实例化。
+      const itemAssets = new Map<ItemId, AssetHandle<'scene'>>();
+      for (const item of ITEM_IDS) {
+        const handle = (await assets.load(config.items[item], 'scene')).unwrap();
+        yield () => assets.release(handle).unwrap();
+        itemAssets.set(item, handle);
+      }
+      const instantiateItem = (item: ItemId, parent: EntityHandle) => {
+        const handle = itemAssets.get(item);
+        if (!handle) throw new Error('Missing item scene ' + item);
+        return assets.instantiate(handle, world, parent).unwrap();
+      };
+
+      // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
+      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem,
+        (item,pos,t,tilt)=>introHands.handleItem(item,pos,t,tilt));
+      const bulletTray = tableBulletTray(world, assets, tableRoot);
+      yield () => {
+        bulletTray.dispose();
+        itemGrid.dispose();
+      };
+      /** 弹盘特写剩余停留秒数；到点后按兼容层 `scheduleBulletTrayCloseup` 回位。 */
+      let trayHoldLeft: number | null = null;
+      /** 兼容层 `waitFree`：血袋特写期间到达的 `reload` 先挂起，特写结束后再开镜。 */
+      let pendingReload: { readonly live: number; readonly blank: number } | null = null;
+
+      // 王牌牌堆：牌体复用已导入的 BossHole（上下两面都是牌背）。
+      const handScene = (await assets.load(config.props.player_hand,'scene')).unwrap();
+      yield () => assets.release(handScene).unwrap();
+      const buttons = tableButtons(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      yield buttons.dispose;
+      // 第一人称前景双手（兼容层 buildIntroHands）：挂在牌桌根下，走廊阶段随整桌隐藏。
+      const introHands = tableIntroHands(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      yield introHands.dispose;
+      const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
+      yield trumpDecks.dispose;
+
+      // 补给托盘：桌面左侧两只（玩家左前 / Boss 左后），快照驱动开合。
+      const supplyTrays = tableSupplyTrays(world, assets, tableRoot, instantiateItem);
+      yield supplyTrays.dispose;
+
+      port?.start();
+      if (port) yield serveRecordedAudio(port, async (cue) => {
+        const clip = (await assets.load(config.audio[cue], 'audio')).unwrap();
+        try {
+          const source = assets.read(clip).unwrap();
+          if (!source.bytes) throw new Error('Missing buffered audio for ' + cue);
+          return { cue, mime: source.mediaType, bytes: new Uint8Array(source.bytes).buffer };
+        } finally {
+          assets.release(clip).unwrap();
+        }
+      });
+      // 发牌闸门（对齐兼容层 `whenReadyForDeal` 3613-3638）：枪放平、镜头回到桌面机位并落定、
+      // 无特写、Boss 姿态归位；兜底 8 秒，任何异常都不能把发牌锁死。
+      // 注册后引擎才会走 `queuePlayerAction(150 / 220)`（D12）并在枪弹出到位前挂起枪口选择（D3 前置）。
+      interface ReadyWaiter {
+        resolve: () => void;
+        remaining: number;
+      }
+      const readyWaiters: ReadyWaiter[] = [];
+      /** D3/D13 共用最新快照：拾取命中后按槽位解析道具，不缓存过期语义。 */
+      let latestState: GameSnapshot | null = null;
+      let corridorActive = true;
+      let targetPickActive = false;
+      let targetArmed = false;
+      let stealTargeting = false;
+      const TARGET_HINT = '点击任一方的血袋架扣下扳机。';
+      const STEAL_HINT = '窃贼手套：点击它台面上的一件道具，立即偷走并使用。';
+      const postScene = (message: SceneMessage) => port?.postMessage(message);
+      const postHint = (text: string | null) => postScene({ channel: sceneChannel, type: 'hint', text } satisfies SceneMessage);
+      type Grant = import('./original/game/GameEngine.ts').ItemGrant;
+      let reloadGrant: Grant | undefined;
+      let grantGeneration=0;
+      const presentGrant = async (grant:Grant) => {
+        const token=++grantGeneration;
+        if(grant.reason!=='reload') for(const g of grant.grants) itemGrid.hideGrant(g.actor,g.items);
+        const focus=grant.reason==='perfect'?grant.grants[0]?.actor:undefined;
+        if(focus) setShot(focus==='player'?'supply':'supplyBoss',.65);
+        await supplyTrays.grant(grant,itemGrid.landGrant);
+        if(token===grantGeneration && focus && (cameraRig.shot==='supply'||cameraRig.shot==='supplyBoss')) setShot('table',.65);
+      };
+      const sceneSettled = () =>
+        !reloadGrant && !supplyTrays.granting &&
+        !gunMotion.motionActive &&
+        cameraRig.shot === 'table' &&
+        cameraRig.settled &&
+        !cameraRig.isCloseupShot() &&
+        !closeup.active &&
+        pose.state() === 'idle';
+      const disarmTarget = () => {
+        if (!targetArmed) return;
+        targetArmed = false;
+        postScene({ channel: sceneChannel, type: 'targetArmed', armed: false } satisfies SceneMessage);
+        if (latestState?.phase === 'targeting') postHint(null);
+      };
+      const setSteal = (active: boolean) => {
+        if (stealTargeting === active) return;
+        if (active) disarmTarget();
+        stealTargeting = active;
+        postScene({ channel: sceneChannel, type: 'stealTargeting', active } satisfies SceneMessage);
+        postHint(active ? STEAL_HINT : null);
+      };
+      const refreshPickState = () => {
+        const state = latestState;
+        const active = !!state && state.phase === 'targeting' && state.pendingShot === 'player'
+          && !state.paused && !state.inputLocked && sceneSettled();
+        if (!active) {
+          disarmTarget();
+          setSteal(false);
+        }
+        if (active !== targetPickActive) {
+          targetPickActive = active;
+          postScene({ channel: sceneChannel, type: 'targetPickReady', ready: active } satisfies SceneMessage);
+          postHint(active ? '点击枪 · 决定枪口朝向（对手 / 自己）。' : null);
+        }
+      };
+      const armTarget = () => {
+        if (!targetPickActive || targetArmed || stealTargeting) return;
+        targetArmed = true;
+        // 兼容层 `armTargetPick` → `liftGunForTargeting`：点枪回应的轻抬（运枪途中不叠加）。
+        gunMotion.liftForTargeting();
+        postScene({ channel: sceneChannel, type: 'targetArmed', armed: true } satisfies SceneMessage);
+        postHint(TARGET_HINT);
+      };
+      const canSteal = () => {
+        const state = latestState;
+        return !!state && state.phase === 'targeting' && state.pendingShot === 'player'
+          && !state.paused && !state.inputLocked && state.unlockedItems.includes('gloves')
+          && state.boss.items.some((item) => item !== 'gloves');
+      };
+      const releaseWaiter = (entry: ReadyWaiter) => {
+        const index = readyWaiters.indexOf(entry);
+        if (index < 0) return;
+        readyWaiters.splice(index, 1);
+
+        entry.resolve();
+        refreshPickState();
+      };
+      const whenReadyForDeal = () => new Promise<void>((resolve) => {
+        const entry: ReadyWaiter = {
+          resolve,
+          remaining: closeup.active?16:8,
+        };
+        readyWaiters.push(entry);
+      });
+
+      // ── 叙事调色层（兼容层 setNarrativeGrade / updateNarrativeGrade / updateLighting）──
+      // 雾密度、灯强度与抖动、头部失衡走引擎真实组件；暗角 / 噪点原生没有后期通道，
+      // 暗角由界面 DOM 遮罩近似（见 table-controls.ts），噪点由界面画质档位控制。
+      const CHAPTER_MOOD = [
+        { fog: 0.042, vignette: 0.85, grain: 0.04, flicker: 1, lampDrop: 0 },
+        { fog: 0.05, vignette: 0.95, grain: 0.07, flicker: 1.3, lampDrop: 0.3 },
+        { fog: 0.06, vignette: 1.05, grain: 0.1, flicker: 1.6, lampDrop: 0.6 },
+      ] as const;
+      let moodIndex = 0;
+      let gradeFog = 0.042;
+      let gradeFogTarget = 0.042;
+      let gradeVignetteTarget = 0.85;
+      let gradeLamp = 1;
+      let gradeLampTarget = 1;
+      let gradeFlicker = 1;
+      let gradeFlickerTarget = 1;
+      let gradeSway = 0;
+      let gradeSwayTarget = 0;
+      let lampDrop = 0;
+      let lampDropTarget = 0;
+      let lampClock = 0;
+      const setGrade = (grade: NarrativeGrade) => {
+        if (grade.fog !== undefined) gradeFogTarget = grade.fog;
+        if (grade.vignette !== undefined) gradeVignetteTarget = grade.vignette;
+        if (grade.lamp !== undefined) gradeLampTarget = grade.lamp;
+        if (grade.flicker !== undefined) gradeFlickerTarget = grade.flicker;
+        if (grade.sway !== undefined) gradeSwayTarget = grade.sway;
+      };
+      /** 兼容层 `resetNarrativeGrade`：回到当前章节的常态压力值 */
+      const resetGrade = () => {
+        const mood = CHAPTER_MOOD[moodIndex]!;
+        setGrade({ fog: mood.fog, vignette: mood.vignette, lamp: 1, flicker: mood.flicker, sway: 0 });
+      };
+      /** 兼容层 `setChapterMood`：换章节压力档位（雾 / 暗角 / 抖幅 / 灯下沉 + 牌桌 fov） */
+      const setMood = (levelIndex: number) => {
+        const index=Math.min(CHAPTER_MOOD.length-1,Math.max(0,levelIndex));
+        if(index!==moodIndex && lampSpot){
+          world.set(lampSpot,SpotLight,{color:linearColor([0xffb066,0xff965a,0xff7951][index]!)}).unwrap();
+        }
+        moodIndex=index;
+        cameraFocus.chapterIndex = moodIndex;
+        resetGrade();
+        lampDropTarget = CHAPTER_MOOD[moodIndex]!.lampDrop;
+      };
+      const updateGrade = (delta: number) => {
+        lampClock += delta;
+        const k = Math.min(1, delta * 2.2);
+        gradeFog += (gradeFogTarget - gradeFog) * k;
+        gradeLamp += (gradeLampTarget - gradeLamp) * k;
+        gradeFlicker += (gradeFlickerTarget - gradeFlicker) * k;
+        gradeSway += (gradeSwayTarget - gradeSway) * k;
+        lampDrop += (lampDropTarget - lampDrop) * k;
+        world.set(fog, Fog, { density: gradeFog }).unwrap();
+        cameraRig.setSway(gradeSway);
+        if (lampSpot && lampBase) {
+          // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动
+          const flicker = Math.sin(lampClock * 7.1) * 0.028 + Math.sin(lampClock * 17.3) * 0.018;
+          const fade = 0.94 + flicker * gradeFlicker;
+          world.set(lampSpot, SpotLight, { intensity: lampBase.intensity * fade * gradeLamp * recoveryLight }).unwrap();
+          world.set(lampSpot, Transform, {
+            pos: [
+              Math.sin(lampClock * 0.42) * 0.035,
+              (lampBase.pos[1] ?? 0) - lampDrop,
+              -0.05 + Math.cos(lampClock * 0.33) * 0.025,
+            ],
+          }).unwrap();
+        }
+      };
+
+      // ── 叙事导演（兼容层 NarrativeDirector）：分镜 / 调色 / 黑场 / 字幕 ──
+      let sessionRef: ReturnType<typeof createTableSession> | null = null;
+      /** 导演自己为 t2 / t3 挂起了引擎（兼容层 `narrativePauseRef`） */
+      let narrativePausedEngine = false;
+
+
+      const narrative = tableNarrative({
+        setShot: (shot, seconds) => {
+          if(shot==='introWake')introHands.grip();
+          if(shot==='introTable')introHands.rest(1.9);
+          setShot(shot, seconds);
+        },
+        setGrade,
+        resetGrade,
+        setMood,
+        onVisual: (visual) => postScene({
+          channel: sceneChannel, type: 'narrative', visual, vignette: gradeVignetteTarget,
+        } satisfies SceneMessage),
+        onGameStart: (mode) => {
+          sessionRef?.dispatch({ type: mode === 'intro' ? 'start' : 'restart' });
+        },
+        onFinish: () => {
+          glow=0;snap=0;introHands.reset();
+          world.set(seam,PointLight,{intensity:0}).unwrap();
+          if (!narrativePausedEngine) return;
+          narrativePausedEngine = false;
+          sessionRef?.dispatch({ type: 'resume' });
+        },
+        onAction(action){
+          if(action==='headSnap')snap=.38;
+          if(action==='sutureGlow')glow=.001;
+          if(action==='reachHand')introHands.reach();
+        },
+      });
+      const beginNarrative = (mode: NarrativeMode) => {
+        if (narrative.active) return;
+        if (narrativePausedEngine) {
+          narrativePausedEngine = false;
+          sessionRef?.dispatch({ type: 'resume' });
+        }
+        if (mode === 't2' || mode === 't3') {
+          // 兼容层 beginNarrative：章节过渡骑在清层窗口上，先挂起引擎，播完再放行自动补给
+          sessionRef?.dispatch({ type: 'pause' });
+          narrativePausedEngine = true;
+        }
+        narrative.start(mode);
+      };
+      /** 第三层首回合：刻痕名单扫镜再回桌面（兼容层 App.tsx:1021-1027 的 setTimeout 序列） */
+      let tallyPlan: { time: number; stage: number } | null = null;
+
+      const session = port && createTableSession(port, (event, state) => {
+        // beginLevel 重建双方角色后发出 checkpoint。上一层的 deadProne 不会自行回到 idle。
+        if (event.type === 'checkpoint') {
+          tallyPlan=null;
+          closeup.beforeShot('table');
+          introHands.reset();pose.reset(); arms.reset();
+          grantGeneration++;
+          reloadGrant=undefined;
+          supplyTrays.resetGrant();
+          itemGrid.reset();
+        }
+        if(event.type==='itemUsed') itemGrid.use(event.actor,event.item,state);
+        if(event.type==='itemsGranted'){
+          reloadGrant=event.grant;
+          // The engine dispatches this before its next state notification.
+          itemGrid.sync(state);
+          for(const g of event.grant.grants) itemGrid.hideGrant(g.actor,g.items);
+        }
+        // 兼容层 playPlayerTableAction:4917 / playBossTableAction:5000：
+        // 离开桌面机位或血袋特写期间不触发键帽与按键手（道具演出原生没有对应物）。
+        if (event.type === 'playerTableAction' && cameraRig.shot === 'table' && !closeup.active) {
+          buttons.press('player', event.action);
+        }
+        if (event.type === 'bossBark' && cameraRig.shot === 'table' && !closeup.active) {
+          if (event.hand && state.levelIndex === 0) arms.press(event.action);
+          buttons.press('boss', event.action, event.hand && state.levelIndex > 0);
+        }
+        latestState = state;
+        refreshPickState();
+        gunMotion.onEvent(event, state);
+        if (event.type === 'trumpPlayed') activeTrumps.play(event.actor, event.trump, viewportAspect());
+        if (event.type === 'checkpoint') activeTrumps.reset();
+        if (event.type === 'state') {
+          renderedCards.sync(state);
+          activeTrumps.sync(state, viewportAspect());
+          scores.sync(state);
+          itemGrid.sync(state);
+          cameraFocus.chapterIndex = state.levelIndex;
+          // 章节压力档位跟随引擎层号（导演在播时不覆盖，避免打断 t2 / t3 的 mood 分镜）
+          if (!narrative.active) setMood(state.levelIndex);
+          // 血架同步走特写闸门：特写方在放行排空前整方跳过（兼容层 `syncBlood` 8444-8480）。
+          closeup.syncBlood(state);
+          trumpDecks.sync(state.player.trumps.length, state.boss.trumps.length);
+          supplyTrays.sync(state);
+        }
+        // 机位触发映射对齐兼容层 GameCanvas / SceneManager；取景主体尚未就位的机位先不接。
+        // 兼容层 GameCanvas:150：血袋特写期间不重置机位，避免打断在途特写。
+        if (event.type === 'roundStart') {
+          if (!closeup.active) cameraRig.resetShot(0.85);
+          // 兼容层 App.tsx:1021-1027：第三层首回合先扫刻痕名单，再回桌面
+          if (event.level === 3 && event.round === 1) tallyPlan = { time: 0, stage: 0 };
+        }
+        if (event.type === 'execution') {
+          elapsed = 0;
+          setShot('execute', 0.85);
+        }
+        if (event.type === 'chamberRevealed' && event.actor === 'player') setShot('magnify', 0.75);
+        if (event.type === 'reload') {
+          // 兼容层 `scheduleBulletTrayCloseup` 的 `waitFree`：血袋特写期间挂起，特写结束后再开镜。
+          pendingReload = { live: event.live, blank: event.blank };
+        }
+        if (event.type === 'levelClear') {
+          closeup.setResolutionShot('victory', 1.4);
+          // 兼容层 handleEventNarrative：清层窗口播章节过渡（t2 / t3），期间挂起引擎
+          if (event.level === 1) beginNarrative('t2');
+          else if (event.level === 2) beginNarrative('t3');
+        }
+        // 补给在桌面左侧托盘里进行：切到托盘机位，候选道具由快照驱动升起。
+        if (event.type === 'supplyOffer') setShot('supply', 1.2);
+        if (event.type === 'bossSupply') setShot('supplyBoss', 1.0);
+        if (event.type === 'gameOver') {
+          closeup.setResolutionShot(event.winner === 'boss' ? 'death' : 'victory', 1.6);
+          // 兼容层 handleEventNarrative：胜利先播 3D 结局 B，结束后由前端接续赎契
+          if (event.winner === 'player') beginNarrative('endingB');
+        }
+        if (event.type === 'shot') {
+          // 兼容层 playShot（2111-2186）：先让 Boss 倒地，再决定播血袋特写还是直接回位，最后才是镜头抖动。
+          const live = event.chamber === 'live';
+          if (live && event.target === 'boss') {
+            const bossHpAfter = state.boss.hp;
+            // 兼容层 playShot 2148-2151：实弹打 Boss 时先整身闪白 + 血雾，再触发姿态。
+            hitFeedback.hit();
+            pose.triggerHit({
+              level: state.levelIndex + 1, damage: event.damage,
+              hpAfter: bossHpAfter, maxHp: state.boss.maxHp,
+              // 兼容层 playShot 2157-2158：L2 受控踉跄 / L3 悬吊挣扎；
+              // 特写的撑桌（`holdBeforePlant`）与悬吊（`holdBeforeStill`）分支依赖这两个标志。
+              controlled: state.levelIndex === 1 && bossHpAfter > 0,
+              suspended: state.levelIndex === 2 && bossHpAfter > 0,
+            });
+          }
+          const hpAfter = event.target === 'player' ? state.player.hp : state.boss.hp;
+          // `damage <= 0`（空包）不播特写，按兼容层 `resetShot(1.1)` 回桌面机位（同样会打断在途特写）。
+          if (!closeup.play(event.target, hpAfter, event.damage)) setShot('table', 1.1);
+          cameraRig.shake(live ? 0.11 : 0.018, live ? 0.6 : 0.3);
+        }
+      }, {
+        presentation: whenReadyForDeal,
+        itemPresentation: itemGrid.waitForAction,
+        grantPresentation: presentGrant,
+      });
+      sessionRef = session;
+      // 先放行所有挂起的闸门再销毁会话：引擎 `await gate()` 不会吊住已销毁的实例。
+      yield () => {
+        grantGeneration++;
+        for (const entry of [...readyWaiters]) releaseWaiter(entry);
+      };
+      if (session) yield () => session.dispose();
+      // 场景销毁前清掉叙事画面，避免界面残留黑场 / 字幕
+      yield () => narrative.reset();
+      // 界面在 port 另一端：点枪 / 手套按钮先到这里切换场景私有态，不直接改引擎状态。
+      let mouseInside = false;
+      let lastHover: ItemHover | null = null;
+      const showHover = (hover: ItemHover | null) => {
+        if (lastHover === hover) return;
+        if (lastHover && hover && lastHover.actor === hover.actor && lastHover.index === hover.index &&
+            lastHover.item === hover.item && lastHover.steal === hover.steal && lastHover.x === hover.x && lastHover.y === hover.y) return;
+        lastHover = hover;
+        itemGrid.setHover(hover);
+        postScene({ channel: sceneChannel, type: 'itemHover', hover });
+      };
+      const onSceneControl = ({ data }: MessageEvent<unknown>) => {
+        if (!isSceneControlMessage(data)) return;
+        if (data.type === 'hoverBoundary') {
+          mouseInside = data.inside;
+          hoverSample = undefined;
+          if (!mouseInside) showHover(null);
+        } else if (data.type === 'armTarget') armTarget();
+        else if (data.type === 'enterSteal') {
+          if (canSteal()) setSteal(true);
+        } else if (data.type === 'cancelSteal') setSteal(false);
+        else if (data.type === 'beginNarrative') beginNarrative(data.mode);
+        else if (data.type === 'skipNarrative') narrative.skip();
+      };
+      port?.addEventListener('message', onSceneControl);
+      port?.start();
+      yield () => port?.removeEventListener('message', onSceneControl);
+      world.addSystem(Update, {
+        name: 'blood-ante-compatibility-pose',
+        before: [PROPAGATE_TRANSFORMS_SYSTEM],
+        queries: [],
+        fn: () => {
+          const delta = world.getResource(Time).delta;
+          if (corridor.update(delta)) {
+            corridorActive = true;
+            return;
+          }
+          corridorActive = false;
+          if(latestState?.paused&&!narrativePausedEngine)return;
+          if(dark>0){
+            dark=Math.max(0,dark-delta);
+            postScene({channel:sceneChannel,type:'recovery',opacity:Math.min(1,dark/1.5)});
+          }
+          if(cameraRig.shot==='playerSitUp')recoveryLight=Math.min(1,recoveryLight+delta*.76/1.6);
+          if(glow){
+            glow=Math.min(1,glow+delta/2);
+            world.set(seam,PointLight,{intensity:glow*3.6}).unwrap();
+          }
+          renderedCards.update(delta);
+          deckPile.update(delta);
+          activeTrumps.update(delta);
+          scores.update(delta);
+          itemGrid.update(latestState?.paused ? 0 : delta);
+          bloodRacks.player.update(delta);
+          bloodRacks.boss.update(delta);
+          // 兼容层 `waitFree`：血袋特写期间弹盘不收盘。
+          bulletTray.holdClose(closeup.active);
+          bulletTray.update(delta);
+          // 兼容层 `cueBulletTrayReveal`：滑轨声在首颗弹壳开始升起的那一帧发，空仓不报。
+          if (bulletTray.takeRevealCue()) {
+            postScene({ channel: sceneChannel, type: 'audioCue', cue: 'bulletTrayReveal' } satisfies SceneMessage);
+          }
+          // 实弹命中反馈逐帧推进（闪白衰减 / 血珠重力 / 血雾扩散 / 命中红光）。
+          hitFeedback.update(delta);
+          if(reloadGrant && !pendingReload && trayHoldLeft===null && !closeup.active && cameraRig.shot==='table'){
+            const grant=reloadGrant;
+            reloadGrant=undefined;
+            void presentGrant(grant);
+          }
+          supplyTrays.update(latestState?.paused && !narrativePausedEngine ? 0 : delta);
+          // 兼容层 `cueSupplyTrayRise`：托盘音在玩家托盘载着道具升回桌面那一帧发。
+          if (supplyTrays.takeRiseCue()) {
+            postScene({ channel: sceneChannel, type: 'audioCue', cue: 'supplyTrayRise' } satisfies SceneMessage);
+          }
+          trumpDecks.layout(viewportAspect());
+          if (pendingReload && !closeup.active) {
+            const { live, blank } = pendingReload;
+            pendingReload = null;
+            trayHoldLeft = bulletTray.holdSeconds(bulletTray.reveal(live, blank));
+            setShot('bulletTray', 0.45);
+          }
+          if (trayHoldLeft !== null) {
+            trayHoldLeft -= delta;
+            if (trayHoldLeft <= 0 && !closeup.active) {
+              trayHoldLeft = null;
+              if (cameraRig.shot === 'bulletTray') setShot('table', 0.55);
+            }
+          }
+          // 叙事调色与导演：用户按 Esc 暂停时导演冻结；导演自己为 t2 / t3 挂起引擎时照常推进。
+          updateGrade(delta);
+          narrative.update(delta);
+          if (tallyPlan) {
+            tallyPlan.time += delta;
+            if (tallyPlan.stage === 0 && tallyPlan.time >= 0.15) {
+              tallyPlan.stage = 1;
+              setShot('tally', 1.2);
+            } else if (tallyPlan.stage === 1 && tallyPlan.time >= 2.9) {
+              tallyPlan.stage = 2;
+              setShot('table', 1.2);
+            } else if (tallyPlan.stage === 2 && tallyPlan.time >= 3.0) {
+              tallyPlan = null;
+            }
+          }
+          // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
+          closeup.update(delta);
+          cameraRig.update(delta);
+          gunMotion.update(delta);
+          refreshPickState();
+          if (readyWaiters.length > 0) {
+            const settled = sceneSettled();
+            for (let i = readyWaiters.length - 1; i >= 0; i -= 1) {
+              const entry = readyWaiters[i];
+              if (entry && (settled || (entry.remaining-=delta)<=0)) releaseWaiter(entry);
+            }
+          }
+          if (elapsed !== Number.POSITIVE_INFINITY) {
+            pose.update(delta);
+            elapsed += delta;
+          }
+          const sample = pose.sample();
+          const { y, z, pitch, headPitch } = sample;
+          arms.update(latestState?.paused ? 0 : delta, sample,
+            ['brace','push','rise','struggle','still','headTurn'].includes(pose.state()),
+            latestState?.levelIndex === 0,
+            action => buttons.capHeight('boss', action),
+            { poseIdle: pose.state() === 'idle', atTable: cameraRig.shot === 'table', closeup: closeup.active });
+          // 前景双手跟正常 Update / 导演时钟推进，不受场景拾取系统叙事提前返回影响
+          introHands.update(delta);
+          snap=Math.max(0,snap-delta);
+          const third=latestState?.levelIndex===2;
+          const rig=stage.update(delta,third,third&&(latestState!.boss.hp>0||latestState!.phase==='reloading'),lampClock,y,z);
+          const angle=rig.weight*Math.PI;
+          const breath=.009*Math.sin(lampClock*1.7);
+          const tilt=pitch+angle;
+          const pivot=.85*rig.weight;
+          world.set(boss, Transform, {
+            pos: [rig.sway, bossPosition[1]+y+breath+rig.lift+pivot*(1-Math.cos(tilt)),bossPosition[2]+z-pivot*Math.sin(tilt)],
+            quat: flatRotation(tilt,angle),
+          }).unwrap();
+          for (const head of heads) {
+            world.set(head.entity, Transform, { quat: pitchAfter(head.rest, headPitch-.27*Math.sin(Math.PI*snap/.38)-angle*sample.lookWeight) }).unwrap();
+          }
+        },
+      }).unwrap();
+      yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
+
+      // D3 / D13 场景拾取：输入坐标已是 drawing-buffer 像素、左上原点 y-down；
+      // 道具只检测栏格与模型，其他场景交互沿用全场拾取。
+      const isDescendantOf = (world: World, entity: EntityHandle, ancestor: EntityHandle) => {
+        let current = entity;
+        for (let depth = 0; depth < 64; depth += 1) {
+          if (current === ancestor) return true;
+          const parent = world.get(current, ChildOf);
+          if (!parent.ok || parent.value.parent === null) return false;
+          current = parent.value.parent;
+        }
+        return false;
+      };
+      let hoverSample: { state: GameSnapshot; x: number; y: number; steal: boolean; w: number; h: number } | undefined;
+      const pointerDowns = new Map<number, { readonly x: number; readonly y: number; readonly pointerType: string; readonly pick: TablePick | undefined }>();
+      world.addSystem(Update, {
+        name: 'blood-ante-scene-picking',
+        after: [PROPAGATE_TRANSFORMS_SYSTEM, FRAME_START_SCAN_SYSTEM_NAME],
+        queries: [],
+        fn: () => {
+          // 兼容层 updatePlayerButtonPress / updateBossButtonPress 在场景循环里逐帧推进，
+          // 只按机位 / 特写 / 道具演出收起；叙事期间同样要跑完在途按压并按机位隐藏。
+          const dt = latestState?.paused ? 0 : world.getResource(Time).delta;
+          // 兼容层 updatePlayerButtonPress:4971-4975 只判机位 / 特写；updateBoss:3962-3966 额外判姿态
+          const atTable = cameraRig.shot === 'table' && !closeup.active;
+          const bossAtTable = atTable && pose.state() === 'idle';
+          // 叙事期间不响应场景点击（兼容层：叙事激活时桌面动作全部让位）
+          if (corridorActive || !session || !latestState || narrative.active) {
+            showHover(null);
+            pointerDowns.clear();
+            buttons.animateHands(dt, atTable, bossAtTable);
+            buttons.update(dt, false, false);
+            return;
+          }
+          // 机位 / 特写 / 道具演出收起在尺寸检查之前推进，避免缓冲尺寸异常时按键手冻结。
+          buttons.animateHands(dt, atTable, bossAtTable);
+          const size = gameHost.drawingBufferSize?.();
+          if (!size || size.width <= 0 || size.height <= 0) return;
+          const input = world.getResource<InputSnapshot>(INPUT_SNAPSHOT_RESOURCE_KEY);
+          const canPlay = latestState.phase==='playerTurn' && !latestState.paused && !latestState.inputLocked &&
+            !targetArmed && !stealTargeting && cameraRig.shot==='table' && cameraRig.settled && !closeup.active;
+          const busted=latestState.player.hand.busted;
+          const pickKey=(x:number,y:number): TablePick | undefined => {
+            if (!canPlay) return;
+            const pointer=viewportToWorld(world,camera,x,y,size.width,size.height);
+            if (!pointer) return;
+            if (trumpDecks.pick(pointer)) return 'deck';
+            const action=buttons.pick(pointer);
+            return busted && action==='hit' ? undefined : action;
+          };
+          let click: { readonly x: number; readonly y: number; readonly pick: TablePick | undefined } | null = null;
+          for (const event of input.pointerEvents) {
+            if (event.phase === 'down') {
+              // 同帧按下又松开时，帧末已不再按住。保留左键按下沿，抬起仍须通过 justReleased。
+              if (event.pointerType === 'mouse' && !input.mouse.button(0) && !input.mouse.justPressed(0)) continue;
+              pointerDowns.set(event.pointerId, { x: event.x, y: event.y, pointerType: event.pointerType, pick:pickKey(event.x,event.y) });
+            } else if (event.phase === 'up') {
+              const down = pointerDowns.get(event.pointerId);
+              pointerDowns.delete(event.pointerId);
+              if (!down || down.pointerType !== event.pointerType) continue;
+              if (event.pointerType === 'mouse' && !input.mouse.justReleased(0)) continue;
+              // 兼容层用 6 CSS px；这里输入已是 buffer 像素，阈值保持同数量级。
+              if (Math.hypot(event.x - down.x, event.y - down.y) > 6) continue;
+              if (!click) click = { x: event.x, y: event.y, pick:down.pick };
+            } else if (event.phase === 'cancel') {
+              pointerDowns.delete(event.pointerId);
+            }
+          }
+          const state = latestState;
+          // 无按键的鼠标移动不进 pointerEvents，位置由引擎快照提供。静止时只在快照或机位切换后重新拾取。
+          const mouse = input.mouse.position;
+          const over = mouseInside && mouse ? pickKey(mouse.x,mouse.y) : undefined;
+          buttons.update(dt,canPlay,busted,over,pointerDowns.values().next().value?.pick);
+          trumpDecks.hover(dt,over==='deck');
+          if (click?.pick && click.pick===pickKey(click.x,click.y)) {
+            if (click.pick==='deck') postScene({channel:sceneChannel,type:'openTrump'});
+            else session.dispatch({type:click.pick});
+            return;
+          }
+          if (!mouseInside || !mouse || targetArmed || state.paused || state.inputLocked || !state.started ||
+              state.phase === 'execution' || state.phase === 'gameOver' || state.phase === 'victory' ||
+              cameraRig.shot !== 'table' || !cameraRig.settled) {
+            hoverSample = undefined;
+            showHover(null);
+          } else if (!hoverSample || hoverSample.state !== state || hoverSample.x !== mouse.x || hoverSample.y !== mouse.y ||
+              hoverSample.steal !== stealTargeting || hoverSample.w !== size.width || hoverSample.h !== size.height) {
+            hoverSample = { state, x: mouse.x, y: mouse.y, steal: stealTargeting, w: size.width, h: size.height };
+            const ray = viewportToWorld(world, camera, mouse.x, mouse.y, size.width, size.height);
+            const at = ray && itemGrid.pickSlot(ray);
+            const item = at && state[at.actor].items[at.index];
+            const allowed = at && item && (!stealTargeting || (at.actor === 'boss' ? item !== 'gloves' : item === 'gloves'));
+            showHover(allowed ? { actor: at.actor, index: at.index, item, steal: stealTargeting,
+              x: mouse.x / size.width, y: mouse.y / size.height } : null);
+          }
+          if (!click) return;
+          const canUseItem = !targetArmed && state.phase === 'targeting' && state.pendingShot === 'player' && !state.paused && !state.inputLocked;
+          const pointerRay = canUseItem ? viewportToWorld(world, camera, click.x, click.y, size.width, size.height) : undefined;
+          const slot = pointerRay ? itemGrid.pickSlot(pointerRay) : null;
+          const itemAt = (entry: NonNullable<typeof slot>) =>
+            entry.actor === 'boss' ? state.boss.items[entry.index] : state.player.items[entry.index];
+
+          if (stealTargeting) {
+            if (!slot) return;
+            const item = itemAt(slot);
+            if (slot.actor === 'boss' && item !== undefined && item !== 'gloves') {
+              const action: TableAction = { type: 'item', item: 'gloves', target: item };
+              session.dispatch(action);
+              setSteal(false);
+            } else if (slot.actor === 'player' && item === 'gloves') {
+              setSteal(false);
+            } else {
+              postHint('点击它台面上的一件道具，或点回自己的手套取消。');
+            }
+            return;
+          }
+
+          if (!slot && targetPickActive) {
+            let hit: ReturnType<typeof pick>;
+            try {
+              hit = pick(world, camera, click.x, click.y, size.width, size.height);
+            } catch {
+              return;
+            }
+            if (!hit || hitFeedback.owns(hit.entity)) return;
+            const rackActor = hit.entity === bloodRacks.player.pickEntity ? 'player'
+              : hit.entity === bloodRacks.boss.pickEntity ? 'boss' : null;
+            if (targetArmed && rackActor) {
+              const action: TableAction = { type: 'target', actor: rackActor };
+              session.dispatch(action);
+              disarmTarget();
+              return;
+            }
+            if (!targetArmed && (hit.entity === gunPick || isDescendantOf(world, hit.entity, weaponRoot))) {
+              armTarget();
+              return;
+            }
+          }
+
+          // 道具在选枪口前仍可用（兼容层 `handlePointerUp` 8114）；点玩家手套进入 D13。
+          if (!slot) return;
+          const item: ItemId | undefined = itemAt(slot);
+          if (item === undefined || !state.unlockedItems.includes(item)) return;
+          if (slot.actor === 'player' && item === 'gloves') {
+            if (canSteal()) setSteal(true);
+            else postHint('它身上没有可以偷取的道具。');
+          } else if (slot.actor === 'player') {
+            session.dispatch({ type: 'item', item });
+          }
+        },
+      }).unwrap();
+      yield () => {
+        pointerDowns.clear();
+        world.removeSystem(Update, 'blood-ante-scene-picking').unwrap();
+      };
+      const unregister = gameHost.gameProjection?.registerRead({
+        id: 'blood-ante.compatibility',
+        title: 'Blood Ante import check',
+        description: 'Original rig pieces and input-triggered original character pose',
+        read: () => ({ heads: heads.length, headPitch: pose.sample().headPitch }),
+      });
+      if (unregister) yield unregister;
+    });
+  },
+};
+
+export default definePack({
+  schemaVersion: '2.0.0',
+  plugins: true,
+  packageId: probePackage,
+  build: () => ok({
+    'plugin/compatibility': {
+      kind: 'plugin',
+      module: { specifier: './probe.pack.ts', export: 'probe' },
+      config: {
+        bossScenes: sources.boss.map((guid) => ({ $asset: guid })),
+        weaponScene: { $asset: sources.shotgun },
+        roomScene: { $asset: sources.room },
+        props: Object.fromEntries(Object.entries(sources.props).map(([key, guid]) => [key, { $asset: guid }])),
+        tableScene: { $asset: sources.table },
+        corridorScene: { $asset: sources.corridor },
+        audio: Object.fromEntries(Object.entries(sources.audio).map(([cue, guid]) => [cue, { $asset: guid }])),
+        cards: Object.fromEntries(Object.entries(cards).map(([card, guid]) => [card, { $asset: guid }])),
+        items: Object.fromEntries(Object.entries(sources.items).map(([item, guid]) => [item, { $asset: guid }])),
+      },
+    },
+  }),
+});

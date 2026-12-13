@@ -1,0 +1,16 @@
+dist/
+node_modules/
+.forgeax/
+.assetlib/
+artifacts/
+.game-builder/state/
+.game-builder/covers/
+.game-builder/artifacts/
+.game-builder/reference/
+.selfbuild/
+
+# Local project identity and private environment
+.game-builder/project.json
+.env
+.env.*
+!.env.example

@@ -1,0 +1,384 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "BrassGrip",
+        "BrassRing",
+        "Ferrule",
+        "GripCap",
+        "HandleNeck",
+        "Lens"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "item_magnifier.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BrassGrip"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BrassRing"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Ferrule"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:GripCap"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:HandleNeck"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Lens"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:BrassGrip": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:BrassRing": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:Ferrule": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:GripCap": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:HandleNeck": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+          "slotName": "AgedBrass",
+          "sourceKey": "material:AgedBrass"
+        }
+      ]
+    },
+    "mesh:Lens": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a267e8-3fd9-780d-ae40-f567a61a6f5c",
+          "slotName": "BlueGlass",
+          "sourceKey": "material:BlueGlass"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a267e8-3fd8-7b4d-93e2-0437214cc129",
+      "kind": "mesh",
+      "name": "BrassGrip",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:BrassGrip"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f5611eea371d",
+      "kind": "mesh",
+      "name": "BrassRing",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:BrassRing"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f562f3487efe",
+      "kind": "mesh",
+      "name": "Ferrule",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:Ferrule"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f56343a0cc30",
+      "kind": "mesh",
+      "name": "GripCap",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:GripCap"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f564ba3c4134",
+      "kind": "mesh",
+      "name": "HandleNeck",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:HandleNeck"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f56565b727c5",
+      "kind": "mesh",
+      "name": "Lens",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:Lens"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f5660b442902",
+      "kind": "material",
+      "name": "AgedBrass",
+      "sourceIndex": 0,
+      "sourceKey": "material:AgedBrass"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f567a61a6f5c",
+      "kind": "material",
+      "name": "BlueGlass",
+      "sourceIndex": 1,
+      "sourceKey": "material:BlueGlass"
+    },
+    {
+      "guid": "01a267e8-3fd9-780d-ae40-f568191ee8bd",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    }
+  ]
+}

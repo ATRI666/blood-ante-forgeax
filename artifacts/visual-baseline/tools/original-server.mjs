@@ -1,0 +1,11 @@
+import {createRequire} from 'node:module';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+const root=path.resolve('../qoder-game-main');
+const req=createRequire(path.join(root,'package.json'));
+const load=name=>import(pathToFileURL(req.resolve(name)));
+const {createServer}=await load('vite');
+const react=(await load('@vitejs/plugin-react')).default;
+const tailwind=(await load('@tailwindcss/vite')).default;
+const server=await createServer({root,base:'./',configFile:false,plugins:[react(),tailwind()],cacheDir:path.resolve('artifacts/visual-baseline/cache'),server:{host:'127.0.0.1',port:4175,strictPort:true,watch:null}});
+await server.listen();server.printUrls();
