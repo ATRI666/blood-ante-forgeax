@@ -60,7 +60,7 @@ function paintScore(
       : isPlayer
         ? '#d8c7a4'
         : '#ff8a5a'
-  const dim = isPlayer ? 'rgba(216,199,164,0.68)' : 'rgba(255,150,100,0.85)'
+  const dim = isPlayer ? 'rgba(238,218,176,0.93)' : 'rgba(255,165,115,0.98)'
   const spaced = ctx as OffscreenCanvasRenderingContext2D & { letterSpacing: string }
 
   ctx.save()
@@ -88,19 +88,19 @@ function paintScore(
   ctx.lineWidth = 7
   ctx.stroke()
 
-  // 原版层次：大字总点数（Impact）+ 小字「+ ?」与目标后缀（雅黑），不做强行同字号。
+  // 原版层次：大字总点数+ 小字「+ ?」与目标后缀（雅黑），不做强行同字号。
   // 只做贴圈适配：行宽/数字高度超出印刷圈时整体等比缩小，避免两位数再顶出去。
   const fontK = isPlayer ? 1 : 1.12
   const numText = String(info.total)
   const suffixText = `/${info.target}`
   const gap = info.hidden ? 18 : 0
   const suffixGap = 10
-  const numFontFor = (size: number) => `700 ${size}px Impact, "Arial Black", "Microsoft YaHei", sans-serif`
+  const numFontFor = (size: number) => `700 ${size}px Arial, "Microsoft YaHei", sans-serif`
   const smallFontFor = (size: number) => `600 ${size}px "Microsoft YaHei", "Segoe UI", sans-serif`
   spaced.letterSpacing = '0px'
   const measure = (scale: number) => {
     const numSize = Math.max(24, Math.round(132 * fontK * scale))
-    const smallSize = Math.max(14, Math.round(62 * fontK * scale))
+    const smallSize = Math.max(14, Math.round(76 * fontK * scale))
     ctx.font = numFontFor(numSize)
     const numBox = ctx.measureText(numText)
     const numW = numBox.width
@@ -134,12 +134,12 @@ function paintScore(
 
   ctx.font = numFontFor(numSize)
   ctx.lineJoin = 'round'
-  ctx.strokeStyle = 'rgba(6,10,7,0.55)'
+  ctx.strokeStyle = 'rgba(6,10,7,0.85)'
   ctx.lineWidth = Math.max(5, Math.round(11 * Math.min(1, numSize / (132 * fontK))))
   ctx.strokeText(numText, numX, 100)
   ctx.shadowColor = 'rgba(0,0,0,0.65)'
-  ctx.shadowBlur = 14
-  ctx.shadowOffsetY = 6
+  ctx.shadowBlur = 3
+  ctx.shadowOffsetY = 3
   ctx.fillStyle = ink
   ctx.fillText(numText, numX, 100)
   ctx.shadowColor = 'transparent'
@@ -147,7 +147,7 @@ function paintScore(
   ctx.shadowOffsetY = 0
   ctx.font = smallFontFor(smallSize)
   ctx.strokeStyle = 'rgba(6,10,7,0.45)'
-  ctx.lineWidth = Math.max(4, Math.round(6 * Math.min(1, smallSize / (62 * fontK))))
+  ctx.lineWidth = Math.max(4, Math.round(6 * Math.min(1, smallSize / (76 * fontK))))
   if (info.hidden) {
     ctx.strokeText('+ ?', qX, 110)
     ctx.fillStyle = dim
@@ -175,7 +175,7 @@ function paintScore(
         ? '停 牌'
         : ''
   if (status) {
-    ctx.font = '600 32px "Microsoft YaHei", "Segoe UI", sans-serif'
+    ctx.font = '700 39px "Microsoft YaHei", "Segoe UI", sans-serif'
     spaced.letterSpacing = '9px'
     ctx.fillStyle = info.busted
       ? isPlayer

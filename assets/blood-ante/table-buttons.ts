@@ -46,12 +46,12 @@ function label(assets: AssetRegistry, action: Action) {
     ctx.textBaseline = 'middle'
     // 去掉页面压暗层后按键字会被桌面灯顶到接近全白：字色比原先压暗两档，
     // 只留低强度自发光保证暗处可读
-    ctx.fillStyle = '#c2ab84'
-    ctx.font = 'bold 92px "Microsoft YaHei", sans-serif'
-    ctx.fillText(action === 'hit' ? '要牌' : '停牌', 256, 131)
-    ctx.font = '30px Georgia, serif'
-    ctx.fillStyle = '#8f7351'
-    ctx.fillText(action === 'hit' ? 'H  ·  HIT' : 'S  ·  STAND', 256, 237)
+    ctx.fillStyle = '#e0c89e'
+    ctx.font = 'bold 104px "Microsoft YaHei", sans-serif'
+    ctx.fillText(action === 'hit' ? '要牌' : '停牌', 256, 122)
+    ctx.font = 'bold 40px Arial, sans-serif'
+    ctx.fillStyle = '#c5a578'
+    ctx.fillText(action === 'hit' ? 'H  ·  HIT' : 'S  ·  STAND', 256, 239)
   });
 }
 

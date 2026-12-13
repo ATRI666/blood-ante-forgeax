@@ -31,6 +31,7 @@ import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
 import { attachCorridorMotion } from './corridor-motion.ts';
 import cards from './card-meshes.json' with { type: 'json' };
 import { tableTrumps } from "./table-trumps.ts";
+import { cardInk } from './table-card-ink.ts';
 import { cardModels, tableCards, tableDeckPile, type CardModel } from './table-cards.ts';
 import { tableWeapon, weaponLight } from './table-weapon.ts';
 
@@ -359,6 +360,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
         yield () => assets.release(handle).unwrap();
         cardAssets.set(model, handle);
       }
+      const ink = cardInk(world, assets);
+      yield ink.dispose;
       const spawnCard = (model: CardModel, parent: EntityHandle) => {
         const handle = cardAssets.get(model);
         if (!handle) throw new Error('Missing original card mesh ' + model);
@@ -367,7 +370,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           { component: ChildOf, data: { parent } },
           { component: Transform, data: {} },
           { component: MeshFilter, data: { assetHandle: handle } },
-          { component: MeshRenderer, data: { materials: [] } },
+          { component: MeshRenderer, data: { materials: ink.materials(model) } },
         ).unwrap();
       };
       const renderedCards = tableCards(world, tableRoot, spawnCard);

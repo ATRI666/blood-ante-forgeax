@@ -1,3 +1,4 @@
+import { developerPanel } from './dev-panel.ts';
 import { tableAtmosphere } from './table-atmosphere.ts';
 import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
 import { guide } from './table-guide.ts';
@@ -224,6 +225,7 @@ export function attachTableControls(
   const send = (action: TableAction) => {
     port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
   };
+  const dev = developerPanel(root, send);
   const addButton = (label: string, action: () => void) => {
     const button = doc.createElement('button');
     button.type = 'button';
@@ -565,6 +567,7 @@ export function attachTableControls(
   };
   const render = (state: GameSnapshot) => {
     latest = state;
+    dev.sync(state);
     if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncHeartbeat(state);
     atmosphere.sync(state.levelIndex,state.paused||directorActive);
@@ -784,7 +787,7 @@ export function attachTableControls(
   /**
    * 键盘快捷键（对齐兼容层 `App.tsx:640-721`，D4）：
    * Esc 暂停 / 继续、Space 跳过处决、F/1 射向对手、R/2 射向自己、H 要牌、S 停牌。
-   * 兼容层的开发者面板（连按 4 次 E）不移植。
+   * 未暂停时 1.6 秒内连按 4 次 E 打开原版开发者面板。
    */
   const onKeyDown = (event: KeyboardEvent) => {
     if (portrait || book.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -803,6 +806,10 @@ export function attachTableControls(
     }
     const state = latest;
     // 兼容层 Esc（App.tsx:671）与其它键（:689）都只让位导演 / 2D 过场，线索对白期间照常响应
+    if (state && event.key.toLowerCase() === 'e') {
+      dev.press(state, event.timeStamp);
+      return;
+    }
     if (!state || !state.started || directorActive) return;
     const finished = state.phase === 'gameOver' || state.phase === 'victory';
     if (event.key === 'Escape') {
@@ -881,6 +888,7 @@ export function attachTableControls(
   return () => {
     active = false;
     film.dispose();
+    dev.dispose();
     book.dispose();
     atmosphere.dispose();
     hand.dispose();

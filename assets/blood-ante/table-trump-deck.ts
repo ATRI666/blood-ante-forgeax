@@ -71,11 +71,11 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
     ctx.strokeRect(28, 116, 200, 126)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#e2c27d'
-    ctx.font = '700 44px "Microsoft YaHei", sans-serif'
+    ctx.fillStyle = '#f7d899'
+    ctx.font = '700 52px "Microsoft YaHei", sans-serif'
     ctx.fillText('王牌', 128, 153)
-    ctx.font = '700 52px Georgia, serif'
-    ctx.fillText(String(count), 128, 207)
+    ctx.font = 'bold 62px Arial, sans-serif'
+    ctx.fillText(String(count), 128, 209)
     });
     textures.push(texture);
     const mat = kit.material(Materials.standard({baseColor:[1,1,1,1],baseColorTexture:texture,

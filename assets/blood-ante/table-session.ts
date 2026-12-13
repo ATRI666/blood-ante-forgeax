@@ -1,3 +1,4 @@
+import { DevBridge } from './original/game/DevBridge.ts';
 import { createSeededRandom, GameEngine, ITEM_IDS, type ActorId, type GameEvent, type GameEventListener, type ItemGrant, type ItemId } from './original/game/GameEngine.ts';
 import type { NarrativeMode, NarrativeVisual } from './table-narrative.ts';
 
@@ -6,6 +7,10 @@ export const tableChannel = 'blood-ante/table';
 export const sceneChannel = 'blood-ante/scene';
 
 export type TableAction =
+  | { readonly type: 'devWinLevel' }
+  | { readonly type: 'devTotal'; readonly total: number }
+  | { readonly type: 'devItem'; readonly item: ItemId }
+  | { readonly type: 'devChamber'; readonly chamber: 'live' | 'blank' }
   | { readonly type: 'localSeed'; readonly seed: number }
   | { readonly type: 'sync' | 'start' | 'hit' | 'stand' | 'restart' | 'retry' | 'pause' | 'resume' | 'skipExecution' }
   | { readonly type: 'target'; readonly actor: ActorId }
@@ -102,6 +107,7 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
   const publish = (event: GameEvent) => {
     port.postMessage({ channel: tableChannel, event } satisfies TableMessage);
   };
+  const dev = new DevBridge(game);
   const dispatch = (action: TableAction) => {
     if (action.type === 'localSeed') {
       if (canSeed && Number.isSafeInteger(action.seed)) {
@@ -112,6 +118,16 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
     }
     if (action.type === 'start' || action.type === 'checkpoint' || action.type === 'restart') canSeed = false;
     switch (action.type) {
+      case 'devWinLevel': dev.winLevel(); break;
+      case 'devTotal':
+        if (Number.isFinite(action.total)) dev.setPlayerTotal(action.total);
+        break;
+      case 'devItem':
+        if (ITEM_IDS.includes(action.item)) dev.grantItem(action.item);
+        break;
+      case 'devChamber':
+        if (action.chamber === 'live' || action.chamber === 'blank') dev.forceChamber(action.chamber);
+        break;
       case 'sync': publish({ type: 'state', snapshot: game.getSnapshot() }); break;
       case 'start': game.start(); break;
       case 'hit': game.hit(); break;
