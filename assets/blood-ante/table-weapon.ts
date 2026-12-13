@@ -22,7 +22,7 @@ type Vector = readonly [number, number, number];
  * - `updateGunShake`（3888-3907）：按相机右/上轴在抖动层局部空间里偏移。
  *
  * 未移植：枪口火光精灵（原生只有点光）、`keepGunAboveTable`（需要包围盒）、`BossHitPoint` 命中标记、
- * `reducedMotion` 降级、`executionPush` 推镜。
+ * 动作的 `reducedMotion` 降级。处决推镜由 table-camera 管理。
  */
 
 const TABLE_TOP = 0.98;

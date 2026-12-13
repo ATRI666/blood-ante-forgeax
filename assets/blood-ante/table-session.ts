@@ -42,6 +42,7 @@ export interface ItemHover {
 }
 
 export type SceneMessage =
+  | { readonly channel: typeof sceneChannel; readonly type: 'shotTrace'; readonly line: string }
   | { readonly channel: typeof sceneChannel; readonly type: 'dialogueAnchor'; readonly offsetX: number; readonly y: number; readonly visible: boolean }
   | {readonly channel:typeof sceneChannel;readonly type:'recovery';readonly opacity:number}
   | { readonly channel: typeof sceneChannel; readonly type: 'openTrump' }
@@ -57,7 +58,7 @@ export type SceneMessage =
    */
   | { readonly channel: typeof sceneChannel; readonly type: 'narrative'; readonly visual: NarrativeVisual; readonly vignette: number };
 
-const sceneMessageTypes = new Set(['dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'audioCue', 'narrative']);
+const sceneMessageTypes = new Set(['shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'audioCue', 'narrative']);
 
 export function isSceneMessage(data: unknown): data is SceneMessage {
   return typeof data === 'object' && data !== null && 'channel' in data
@@ -67,6 +68,7 @@ export function isSceneMessage(data: unknown): data is SceneMessage {
 
 /** 界面 → 场景：D3 点枪进入选靶态、D13 手套窃取进入 / 取消、叙事导演开播 / 跳过。 */
 export type SceneControlMessage =
+  | { readonly channel: typeof sceneChannel; readonly type: 'motionSettings'; readonly reduced: boolean; readonly trace: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'hoverBoundary'; readonly inside: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'armTarget' }
   | { readonly channel: typeof sceneChannel; readonly type: 'enterSteal' }
@@ -74,7 +76,7 @@ export type SceneControlMessage =
   | { readonly channel: typeof sceneChannel; readonly type: 'beginNarrative'; readonly mode: NarrativeMode }
   | { readonly channel: typeof sceneChannel; readonly type: 'skipNarrative' };
 
-const sceneControlTypes = new Set(['hoverBoundary', 'armTarget', 'enterSteal', 'cancelSteal', 'beginNarrative', 'skipNarrative']);
+const sceneControlTypes = new Set(['motionSettings', 'hoverBoundary', 'armTarget', 'enterSteal', 'cancelSteal', 'beginNarrative', 'skipNarrative']);
 
 export function isSceneControlMessage(data: unknown): data is SceneControlMessage {
   return typeof data === 'object' && data !== null && 'channel' in data
@@ -90,6 +92,7 @@ export function isSceneControlMessage(data: unknown): data is SceneControlMessag
  * - `itemPresentation` / `grantPresentation`：分别等待道具使用与托盘发放动画结束。
  */
 export interface TableGates {
+  readonly onSkip?: () => void;
   readonly presentation?: () => Promise<void>;
   readonly itemPresentation?: () => Promise<void>;
   readonly grantPresentation?: (grant: ItemGrant) => Promise<void>;
@@ -136,7 +139,7 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
       case 'retry': game.retryLevel(); break;
       case 'pause': game.pause(); break;
       case 'resume': game.resume(); break;
-      case 'skipExecution': game.skipExecution(); break;
+      case 'skipExecution': if (game.skipExecution()) gates.onSkip?.(); break;
       case 'target':
         if (action.actor === 'player' || action.actor === 'boss') game.chooseTarget(action.actor);
         break;

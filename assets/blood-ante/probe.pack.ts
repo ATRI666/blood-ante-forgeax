@@ -1,7 +1,8 @@
+import { rearDoor } from './rear-door.ts';
 import { tableStage } from './table-stage.ts';
 import { Time, Update, type EntityHandle, type World } from '@forgeax/engine/ecs';
 import { create2dGeometry, createBoxGeometry, createCylinderGeometry } from '@forgeax/engine/geometry';
-import { box3, ray } from '@forgeax/engine/math';
+import { box3, ray, quat } from '@forgeax/engine/math';
 import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSnapshot } from '@forgeax/engine/input';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import { viewportToWorld } from '@forgeax/engine/picking';
@@ -9,7 +10,7 @@ import type { Plugin } from '@forgeax/engine/plugin';
 import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Name, PROPAGATE_TRANSFORMS_SYSTEM, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import { ok, type AssetHandle } from '@forgeax/engine/types';
-import { BossPoseController } from './BossPose.ts';
+import { BossPoseController, BOSS_POSE_PROFILES, shouldRespawnBossPose } from './BossPose.ts';
 import sources from './probe-scenes.json' with { type: 'json' };
 import { bossPosition, lightDirection, linearColor, tableScale } from './table-layout.ts';
 import { tableBloodRack } from './table-blood-rack.ts';
@@ -50,11 +51,11 @@ const TABLE_TOP = 0.98;
 
 export const probePackage = definePackageId('55ce2245-d0c5-4cc6-b210-a6d246bf5975');
 
-function pitchAfter(rotation: ArrayLike<number>, angle: number) {
-  const [x, y, z, w] = [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1];
-  const s = Math.sin(angle / 2);
-  const c = Math.cos(angle / 2);
-  return [w * s + x * c, y * c + z * s, z * c - y * s, w * c - x * s] as const;
+const BOSS_VISUAL_LEVEL = 0;
+function headAfter(rotation: ArrayLike<number>, pitch: number, yaw: number, roll: number) {
+  const offset = quat.fromEuler(quat.create(), pitch, yaw, roll, 'XYZ');
+  const q = quat.multiply(quat.create(), Array.from(rotation), offset);
+  return [q[0]!, q[1]!, q[2]!, q[3]!] as const;
 }
 
 interface ProbeConfig {
@@ -78,7 +79,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
     const port = gameHost.port;
     if (!port) throw new Error('Blood Ante requires a presentation message port');
     const pose = new BossPoseController();
-    let elapsed = Number.POSITIVE_INFINITY;
+    pose.setProfile(BOSS_VISUAL_LEVEL);
+    let reducedMotion = false;
+    let traceEnabled = false;
 
     await ctx.effect(async function* () {
       const corridorColor = linearColor(0x030504);
@@ -369,6 +372,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       }
 
       // 实弹命中反馈：Boss 整身闪白 + 血珠飞溅 + 血雾 + 命中红光（兼容层 playShot 2148-2151）。
+      const door=rearDoor(world,assets,tableRoot);
+      yield door.dispose;
       const stage=tableStage(world,assets,tableRoot);
       yield stage.dispose;
       // 链条末端逐脚绑定：左链跟 Thigh.L，右链跟 Thigh.R（兼容层 updateSuspensionRig 的 legs[side] 配对）。
@@ -383,7 +388,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         {component:PointLight,data:{color:linearColor(0xffbf77),range:2.4,intensity:0}},tableParent).unwrap();
       yield ()=>world.despawn(seam).unwrap();
       let glow=0,snap=0,dark=0,recoveryLight=1;
-      const hitFeedback = tableHitFeedback(world, assets, tableRoot, boss);
+      const hitFeedback = tableHitFeedback(world, assets, tableRoot, boss, cameraRig.billboard);
       yield hitFeedback.dispose;
 
       // The SDK serializes every scene of the multi-scene GLB with node-0.
@@ -717,6 +722,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const updateGrade = (delta: number) => {
         lampClock += delta;
         const k = Math.min(1, delta * 2.2);
+        door.update(moodIndex,k);
         gradeFog += (gradeFogTarget - gradeFog) * k;
         gradeLamp += (gradeLampTarget - gradeLamp) * k;
         gradeFlicker += (gradeFlickerTarget - gradeFlicker) * k;
@@ -773,6 +779,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if(action==='reachHand')introHands.reach();
         },
       });
+      let queuedNarrative: NarrativeMode | null = null;
       const beginNarrative = (mode: NarrativeMode) => {
         if (narrative.active) return;
         if (narrativePausedEngine) {
@@ -784,16 +791,39 @@ export const probe: Plugin.Object<ProbeConfig> = {
           sessionRef?.dispatch({ type: 'pause' });
           narrativePausedEngine = true;
         }
-        narrative.start(mode);
+        if (closeup.active) queuedNarrative = mode;
+        else narrative.start(mode);
       };
       /** 第三层首回合：刻痕名单扫镜再回桌面（兼容层 App.tsx:1021-1027 的 setTimeout 序列） */
       let tallyPlan: { time: number; stage: number } | null = null;
 
+      let sceneMs = 0, lastTrace = -Infinity;
+      let tracing = false, lastKey = '';
+      let traceTarget: 'boss' | 'player' = 'boss';
+      const trace = (event: string) => {
+        if (!tracing || !latestState) return;
+        const shot = cameraRig.shot, poseState = pose.state(), hold = closeup.bossPoseHold;
+        const key = [shot, cameraRig.settled, poseState, hold, closeup.draining, latestState.phase].join('/');
+        if (event === 'frame' && lastKey === key && sceneMs - lastTrace < 50) return;
+        lastTrace = sceneMs;
+        lastKey = key;
+        postScene({channel:sceneChannel, type:'shotTrace', line:JSON.stringify({
+          event, ms: Math.round(sceneMs), wall: Date.now(), level:latestState.levelIndex+1,
+          phase:latestState.phase, target:traceTarget, hp:latestState[traceTarget].hp,
+          shot, cameraBlend:cameraRig.cameraBlend, push:cameraRig.pushDistance,
+          pose:poseState, progress:pose.stateProgress(), hold, drain:closeup.draining,
+          bags:bloodRacks[traceTarget].levels(),
+        })});
+        if (event === 'roundStart' || event === 'checkpoint') tracing = false;
+      };
       const session = port && createTableSession(port, (event, state) => {
         // beginLevel 重建双方角色后发出 checkpoint。上一层的 deadProne 不会自行回到 idle。
+        if (event.type === 'roundStart' || event.type === 'checkpoint') trace(event.type);
         if (event.type === 'checkpoint') {
           tallyPlan=null;
-          closeup.beforeShot('table');
+          queuedNarrative = null;
+          closeup.cancel();
+          cameraRig.cancelExecution(0);
           introHands.reset();pose.reset(); arms.reset();
           grantGeneration++;
           reloadGrant=undefined;
@@ -822,6 +852,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if (event.hand && state.levelIndex === 0) arms.press(event.action);
           buttons.press('boss', event.action, event.hand && state.levelIndex > 0);
         }
+        if (!closeup.active && shouldRespawnBossPose(latestState, state)) pose.spawn(BOSS_VISUAL_LEVEL);
         latestState = state;
         refreshPickState();
         gunMotion.onEvent(event, state);
@@ -858,8 +889,12 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if (event.level === 3 && event.round === 1) tallyPlan = { time: 0, stage: 0 };
         }
         if (event.type === 'execution') {
-          elapsed = 0;
-          setShot('execute', 0.85);
+          tallyPlan = null;
+          closeup.cancel();
+          cameraRig.playExecution(event.lethal && event.target === 'player', reducedMotion);
+          traceTarget = event.target;
+          tracing = traceEnabled;
+          trace('execution');
         }
         if (event.type === 'chamberRevealed' && event.actor === 'player') setShot('magnify', 0.75);
         if (event.type === 'reload') {
@@ -888,7 +923,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
             // 兼容层 playShot 2148-2151：实弹打 Boss 时先整身闪白 + 血雾，再触发姿态。
             hitFeedback.hit();
             pose.triggerHit({
-              level: state.levelIndex + 1, damage: event.damage,
+              level: BOSS_VISUAL_LEVEL, damage: event.damage,
               hpAfter: bossHpAfter, maxHp: state.boss.maxHp,
               // 兼容层 playShot 2157-2158：L2 受控踉跄 / L3 悬吊挣扎；
               // 特写的撑桌（`holdBeforePlant`）与悬吊（`holdBeforeStill`）分支依赖这两个标志。
@@ -898,10 +933,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
           const hpAfter = event.target === 'player' ? state.player.hp : state.boss.hp;
           // `damage <= 0`（空包）不播特写，按兼容层 `resetShot(1.1)` 回桌面机位（同样会打断在途特写）。
-          if (!closeup.play(event.target, hpAfter, event.damage)) setShot('table', 1.1);
+          if (!closeup.play(event.target, hpAfter, event.damage, reducedMotion)) setShot('table', 1.1);
+          else closeup.update(0);
+          trace('shot');
           cameraRig.shake(live ? 0.11 : 0.018, live ? 0.6 : 0.3);
         }
       }, {
+        onSkip: () => { cameraRig.cancelExecution(0.85); trace('skip'); },
         presentation: whenReadyForDeal,
         itemPresentation: itemGrid.waitForAction,
         grantPresentation: presentGrant,
@@ -928,7 +966,11 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const onSceneControl = ({ data }: MessageEvent<unknown>) => {
         if (!isSceneControlMessage(data)) return;
-        if (data.type === 'hoverBoundary') {
+        if (data.type === 'motionSettings') {
+          reducedMotion = data.reduced;
+          traceEnabled = data.trace;
+          if (reducedMotion) cameraRig.cancelExecution(0);
+        } else if (data.type === 'hoverBoundary') {
           mouseInside = data.inside;
           hoverSample = undefined;
           if (!mouseInside) showHover(null);
@@ -995,7 +1037,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
             const { live, blank } = pendingReload;
             pendingReload = null;
             trayHoldLeft = bulletTray.holdSeconds(bulletTray.reveal(live, blank));
-            setShot('bulletTray', 0.45);
+            // A reload and execution can be dispatched in the same frame.
+            if (cameraRig.shot !== 'execute') setShot('bulletTray', 0.45);
           }
           if (trayHoldLeft !== null) {
             trayHoldLeft -= delta;
@@ -1006,6 +1049,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
           // 叙事调色与导演：用户按 Esc 暂停时导演冻结；导演自己为 t2 / t3 挂起引擎时照常推进。
           updateGrade(delta);
+          if (queuedNarrative && !closeup.active && cameraRig.settled) {
+            narrative.start(queuedNarrative);
+            queuedNarrative = null;
+          }
           narrative.update(delta);
           if (tallyPlan) {
             tallyPlan.time += delta;
@@ -1029,20 +1076,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
             const settled = sceneSettled();
             for (let i = readyWaiters.length - 1; i >= 0; i -= 1) {
               const entry = readyWaiters[i];
-              if (entry && (settled || (entry.remaining-=delta)<=0)) releaseWaiter(entry);
+              if (entry && (settled || (!closeup.active && pose.state() === 'idle' && (entry.remaining-=delta)<=0))) releaseWaiter(entry);
             }
           }
-          if (elapsed !== Number.POSITIVE_INFINITY) {
-            pose.update(delta);
-            elapsed += delta;
-          }
+          if (!closeup.bossPoseHold) pose.update(delta);
+          sceneMs += delta * 1000;
+          trace('frame');
           const sample = pose.sample();
           const { y, z, pitch, headPitch } = sample;
-          arms.update(latestState?.paused ? 0 : delta, sample,
-            ['brace','push','rise','struggle','still','headTurn'].includes(pose.state()),
-            latestState?.levelIndex === 0,
-            action => buttons.capHeight('boss', action),
-            { poseIdle: pose.state() === 'idle', atTable: cameraRig.shot === 'table', closeup: closeup.active });
           // 前景双手跟正常 Update / 导演时钟推进，不受场景拾取系统叙事提前返回影响
           introHands.update(delta);
           snap=Math.max(0,snap-delta);
@@ -1051,13 +1092,19 @@ export const probe: Plugin.Object<ProbeConfig> = {
           const angle=rig.weight*Math.PI;
           const breath=.009*Math.sin(lampClock*1.7);
           const tilt=pitch+angle;
-          const pivot=.85*rig.weight;
-          world.set(boss, Transform, {
-            pos: [rig.sway, bossPosition[1]+y+breath+rig.lift+pivot*(1-Math.cos(tilt)),bossPosition[2]+z-pivot*Math.sin(tilt)],
-            quat: flatRotation(tilt,angle),
-          }).unwrap();
+          const pivot = BOSS_POSE_PROFILES[BOSS_VISUAL_LEVEL]!.pivotY;
+          const body = quat.fromEuler(quat.create(), tilt, angle + sample.yaw, sample.roll, 'XYZ');
+          const [x, qy, qz, w] = [body[0]!, body[1]!, body[2]!, body[3]!];
+          const pos: [number,number,number] = [rig.sway, bossPosition[1]+y+breath+rig.lift+2*pivot*(x*x+qz*qz),bossPosition[2]+z-2*pivot*(qy*qz+w*x)];
+          world.set(boss, Transform, { pos, quat: [x,qy,qz,w] }).unwrap();
+          arms.update(latestState?.paused ? 0 : delta, sample,
+            ['launch','down','plant','brace','push','rise','struggle','still','headTurn'].includes(pose.state()),
+            latestState?.levelIndex === 0,
+            action => buttons.capHeight('boss', action),
+            { poseIdle: pose.state() === 'idle', atTable: cameraRig.shot === 'table', closeup: closeup.active },
+            { state:pose.state(), progress:pose.stateProgress(), pos, rotation:[x,qy,qz,w] });
           for (const head of heads) {
-            world.set(head.entity, Transform, { quat: pitchAfter(head.rest, headPitch-.27*Math.sin(Math.PI*snap/.38)-angle*sample.lookWeight) }).unwrap();
+            world.set(head.entity, Transform, { quat: headAfter(head.rest, headPitch-.27*Math.sin(Math.PI*snap/.38)-angle*sample.lookWeight, sample.headYaw-angle*sample.lookWeight, sample.headRoll) }).unwrap();
           }
           // 腿部骨骼与链环要等 Boss 整体姿态写完再算，链条末端才不会拖后一帧。
           legs.update(sample, rig.weight);

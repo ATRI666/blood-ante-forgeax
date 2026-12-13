@@ -670,6 +670,7 @@ export function attachTableControls(
     if (isSceneMessage(data)) {
       let changed = false;
       switch (data.type) {
+        case 'shotTrace': console.info('BA_TRACE ' + data.line); return;
         case 'dialogueAnchor':
           anchor=data;
           placeEnemy();
@@ -884,8 +885,15 @@ export function attachTableControls(
   doc.defaultView?.addEventListener('orientationchange', onResize);
   doc.addEventListener('visibilitychange', onVisibility);
   syncLayout();
+  const motion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const location = doc.defaultView?.location;
+  const trace = location?.origin === 'http://127.0.0.1:4174' && new URLSearchParams(location.search).has('shotTrace');
+  const syncMotion = () => postScene({ channel: sceneChannel, type: 'motionSettings', reduced: !!motion?.matches, trace });
+  motion?.addEventListener('change', syncMotion);
+  syncMotion();
   send({ type: 'sync' });
   return () => {
+    motion?.removeEventListener('change', syncMotion);
     active = false;
     film.dispose();
     dev.dispose();

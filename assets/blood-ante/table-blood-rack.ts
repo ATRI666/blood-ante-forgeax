@@ -292,6 +292,7 @@ export function tableBloodRack(
       }
     },
     /** 兼容层 `bloodDrainSettled`：该方所有血袋的可见填充都已到位。 */
+    levels: () => rack?.bags.map(bag => +bag.visual.toFixed(4)) ?? [],
     drained(hp: number) {
       if (!rack) return true;
       return rack.bags.every((bag, index) => Math.abs(bag.visual - (index < hp ? 1 : 0)) < 0.01);

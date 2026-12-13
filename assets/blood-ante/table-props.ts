@@ -1,8 +1,8 @@
 import { ITEM_ACTION_SPECS } from './item-action-config.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
+import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
-  create2dRingGeometry,
   createBoxGeometry,
   createCylinderGeometry,
   createSphereGeometry,

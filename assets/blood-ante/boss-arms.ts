@@ -71,29 +71,44 @@ export function bossArms(world:World) {
     active:boolean,
     capY?:(action:'hit'|'stand')=>number,
     guards:{poseIdle?:boolean;atTable?:boolean;closeup?:boolean}={},
+    contact?: {state:string; progress:number; pos:V; rotation:Q},
   ){
     if(press){
       press.time+=dt;
       const cleared=bossPressCleared(press.time,guards.poseIdle??true,guards.atTable??true,guards.closeup??false);
       if(!active || cleared) press=undefined;
     }
-    const moving=active && !!(press||p.armL||p.armR||p.forearmL||p.forearmR);
+    const moving=!!(press||p.armL||p.armR||p.forearmL||p.forearmR);
     if(!dirty && !moving) return;
     dirty=moving;
     for(const {side,upper,lower} of arms){
       const left=side==='L', sign=left?-1:1;
-      const a=active?(left?p.armL:p.armR):0, f=active?(left?p.forearmL:p.forearmR):0;
+      const a=left?p.armL:p.armR, f=left?p.forearmL:p.forearmR;
       let up=mul(offset(-a*(knock?.9:.3),sign*a*(knock?.42:.28)),upper.rest);
       let low=mul(offset(-f*1.05,sign*f*.12),lower.rest);
+      let weight=0, local:V=[0,0,0];
+      if(active && contact){
+        const clamp=(v:number)=>Math.max(0,Math.min(1,v));
+        switch(contact.state){
+          case 'plant': weight=left?1-(1-clamp(contact.progress/.32))**3:0; break;
+          case 'brace': weight=left?1:clamp((p.armR-.2)/1.15); break;
+          case 'push': weight=1; break;
+          case 'rise': weight=clamp((p.pitch+.03)/.3); break;
+        }
+        if(weight) local=rotate(inv(contact.rotation), add([sign*1.16,.98+.025,-2.28],contact.pos,-1));
+      }
       if(press?.side===side){
         const t=press.time/.44, q=(t-.52)/.48;
-        const w=t<.3?1-(1-t/.3)**3:t<.52?1:q<.5?1-4*q**3:4*(1-q)**3;
+        weight=t<.3?1-(1-t/.3)**3:t<.52?1:q<.5?1-4*q**3:4*(1-q)**3;
         // 兼容层 updateBossButtonPress:4195-4196：真臂目标取 `button.cap` 局部 (±0.22, 0, 0.18)
         // 再 localToWorld。键帽高度是逐帧逼近的，这里跟随实时值，不再写死按下高度 0.026。
         const cap=capY?capY(press.side==='L'?'stand':'hit'):.026;
         const y=1.0605+.82*(cap*Math.cos(.2)-.18*Math.sin(.2));
         const z=-2.12-.82*(cap*Math.sin(.2)+.18*Math.cos(.2));
-        const local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
+        local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
+      }
+      if(weight>0){
+        const w=weight;
         const target=add([0,0,0],add(local,[0,0,.1064566]),1/.826923107);
         const delta=add(target,[sign*.52,1.72,.15],-1);
         const dir=unit(delta), palm=palms[side], l=.616117,r=Math.hypot(...palm);

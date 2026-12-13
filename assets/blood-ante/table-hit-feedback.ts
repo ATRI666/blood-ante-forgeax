@@ -6,14 +6,12 @@ import {
   MeshFilter,
   MeshRenderer,
   PointLight,
-  Points,
-  PointShapeValue,
-  PointSizeUnitsValue,
   Visibility,
   VisibilityStateValue,
 } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Name, Transform } from '@forgeax/engine/scene';
 import type { AssetHandle } from '@forgeax/engine/types';
+import { paintedTexture } from './table-buttons.ts';
 import { linearColor } from './table-layout.ts';
 
 /**
@@ -33,7 +31,7 @@ import { linearColor } from './table-layout.ts';
  * - `pulseImpactLight`（5489-5517）：复用同一盏预建点光，强度 `intensity · (1 - t)²`，结束归零。
  *
  * 已知差异（需截图确认）：
- * - 血珠 / 血雾用引擎 `Points` 的 `soft` 形状（无贴图的圆形衰减）近似兼容层的 `dust` 贴图；
+ * - 血珠和雾使用两个面向镜头的三角形批次，复用 TextureFactory.drawDust 渐变；
  * - 兼容层 `toneMapped: false` 在引擎 unlit 材质上没有对应开关，曝光 / 色调映射仍按相机设置生效；
  * - 兼容层只遍历 `bossGroup` 里的 `MeshStandardMaterial`；原生按 Boss 子树的 `MeshRenderer` 材质句柄打补丁，
  *   导入材质未声明 `emissive` 值的不参与闪白（保持原样）。
@@ -90,6 +88,7 @@ export function tableHitFeedback(
   assets: AssetRegistry,
   parent: EntityHandle,
   bossRoot: EntityHandle,
+  view: {right: number[]; up: number[]; tanHalfFov: number},
 ) {
   const meshes: AssetHandle<'mesh'>[] = [];
   const materials: AssetHandle<'material'>[] = [];
@@ -101,18 +100,12 @@ export function tableHitFeedback(
   const spawn = (
     mesh: AssetHandle<'mesh'>,
     material: AssetHandle<'material'>,
-    size: number,
   ): EntityHandle => {
     const entity = world.spawn(
       { component: ChildOf, data: { parent } },
       { component: Transform, data: { pos: BOSS_HIT_FALLBACK } },
       { component: MeshFilter, data: { assetHandle: mesh } },
       { component: MeshRenderer, data: { materials: [material] } },
-      { component: Points, data: {
-        size,
-        sizeUnits: PointSizeUnitsValue.world,
-        shape: PointShapeValue.soft,
-      } },
       { component: Visibility, data: { state: VisibilityStateValue.hidden } },
     ).unwrap();
     entities.push(entity);
@@ -120,10 +113,21 @@ export function tableHitFeedback(
     return entity;
   };
 
-  /** 顶点只有 position 的 point-list 网格；`writeRange` 要求已准入的 aabb。 */
-  const pointMesh = (count: number): AssetHandle<'mesh'> => {
+  const dust = paintedTexture(assets, 64, 64, ctx => {
+    const gradient = ctx.createRadialGradient(32,32,0,32,32,32);
+    gradient.addColorStop(0,'rgba(255,238,204,0.95)');
+    gradient.addColorStop(.35,'rgba(255,226,176,0.45)');
+    gradient.addColorStop(1,'rgba(255,220,160,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,64,64);
+  });
+  const corners = [0,0, 1,0, 1,1, 0,0, 1,1, 0,1];
+  const sprites = (points: number) => {
+    const count = points * 6;
     const position = new Float32Array(count * 3);
-    const attributes = { position };
+    const uv = new Float32Array(count * 2);
+    for(let i=0;i<points;i++) uv.set(corners,i*12);
+    const attributes = { position, uv };
     const packed = packInterleavedVertexAttributes(attributes, count);
     if (!packed.ok) throw new Error('Blood burst vertices are rejected: ' + packed.error.message);
     const handle = assets.create({
@@ -134,31 +138,39 @@ export function tableHitFeedback(
         indexOffset: 0,
         indexCount: 0,
         vertexCount: count,
-        topology: 'point-list',
+        topology: 'triangle-list',
         materialSlot: 0,
       }],
       materialSlots: [{ slotName: 'Default' }],
       aabb: new Float32Array([0, 0, 0, 0, 0, 0]),
     }).unwrap() as AssetHandle<'mesh'>;
     meshes.push(handle);
-    return handle;
+    function write(centres: Float32Array, size: number) {
+      for (let i=0;i<count;i++) {
+        const x = (uv[i*2]!-.5)*size, y = (uv[i*2+1]!-.5)*size;
+        const offset = Math.floor(i/6)*3;
+        for(let k=0;k<3;k++) position[i*3+k] = centres[offset+k]! + view.right[k]!*x + view.up[k]!*y;
+      }
+      assets.writeRange(handle, { attribute:'position', first:0, values:position }).unwrap();
+    }
+    return {handle,write};
   };
 
   const additive = (hex: number, opacity: number): AssetHandle<'material'> => {
     const handle = assets.create(Materials.unlit(
       [...linearColor(hex), opacity],
-      { blendMode: 'additive' },
+      { blendMode: 'additive', baseColorTexture: dust },
     )).unwrap() as AssetHandle<'material'>;
     materials.push(handle);
     return handle;
   };
 
-  const burstMesh = pointMesh(BLOOD_PARTICLE_COUNT);
+  const burstMesh = sprites(BLOOD_PARTICLE_COUNT);
   const burstMaterial = additive(BLOOD_COLOR, 0);
-  const burst = spawn(burstMesh, burstMaterial, BLOOD_POINT_SIZE);
-  const mistMesh = pointMesh(1);
+  const burst = spawn(burstMesh.handle, burstMaterial);
+  const mistMesh = sprites(1);
   const mistMaterial = additive(MIST_COLOR, 0);
-  const mist = spawn(mistMesh, mistMaterial, 0.55);
+  const mist = spawn(mistMesh.handle, mistMaterial);
 
   // 命中红光：兼容层预建一盏点光（1178-1179），运行中不增删光源。
   const impactLight = world.spawn(
@@ -233,7 +245,8 @@ export function tableHitFeedback(
   };
 
   const writeBurst = () => {
-    assets.writeRange(burstMesh, { attribute: 'position', first: 0, values: positions }).unwrap();
+    // THREE.Points attenuates by half the viewport height, sprites by focal length.
+    burstMesh.write(positions, BLOOD_POINT_SIZE * view.tanHalfFov);
   };
 
   /** `writeRange` 只保守扩张 aabb；每次喷发前收回到喷溅原点，避免包围盒逐次长大后吞掉桌面点击。 */
@@ -254,7 +267,7 @@ export function tableHitFeedback(
       velocity[base + 1] = Math.random() * 1.2 - 0.15;
       velocity[base + 2] = 0.6 + Math.random() * 2.6;
     }
-    resetBounds(burstMesh);
+    resetBounds(burstMesh.handle);
     writeBurst();
     world.set(burst, Transform, { pos: origin }).unwrap();
     world.set(burst, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
@@ -264,10 +277,9 @@ export function tableHitFeedback(
 
     mistLife = MIST_LIFE;
     mistPosition.fill(0);
-    resetBounds(mistMesh);
-    assets.writeRange(mistMesh, { attribute: 'position', first: 0, values: mistPosition }).unwrap();
+    resetBounds(mistMesh.handle);
+    mistMesh.write(mistPosition, .55);
     world.set(mist, Transform, { pos: origin }).unwrap();
-    world.set(mist, Points, { size: 0.55 }).unwrap();
     world.set(mist, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
     assets.update(mistMaterial, {
       values: { baseColor: [...linearColor(MIST_COLOR), 0.8] },
@@ -323,7 +335,7 @@ export function tableHitFeedback(
       if (mistLife > 0) {
         mistLife = Math.max(0, mistLife - delta);
         const t = 1 - mistLife / MIST_LIFE;
-        world.set(mist, Points, { size: 0.55 + t * 1.3 }).unwrap();
+        mistMesh.write(mistPosition, .55 + t*1.3);
         assets.update(mistMaterial, {
           values: { baseColor: [...linearColor(MIST_COLOR), 0.8 * (1 - t) ** 1.4] },
         }).unwrap();
@@ -349,6 +361,7 @@ export function tableHitFeedback(
       for (const entity of entities) world.despawn(entity).unwrap();
       for (const mesh of meshes) assets.release(mesh).unwrap();
       for (const material of materials) assets.release(material).unwrap();
+      assets.release(dust).unwrap();
       owned.clear();
       entities.length = 0;
       meshes.length = 0;
