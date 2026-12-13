@@ -76,6 +76,33 @@ export function createBoxGeometry(w:number,h:number,d:number){
   if(Math.min(w,d)<.08)return box(w,h,d);
   return solid([w,h,d],[40,1,40],(x,_,z)=>Math.abs(x)/w+Math.abs(z)/d<.97);
 }
+export interface StaticBoxPart {
+  readonly pos: readonly [number, number, number];
+  readonly size: readonly [number, number, number];
+}
+
+/**
+ * 将多个同材质轴对齐静态盒体无损合并为单个 Mesh（1 次 Draw Call），
+ * 顶点/法线/UV 与标准盒体完全一致，不损失任何几何与光照精度。
+ */
+export function createMergedBoxesGeometry(parts: readonly StaticBoxPart[]) {
+  const s = new Surface();
+  for (let i = 0; i < parts.length; i += 1) {
+    const { pos: [cx, cy, cz], size: [w, h, d] } = parts[i]!;
+    const x0 = cx - w * 0.5, y0 = cy - h * 0.5, z0 = cz - d * 0.5;
+    // +X / -X
+    s.quad(0, 1, x0 + w, y0, z0, h, d);
+    s.quad(0, -1, x0, y0, z0, h, d);
+    // +Y / -Y
+    s.quad(1, 1, y0 + h, z0, x0, d, w);
+    s.quad(1, -1, y0, z0, x0, d, w);
+    // +Z / -Z
+    s.quad(2, 1, z0 + d, x0, y0, w, h);
+    s.quad(2, -1, z0, x0, y0, w, h);
+  }
+  return s.finish();
+}
+
 export function createPlaneGeometry(w:number,h:number){
   const t=Math.min(w,h)*.008;
   return reliefPlane(w,h,128,128,[[1,1,126,2,t],[1,125,126,2,t],[1,3,2,122,t],[125,3,2,122,t]]);

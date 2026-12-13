@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry,createPlaneGeometry,createTorusGeometry } from './table-voxel.ts';
+import { createMergedBoxesGeometry,createPlaneGeometry,createTorusGeometry } from './table-voxel.ts';
 import { Materials, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import { flatRotation, paintedTexture } from './table-buttons.ts';
@@ -126,9 +126,13 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
     emissiveTexture:texture,emissive:[1,1,1],emissiveIntensity:.52}));
   kit.spawn(tally,plane,surface,{});
   const metal=kit.material(Materials.standard({baseColor:[...linearColor(0x3d4145),1],metallic:.85,roughness:.48,emissive:linearColor(0x746353),emissiveIntensity:.36}));
-  const bar=kit.mesh(createBoxGeometry(1,1,1).unwrap());
-  kit.spawn(tally,bar,metal,{pos:[0,.48,0],scale:[.72,.045,.045]});
-  for(const x of [-.26,.26])kit.spawn(tally,bar,metal,{pos:[x,.82,0],scale:[.018,.7,.018]});
+  // 铭牌 3 根静态金属框杆合批为 1 个 Mesh（3 DC -> 1 DC）
+  const tallyFrame=kit.mesh(createMergedBoxesGeometry([
+    {pos:[0,.48,0],size:[.72,.045,.045]},
+    {pos:[-.26,.82,0],size:[.018,.7,.018]},
+    {pos:[.26,.82,0],size:[.018,.7,.018]},
+  ]).unwrap());
+  kit.spawn(tally,tallyFrame,metal,{});
   const suspension=kit.group(parent,{},true);
   const ring=kit.mesh(createTorusGeometry(.036,.009,6,10).unwrap());
   const chains=[-1,1].map(side=>({side,links:Array.from({length:LINK_COUNT},(_,i)=>

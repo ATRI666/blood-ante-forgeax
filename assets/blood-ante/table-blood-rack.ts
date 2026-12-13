@@ -5,6 +5,7 @@ import {
   createBoxGeometry,
   createCapsuleGeometry,
   createCylinderGeometry,
+  createMergedBoxesGeometry,
   createPlaneGeometry,
 } from './table-voxel.ts';
 import { quat } from '@forgeax/engine/math';
@@ -194,7 +195,12 @@ export function tableBloodRack(
     const shellMesh = mesh(
       createCapsuleGeometry(cfg.bagW / 2, Math.max(0.01, cfg.bagH - cfg.bagW), 4, 10).unwrap(),
     );
-    const tabMesh = mesh(createBoxGeometry(0.008, 0.022, 0.008).unwrap());
+    // 整架所有静态金属挂片合批为 1 个 Mesh（maxHp DC -> 1 DC）
+    const tabParts = Array.from({ length: maxHp }, (_, i) => ({
+      pos: [(i - (maxHp - 1) / 2) * cfg.spacing, cfg.poleH - 0.011, 0] as const,
+      size: [0.008, 0.022, 0.008] as const,
+    }));
+    const tabsMesh = mesh(createMergedBoxesGeometry(tabParts).unwrap());
     const stubMesh = mesh(createCylinderGeometry(0.0042, 0.0042, 0.032, 6).unwrap());
     const liquidMesh = mesh(createBoxGeometry(cfg.bagW * 0.66, liquidH, cfg.bagW * 0.3).unwrap());
     const labelMesh = mesh(createPlaneGeometry(cfg.bagW * 0.44, cfg.bagH * 0.2).unwrap());
@@ -237,10 +243,11 @@ export function tableBloodRack(
       quat: [barQuat[0]!, barQuat[1]!, barQuat[2]!, barQuat[3]!],
     }));
 
+    entities.push(spawn(root, tabsMesh, hook, {}));
+
     const bags: Bag[] = [];
     for (let i = 0; i < maxHp; i += 1) {
       const bx = (i - (maxHp - 1) / 2) * cfg.spacing;
-      entities.push(spawn(root, tabMesh, hook, { pos: [bx, cfg.poleH - 0.011, 0] }));
       entities.push(spawn(root, stubMesh, tube, { pos: [bx, manifoldY + 0.016, 0] }));
       const shellEntity = spawn(root, shellMesh, shell, { pos: [bx, bagCenterY, 0] });
       const liquidEntity = spawn(root, liquidMesh, blood, { pos: [bx, bagCenterY, 0] });

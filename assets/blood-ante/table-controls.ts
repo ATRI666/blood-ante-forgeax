@@ -1,7 +1,7 @@
-import { developerPanel } from './dev-panel.ts';
+import type { developerPanel } from './dev-panel.ts';
 import { tableAtmosphere } from './table-atmosphere.ts';
 import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
-import { guide } from './table-guide.ts';
+import type { guide } from './table-guide.ts';
 import { trumpHand } from './trump-hand.ts';
 import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -70,7 +70,7 @@ export function attachTableControls(
   tooltip.append(itemTitle, description);
   const showItem = (hover: ItemHover | null) => {
     tooltip.hidden = true;
-    if (!hover || film.active || book.visible || !inside || directorActive || portrait || latest?.paused) return;
+    if (!hover || film.active || book?.visible || !inside || directorActive || portrait || latest?.paused) return;
     const info = ITEM_CATALOG[hover.item];
     const owner = hover.actor === 'boss' ? '对手' : '你的道具';
     itemTitle.textContent = info.name + ' · ' + (hover.steal ? (hover.actor === 'boss' ? '点击窃取' : '取消窃取') : owner);
@@ -206,28 +206,66 @@ export function attachTableControls(
 
   let quality = settings.quality ?? 'auto';
   const atmosphere=tableAtmosphere(root,quality);
-  const book=guide(root,(level,mode)=>{
-    if(volume!==level)muted=false;
-    volume=level;
-    quality=mode;
-    audio.setMasterVolume(muted ? 0 : volume);
-    writeSettings({muted, volume});
-    reflectSound();atmosphere.apply(mode);
-  });
+  type GuideHandle = ReturnType<typeof guide>;
+  let book: GuideHandle | undefined;
+  let bookLoading: Promise<GuideHandle> | undefined;
+  const ensureBook = () => (bookLoading ??= import('./table-guide.ts').then((mod) => {
+    const inst = mod.guide(root,(level,mode)=>{
+      if(volume!==level)muted=false;
+      volume=level;
+      quality=mode;
+      audio.setMasterVolume(muted ? 0 : volume);
+      writeSettings({muted, volume});
+      reflectSound();atmosphere.apply(mode);
+    });
+    if (!active) { inst.dispose(); return inst; }
+    book = inst;
+    return inst;
+  }));
   const showGuide=(page:string)=>{
-    if(!latest || book.visible) return;
-    const resume=!latest.paused && latest.started && !['victory','gameOver'].includes(latest.phase);
+    if(!latest || book?.visible) return;
+    const snap = latest;
+    const resume=!snap.paused && snap.started && !['victory','gameOver'].includes(snap.phase);
     if(resume) send({type:'pause'});
     showItem(null);
-    book.open(latest.log,volume,quality,page,()=>{
-      if(resume) send({type:'resume'});
-      tools.querySelector<HTMLButtonElement>('[data-page='+page+']')?.focus({preventScroll:true});
+    void ensureBook().then((inst)=>{
+      if(!active || inst.visible) return;
+      inst.open((latest ?? snap).log,volume,quality,page,()=>{
+        if(resume) send({type:'resume'});
+        tools.querySelector<HTMLButtonElement>('[data-page='+page+']')?.focus({preventScroll:true});
+      });
     });
   };
   const send = (action: TableAction) => {
     port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
   };
-  const dev = developerPanel(root, send);
+  type DevHandle = ReturnType<typeof developerPanel>;
+  let devInst: DevHandle | undefined;
+  let devLoading: Promise<DevHandle> | undefined;
+  const devPresses: number[] = [];
+  const dev = {
+    sync(state: GameSnapshot) { devInst?.sync(state); },
+    press(state: GameSnapshot, at: number) {
+      if (devInst) { devInst.press(state, at); return; }
+      if (state.paused) { devPresses.length = 0; return; }
+      devPresses.push(at);
+      while (devPresses.length > 0 && at - devPresses[0]! > 1600) devPresses.shift();
+      if (devPresses.length < 4) return;
+      devPresses.length = 0;
+      void (devLoading ??= import('./dev-panel.ts').then((mod) => {
+        const inst = mod.developerPanel(root, send);
+        if (!active) { inst.dispose(); return inst; }
+        devInst = inst;
+        if (latest) inst.sync(latest);
+        return inst;
+      })).then((inst) => {
+        if (!active) return;
+        const s = latest ?? state;
+        for (let i = 0; i < 4; i += 1) inst.press(s, at + i);
+      });
+    },
+    dispose() { devInst?.dispose(); },
+  };
   const addButton = (label: string, action: () => void) => {
     const button = doc.createElement('button');
     button.type = 'button';
@@ -260,7 +298,7 @@ export function attachTableControls(
         latest.player.trumps[index]===id && !directorActive) send({type:'trump',index});
   });
   const openHand=()=>{
-    if (!book.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps);
+    if (!book?.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps);
   };
   /** 场景闸门是否已放行枪口选择（引擎 `targetAwaitingGun` 不进快照） */
   let pickReady = false;
@@ -625,6 +663,9 @@ export function attachTableControls(
     dev.sync(state);
     if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncHeartbeat(state);
+    if (state.started && (state.levelIndex === 0 || state.levelIndex === 1)) {
+      film.preloadChapter(state.levelIndex + 1);
+    }
     atmosphere.sync(state.levelIndex,state.paused||directorActive);
     if (state.levelIndex !== lastShadeLevel) {
       lastShadeLevel = state.levelIndex;
@@ -856,7 +897,7 @@ export function attachTableControls(
    * 未暂停时 1.6 秒内连按 4 次 E 打开原版开发者面板。
    */
   const onKeyDown = (event: KeyboardEvent) => {
-    if (portrait || book.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (portrait || book?.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (film.key(event)) return;
     if(event.target===slider&&event.key==='Escape')slider.blur();
     if (hand.visible) {
@@ -962,7 +1003,7 @@ export function attachTableControls(
     active = false;
     film.dispose();
     dev.dispose();
-    book.dispose();
+    book?.dispose();
     atmosphere.dispose();
     hand.dispose();
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
