@@ -53,10 +53,11 @@ export interface FilmCue {
 }
 
 export interface PixelFilmSpec {
-  readonly levelIndex: 1 | 2;
+  readonly levelIndex: 1 | 2 | 'win' | 'lose';
   readonly title: string;
   readonly duration: number;
-  readonly particleTone: 'ember' | 'ash';
+  readonly skippable?: boolean;
+  readonly particleTone: 'ember' | 'ash' | 'gold' | 'cold';
   readonly shots: readonly FilmShot[];
   readonly lines: readonly FilmLine[];
   readonly cues: readonly FilmCue[];
@@ -195,8 +196,152 @@ export const CHAPTER_FILMS: Readonly<Record<1 | 2, PixelFilmSpec>> = {
   },
 };
 
+const WIN_SHOTS: readonly FilmShot[] = [
+  {
+    src: new URL('./cutscenes/win-shot1.png', import.meta.url).href,
+    start: 0,
+    end: 2.8,
+    label: '终 · 赎契',
+    scale0: 1.03,
+    scale1: 1.14,
+    dx0: -6,
+    dx1: 6,
+    dy0: 3,
+    dy1: -3,
+    glowX: 0.68,
+    glowY: 0.52,
+    glowColor: '248,212,104',
+  },
+  {
+    src: new URL('./cutscenes/win-shot2.png', import.meta.url).href,
+    start: 2.8,
+    end: 5.6,
+    scale0: 1.02,
+    scale1: 1.18,
+    dx0: 0,
+    dx1: 0,
+    dy0: 2,
+    dy1: -2,
+    glowX: 0.5,
+    glowY: 0.48,
+    glowColor: '240,148,40',
+  },
+  {
+    src: new URL('./cutscenes/win-shot3.png', import.meta.url).href,
+    start: 5.6,
+    end: 8.5,
+    scale0: 1.04,
+    scale1: 1.13,
+    dx0: 0,
+    dx1: 0,
+    dy0: -2,
+    dy1: 3,
+    glowX: 0.5,
+    glowY: 0.42,
+    glowColor: '248,212,104',
+  },
+];
+
+const LOSE_SHOTS: readonly FilmShot[] = [
+  {
+    src: new URL('./cutscenes/lose-shot1.png', import.meta.url).href,
+    start: 0,
+    end: 2.4,
+    label: '终 · 归档',
+    scale0: 1.04,
+    scale1: 1.15,
+    dx0: 0,
+    dx1: 0,
+    dy0: -4,
+    dy1: 4,
+    glowX: 0.5,
+    glowY: 0.35,
+    glowColor: '99,125,144',
+  },
+  {
+    src: new URL('./cutscenes/lose-shot2.png', import.meta.url).href,
+    start: 2.4,
+    end: 4.8,
+    scale0: 1.03,
+    scale1: 1.14,
+    dx0: -5,
+    dx1: 5,
+    dy0: 3,
+    dy1: -3,
+    glowX: 0.61,
+    glowY: 0.72,
+    glowColor: '168,29,28',
+  },
+  {
+    src: new URL('./cutscenes/lose-shot3.png', import.meta.url).href,
+    start: 4.8,
+    end: 7.0,
+    scale0: 1.08,
+    scale1: 1.02,
+    dx0: 0,
+    dx1: 0,
+    dy0: 2,
+    dy1: -2,
+    glowX: 0.5,
+    glowY: 0.55,
+    glowColor: '182,204,216',
+  },
+];
+
+export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
+  win: {
+    levelIndex: 'win',
+    title: '赎契',
+    duration: 8.5,
+    skippable: false,
+    particleTone: 'gold',
+    shots: WIN_SHOTS,
+    lines: [
+      { text: '哥？', at: 1.6, end: 2.29, channel: 'sister' },
+      { text: '小棠……我在。', at: 2.6, end: 3.925, channel: 'player' },
+      { text: '找到我的名字...', at: 3.945, end: 4.84, channel: 'sister' },
+      { text: '找到了，我马上救你出来！', at: 5.6, end: 7.02, channel: 'player' },
+      { text: '呜呜呜...我们回家', at: 7.04, end: 7.99, channel: 'sister' },
+    ],
+    cues: [
+      { at: 0.05, sfx: 'thump' },
+      { at: 0.9, sfx: 'stitch' },
+      { at: 2.6, sfx: 'paper' },
+      { at: 4.2, sfx: 'door' },
+      { at: 5.6, sfx: 'thump' },
+      { at: 7.0, sfx: 'stitch' },
+    ],
+  },
+  lose: {
+    levelIndex: 'lose',
+    title: '归档',
+    duration: 7.0,
+    skippable: true,
+    particleTone: 'cold',
+    shots: LOSE_SHOTS,
+    lines: [
+      { text: '轮到你了。', at: 1.4, end: 2.255, channel: 'enemy' },
+      { text: '小棠……', at: 2.8, end: 3.78, channel: 'player' },
+      { text: '不要挣扎。马上就不疼了。', at: 3.8, end: 5.22, channel: 'enemy' },
+      { text: '名单还很长呢，下一位似乎也来了。', at: 5.3, end: 6.94, channel: 'enemy' },
+    ],
+    cues: [
+      { at: 0.05, sfx: 'thump', shake: 0.32 },
+      { at: 1.6, sfx: 'stitch' },
+      { at: 2.5, sfx: 'stitch', shake: 0.26 },
+      { at: 3.8, sfx: 'paper' },
+      { at: 4.9, sfx: 'stitch' },
+      { at: 6.0, sfx: 'spin' },
+    ],
+  },
+};
+
 export function chapterFilmFor(levelIndex: number): PixelFilmSpec | null {
   return levelIndex === 1 || levelIndex === 2 ? CHAPTER_FILMS[levelIndex] : null;
+}
+
+export function endingFilmFor(win: boolean): PixelFilmSpec {
+  return win ? ENDING_FILMS.win : ENDING_FILMS.lose;
 }
 
 export function filmLineAt(spec: PixelFilmSpec, t: number): FilmLine | null {
@@ -255,9 +400,9 @@ interface ParticleBuckets {
   readonly phase: Float32Array;
 }
 
-function createParticleBuckets(tone: 'ember' | 'ash'): ParticleBuckets {
-  const isEmber = tone === 'ember';
-  const count = isEmber ? 22 : 16;
+function createParticleBuckets(tone: PixelFilmSpec['particleTone']): ParticleBuckets {
+  const isWarm = tone === 'ember' || tone === 'gold';
+  const count = isWarm ? 22 : 16;
   const x0 = new Float32Array(count);
   const y0 = new Float32Array(count);
   const speed = new Float32Array(count);
@@ -271,17 +416,21 @@ function createParticleBuckets(tone: 'ember' | 'ash'): ParticleBuckets {
       const seed = i * 43.7;
       x0[cursor] = ((seed * 19) % FILM_WIDTH) / PIXEL_SCALE;
       y0[cursor] = ((seed * 13) % FILM_HEIGHT) / PIXEL_SCALE;
-      speed[cursor] = (isEmber ? 18 + (seed % 22) : 11 + (seed % 14)) / PIXEL_SCALE;
+      speed[cursor] = (isWarm ? 16 + (seed % 20) : 10 + (seed % 14)) / PIXEL_SCALE;
       phase[cursor] = i;
       cursor += 1;
     }
   }
   const split = Math.ceil(count / 3);
+  const colorA =
+    tone === 'gold' ? '#f8d468' : tone === 'ember' ? '#f8d468' : tone === 'cold' ? '#b6ccd8' : '#a81d1c';
+  const colorB =
+    tone === 'gold' ? '#f09428' : tone === 'ember' ? '#d45c1c' : tone === 'cold' ? '#637d90' : '#637d90';
   return {
     count,
     split,
-    colorA: isEmber ? '#f8d468' : '#a81d1c',
-    colorB: isEmber ? '#d45c1c' : '#637d90',
+    colorA,
+    colorB,
     x0,
     y0,
     speed,
@@ -376,6 +525,20 @@ export class PixelFilmPlayer {
   private activeLineIdx = -1;
   private charCursor = 0;
   private shakeUntil = 0;
+  private readonly onVisibilityChange = (): void => {
+    if (!this.active || this.finished) return;
+    if (isDocumentBackgrounded()) {
+      // 后台标签页彻底停帧，0 rAF 回调
+      if (this.rafId !== null) {
+        cancelAnimationFrame(this.rafId);
+        this.rafId = null;
+      }
+      this.lastTs = null;
+    } else if (this.running && this.rafId === null) {
+      this.lastTs = null;
+      this.rafId = requestAnimationFrame(this.tick);
+    }
+  };
 
   constructor(canvas: HTMLCanvasElement, spec: PixelFilmSpec, deps: PixelFilmDeps) {
     this.canvas = canvas;
@@ -424,8 +587,11 @@ export class PixelFilmPlayer {
     this.charCursor = 0;
     this.shakeUntil = 0;
     this.deps.onSubtitle?.(null, '');
+    this.canvas.ownerDocument.addEventListener('visibilitychange', this.onVisibilityChange);
     this.render(0);
-    this.rafId = requestAnimationFrame(this.tick);
+    if (!isDocumentBackgrounded()) {
+      this.rafId = requestAnimationFrame(this.tick);
+    }
   }
 
   skip(): void {
@@ -445,6 +611,7 @@ export class PixelFilmPlayer {
 
   private stop(): void {
     this.running = false;
+    this.canvas.ownerDocument.removeEventListener('visibilitychange', this.onVisibilityChange);
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     this.rafId = null;
     this.lastTs = null;

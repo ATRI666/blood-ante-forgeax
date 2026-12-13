@@ -663,8 +663,10 @@ export function attachTableControls(
     dev.sync(state);
     if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncHeartbeat(state);
-    if (state.started && (state.levelIndex === 0 || state.levelIndex === 1)) {
-      film.preloadChapter(state.levelIndex + 1);
+    if (state.started) {
+      if (state.levelIndex === 0 || state.levelIndex === 1) film.preloadChapter(state.levelIndex + 1);
+      if (state.levelIndex === 2) film.preloadEnding(true);
+      if (state.player.hp <= 2) film.preloadEnding(false);
     }
     atmosphere.sync(state.levelIndex,state.paused||directorActive);
     if (state.levelIndex !== lastShadeLevel) {
