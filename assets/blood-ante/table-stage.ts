@@ -87,17 +87,35 @@ function drawTallyList(ctx: OffscreenCanvasRenderingContext2D): void {
 
 type V = readonly [number, number, number];
 type Q = readonly [number, number, number, number];
+type MutableV = [number, number, number];
+type MutableQ = [number, number, number, number];
 
-/** 兼容层 `setFromUnitVectors(suspensionUp, direction)`，from 固定为 +Y。 */
-function alignUp(dir: V): Q {
-  const r = dir[1] + 1;
-  // from=(0,1,0) 且方向相反时 three.js 走退化分支，等价于绕 Z 转 180°。
-  if (r < 1e-6) return [0, 0, 1, 0];
-  const n = Math.hypot(dir[2], dir[0], r);
-  return [dir[2] / n, 0, -dir[0] / n, r / n];
+const SQRT1_2 = Math.SQRT1_2;
+const LINK_COUNT = 34;
+const INV_LINK_COUNT = 1 / LINK_COUNT;
+
+/** 兼容层 `setFromUnitVectors(suspensionUp, direction)`，from 固定为 +Y，原地写入 out 零分配。 */
+function alignUpInto(out: MutableQ, dx: number, dy: number, dz: number): void {
+  const r = dy + 1;
+  if (r < 1e-6) {
+    out[0] = 0; out[1] = 0; out[2] = 1; out[3] = 0;
+    return;
+  }
+  const invN = 1 / Math.hypot(dz, dx, r);
+  out[0] = dz * invN;
+  out[1] = 0;
+  out[2] = -dx * invN;
+  out[3] = r * invN;
 }
-const mulQ = ([x, y, z, w]: Q, [a, b, c, d]: Q): Q =>
-  [w * a + x * d + y * c - z * b, w * b + y * d + z * a - x * c, w * c + z * d + x * b - y * a, w * d - x * a - y * b - z * c];
+
+/** 固定乘以绕 Y 轴 90° 四元数 [0, SQRT1_2, 0, SQRT1_2]，原地写入 out 零分配。 */
+function twistY90Into(out: MutableQ, q: Q): void {
+  const x = q[0], y = q[1], z = q[2], w = q[3];
+  out[0] = (x - z) * SQRT1_2;
+  out[1] = (w + y) * SQRT1_2;
+  out[2] = (z + x) * SQRT1_2;
+  out[3] = (w - y) * SQRT1_2;
+}
 
 export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle){
   const kit=propKit(world,assets);
@@ -113,10 +131,15 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
   for(const x of [-.26,.26])kit.spawn(tally,bar,metal,{pos:[x,.82,0],scale:[.018,.7,.018]});
   const suspension=kit.group(parent,{},true);
   const ring=kit.mesh(createTorusGeometry(.036,.009,6,10).unwrap());
-  const chains=[-1,1].map(side=>({side,links:Array.from({length:34},(_,i)=>
+  const chains=[-1,1].map(side=>({side,links:Array.from({length:LINK_COUNT},(_,i)=>
     kit.spawn(suspension,ring,metal,{quat:flatRotation(0,i%2*Math.PI/2)}))}));
   let lift=0,weight=0,sway=0,poseY=0,poseZ=0;
+  let tallyVisible=false,suspensionVisible=false;
   let footOf:((side:number)=>V|null)|null=null;
+  const rigResult={weight:0,lift:0,sway:0};
+  const quatEven:MutableQ=[0,0,0,1];
+  const quatOdd:MutableQ=[0,0,0,1];
+  const posBuf:MutableV=[0,0,0];
   function show(entity:EntityHandle,visible:boolean){
     world.set(entity,Visibility,{state:visible?VisibilityStateValue.inherited:VisibilityStateValue.hidden}).unwrap();
   }
@@ -127,28 +150,44 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
     prepare(dt:number,third:boolean,hanging:boolean,t:number,y:number,z:number){
       lift+=((hanging?1.84:0)-lift)*Math.min(1,dt*3.5);
       weight=Math.max(0,(lift-.2)/1.64);
-      show(tally,third);show(suspension,lift>.02);
+      if(third!==tallyVisible){tallyVisible=third;show(tally,third);}
+      const showSusp=lift>.02;
+      if(showSusp!==suspensionVisible){suspensionVisible=showSusp;show(suspension,showSusp);}
       sway=Math.sin(t*.59)*.045*weight;
       poseY=y;poseZ=z;
-      return {weight,lift,sway};
+      rigResult.weight=weight;rigResult.lift=lift;rigResult.sway=sway;
+      return rigResult;
     },
-    /** 兼容层 updateSuspensionRig:5431-5447：锚点与脚部之间插值，链环朝向对齐链条方向并交替扭转。 */
+    /** 兼容层 updateSuspensionRig:5431-5447：锚点与脚部之间增量插值，每条链仅算奇偶 2 个朝向四元数。 */
     updateChains(){
       if(lift<=.02)return;
-      for(const {side,links} of chains){
+      for(let c=0;c<chains.length;c+=1){
+        const chain=chains[c]!;
+        const side=chain.side,links=chain.links;
         const ax=side*.42,ay=5.88,az=-3.24;
-        const foot:V=footOf?.(side)??[side*.17+sway,poseY+lift+1.97,-3.24+poseZ];
-        const dx=foot[0]-ax,dy=foot[1]-ay,dz=foot[2]-az;
+        const foot=footOf?.(side);
+        const fx=foot?foot[0]:side*.17+sway;
+        const fy=foot?foot[1]:poseY+lift+1.97;
+        const fz=foot?foot[2]:-3.24+poseZ;
+        const dx=fx-ax,dy=fy-ay,dz=fz-az;
         const len=Math.hypot(dx,dy,dz);
-        const align=alignUp(len>1e-6?[dx/len,dy/len,dz/len]:[0,-1,0]);
-        links.forEach((entity,i)=>{
-          const p=(i+.5)/34;
-          const twist=i%2?Math.PI/2:0;
-          world.set(entity,Transform,{
-            pos:[ax+dx*p,ay+dy*p,az+dz*p],
-            quat:mulQ(align,[0,Math.sin(twist/2),0,Math.cos(twist/2)]),
+        if(len>1e-6){
+          const invLen=1/len;
+          alignUpInto(quatEven,dx*invLen,dy*invLen,dz*invLen);
+        }else{
+          alignUpInto(quatEven,0,-1,0);
+        }
+        twistY90Into(quatOdd,quatEven);
+        const stepX=dx*INV_LINK_COUNT,stepY=dy*INV_LINK_COUNT,stepZ=dz*INV_LINK_COUNT;
+        let px=ax+stepX*.5,py=ay+stepY*.5,pz=az+stepZ*.5;
+        for(let i=0;i<LINK_COUNT;i+=1){
+          posBuf[0]=px;posBuf[1]=py;posBuf[2]=pz;
+          world.set(links[i]!,Transform,{
+            pos:posBuf,
+            quat:(i&1)===0?quatEven:quatOdd,
           }).unwrap();
-        });
+          px+=stepX;py+=stepY;pz+=stepZ;
+        }
       }
     },
     dispose(){kit.dispose();assets.release(texture).unwrap()}

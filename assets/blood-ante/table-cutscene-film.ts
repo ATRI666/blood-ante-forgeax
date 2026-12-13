@@ -1,10 +1,18 @@
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import { isDocumentBackgrounded } from './original/browserVisibility.ts';
-import type { DialogueChannel } from './original/narrative/dialogue.ts';
+import {
+  TYPE_CHAR_MS,
+  TYPE_PAUSE_CHARS,
+  TYPE_PAUSE_MS,
+  type DialogueChannel,
+} from './original/narrative/dialogue.ts';
 
-/** 16:9 高阶暗黑像素画幅（480×270，正好为 1080p 的 1/4 整数倍） */
+/** 16:9 高阶暗黑像素画幅（480×270，对应 160×90 原生像素网格 3× 整数放大） */
 export const FILM_WIDTH = 480;
 export const FILM_HEIGHT = 270;
+const GRID_W = 160;
+const GRID_H = 90;
+const PIXEL_SCALE = 3;
 
 /** 与原版 beginLevel 黑窗保持一致，在淡出前提前唤醒引擎装弹发牌 */
 export const FILM_RELOAD_TAIL = 2.6;
@@ -26,10 +34,8 @@ export interface FilmShot {
   readonly dx1: number;
   readonly dy0: number;
   readonly dy1: number;
-  /** 像素画布内的光源比例坐标 (0..1) */
   readonly glowX: number;
   readonly glowY: number;
-  /** 光源 RGB 颜色字符串 */
   readonly glowColor: string;
 }
 
@@ -43,7 +49,6 @@ export interface FilmLine {
 export interface FilmCue {
   readonly at: number;
   readonly sfx: FilmSfxCue;
-  /** 可选：触发像素级短促画面震颤（秒） */
   readonly shake?: number;
 }
 
@@ -195,11 +200,105 @@ export function chapterFilmFor(levelIndex: number): PixelFilmSpec | null {
 }
 
 export function filmLineAt(spec: PixelFilmSpec, t: number): FilmLine | null {
-  for (const line of spec.lines) {
+  const lines = spec.lines;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
     if (t >= line.at && t < line.end) return line;
   }
   return null;
 }
+
+/** 预编译字幕打字机时间前缀和表（O(L) 构造，逐帧推进摊还 O(1)） */
+export interface CompiledLine {
+  readonly line: FilmLine;
+  /** 每个字符应当出现的累计毫秒数 */
+  readonly timesMs: Uint16Array;
+  /** 每个代码点结束后的 UTF-16 slice 索引 */
+  readonly sliceEnds: Uint16Array;
+}
+
+export function compileFilmLines(lines: readonly FilmLine[]): CompiledLine[] {
+  const out: CompiledLine[] = new Array(lines.length);
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i]!;
+    const times: number[] = [];
+    const ends: number[] = [];
+    let accMs = 0;
+    let utf16 = 0;
+    for (const ch of line.text) {
+      times.push(accMs);
+      utf16 += ch.length;
+      ends.push(utf16);
+      accMs += TYPE_CHAR_MS + (TYPE_PAUSE_CHARS.includes(ch) ? TYPE_PAUSE_MS : 0);
+    }
+    out[i] = {
+      line,
+      timesMs: Uint16Array.from(times),
+      sliceEnds: Uint16Array.from(ends),
+    };
+  }
+  return out;
+}
+
+/**
+ * 粒子 SoA（Structure of Arrays）按颜色分桶布局：
+ * [0..split) 为主色桶，[split..count) 为辅色桶，每帧只需切换 2 次 fillStyle。
+ */
+interface ParticleBuckets {
+  readonly count: number;
+  readonly split: number;
+  readonly colorA: string;
+  readonly colorB: string;
+  readonly x0: Float32Array;
+  readonly y0: Float32Array;
+  readonly speed: Float32Array;
+  readonly phase: Float32Array;
+}
+
+function createParticleBuckets(tone: 'ember' | 'ash'): ParticleBuckets {
+  const isEmber = tone === 'ember';
+  const count = isEmber ? 22 : 16;
+  const x0 = new Float32Array(count);
+  const y0 = new Float32Array(count);
+  const speed = new Float32Array(count);
+  const phase = new Float32Array(count);
+
+  // 先放主色桶 (i % 3 === 0)，再放辅色桶，消除渲染循环内颜色分支
+  let cursor = 0;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let i = 0; i < count; i += 1) {
+      if ((i % 3 === 0) !== (pass === 0)) continue;
+      const seed = i * 43.7;
+      x0[cursor] = ((seed * 19) % FILM_WIDTH) / PIXEL_SCALE;
+      y0[cursor] = ((seed * 13) % FILM_HEIGHT) / PIXEL_SCALE;
+      speed[cursor] = (isEmber ? 18 + (seed % 22) : 11 + (seed % 14)) / PIXEL_SCALE;
+      phase[cursor] = i;
+      cursor += 1;
+    }
+  }
+  const split = Math.ceil(count / 3);
+  return {
+    count,
+    split,
+    colorA: isEmber ? '#f8d468' : '#a81d1c',
+    colorB: isEmber ? '#d45c1c' : '#637d90',
+    x0,
+    y0,
+    speed,
+    phase,
+  };
+}
+
+/** 6 级复古黑幕颜色查表，避免每帧拼接 rgba 字符串 */
+const STEPPED_BLACK: readonly string[] = [
+  '',
+  'rgba(5,4,6,0.167)',
+  'rgba(5,4,6,0.333)',
+  'rgba(5,4,6,0.5)',
+  'rgba(5,4,6,0.667)',
+  'rgba(5,4,6,0.833)',
+  '#050406',
+];
 
 function clamp01(v: number): number {
   return v < 0 ? 0 : v > 1 ? 1 : v;
@@ -241,13 +340,16 @@ export interface PixelFilmDeps {
   readonly sound: SoundEngine;
   readonly onResumeEngine?: () => void;
   readonly resumeTail?: number;
+  /** 仅当字幕出现、消失、换行或新打出一个字符时才触发，彻底消除冗余 DOM 写入 */
+  readonly onSubtitle?: (speaker: DialogueChannel | null, text: string) => void;
   readonly onFinish: () => void;
 }
 
 /**
- * 高阶暗黑像素电影过场播放器：
- * 固定 480×270 像素网格 + imageSmoothingEnabled=false，
- * 结合 2.5D 景深缓推、像素化火星/灰烬、烛火脉动、卡点音效与电影黑边。
+ * 复古像素电影过场播放器：
+ * - 单一 rAF 时钟驱动渲染与字幕差量回调；
+ * - 全程单调游标（cueCursor / shotCursor / lineCursor / charCursor），O(1) 摊还复杂度；
+ * - SoA 粒子分桶批处理（每帧仅 2 次 fillStyle），零热路径对象/闭包分配。
  */
 export class PixelFilmPlayer {
   private readonly canvas: HTMLCanvasElement;
@@ -255,6 +357,8 @@ export class PixelFilmPlayer {
   private readonly spec: PixelFilmSpec;
   private readonly deps: PixelFilmDeps;
   private readonly images: Array<HTMLImageElement | null>;
+  private readonly compiledLines: readonly CompiledLine[];
+  private readonly particles: ParticleBuckets;
 
   private rafId: number | null = null;
   private lastTs: number | null = null;
@@ -264,7 +368,13 @@ export class PixelFilmPlayer {
   private skipAt: number | null = null;
   private finished = false;
   private resumed = false;
-  private readonly firedCues = new Set<number>();
+
+  // 单调递增游标（O(1) 摊还，零 Set 分配）
+  private cueCursor = 0;
+  private shotCursor = 0;
+  private lineCursor = 0;
+  private activeLineIdx = -1;
+  private charCursor = 0;
   private shakeUntil = 0;
 
   constructor(canvas: HTMLCanvasElement, spec: PixelFilmSpec, deps: PixelFilmDeps) {
@@ -274,12 +384,15 @@ export class PixelFilmPlayer {
     this.ctx = ctx;
     this.spec = spec;
     this.deps = deps;
+    this.compiledLines = compileFilmLines(spec.lines);
+    this.particles = createParticleBuckets(spec.particleTone);
 
     canvas.width = FILM_WIDTH;
     canvas.height = FILM_HEIGHT;
     canvas.style.width = 'min(100vw, 177.78vh)';
     canvas.style.height = 'min(100vh, 56.25vw)';
     ctx.imageSmoothingEnabled = false;
+    ctx.font = 'bold 11px "Noto Serif SC", "Songti SC", serif';
 
     const ImageCtor = canvas.ownerDocument.defaultView?.Image ?? globalThis.Image;
     this.images = spec.shots.map((shot) => {
@@ -304,8 +417,13 @@ export class PixelFilmPlayer {
     this.skipAt = null;
     this.finished = false;
     this.resumed = false;
-    this.firedCues.clear();
+    this.cueCursor = 0;
+    this.shotCursor = 0;
+    this.lineCursor = 0;
+    this.activeLineIdx = -1;
+    this.charCursor = 0;
     this.shakeUntil = 0;
+    this.deps.onSubtitle?.(null, '');
     this.render(0);
     this.rafId = requestAnimationFrame(this.tick);
   }
@@ -346,9 +464,10 @@ export class PixelFilmPlayer {
     }
     const raw = (ts - this.lastTs) / 1000;
     this.lastTs = ts;
-    this.time += Math.min(0.25, Math.max(0, raw));
+    this.time += raw > 0.25 ? 0.25 : raw < 0 ? 0 : raw;
 
-    this.triggerCues(this.time);
+    this.advanceCues(this.time);
+    this.advanceSubtitle(this.time);
     this.maybeResumeEngine();
 
     const endAt =
@@ -363,14 +482,52 @@ export class PixelFilmPlayer {
     this.render(this.time);
   };
 
-  private triggerCues(t: number): void {
+  /** O(1) 摊还：仅推进尚未触发的音效节拍 */
+  private advanceCues(t: number): void {
     if (this.skipAt !== null) return;
-    this.spec.cues.forEach((cue, idx) => {
-      if (this.firedCues.has(idx) || t < cue.at) return;
-      this.firedCues.add(idx);
+    const cues = this.spec.cues;
+    while (this.cueCursor < cues.length && t >= cues[this.cueCursor]!.at) {
+      const cue = cues[this.cueCursor]!;
+      this.cueCursor += 1;
       fireCueSfx(this.deps.sound, cue.sfx);
-      if (cue.shake) this.shakeUntil = Math.max(this.shakeUntil, t + cue.shake);
-    });
+      if (cue.shake) {
+        const until = t + cue.shake;
+        if (until > this.shakeUntil) this.shakeUntil = until;
+      }
+    }
+  }
+
+  /** O(1) 摊还：差量推进字幕，无新字符时不触发任何 DOM 操作 */
+  private advanceSubtitle(t: number): void {
+    const onSub = this.deps.onSubtitle;
+    if (!onSub) return;
+    const list = this.compiledLines;
+    while (this.lineCursor < list.length && t >= list[this.lineCursor]!.line.end) {
+      this.lineCursor += 1;
+    }
+    const cur = this.lineCursor < list.length ? list[this.lineCursor]! : null;
+    if (!cur || t < cur.line.at) {
+      if (this.activeLineIdx !== -1) {
+        this.activeLineIdx = -1;
+        this.charCursor = 0;
+        onSub(null, '');
+      }
+      return;
+    }
+    if (this.activeLineIdx !== this.lineCursor) {
+      this.activeLineIdx = this.lineCursor;
+      this.charCursor = 0;
+    }
+    const elapsedMs = (t - cur.line.at) * 1000;
+    const times = cur.timesMs;
+    const prev = this.charCursor;
+    while (this.charCursor < times.length && elapsedMs >= times[this.charCursor]!) {
+      this.charCursor += 1;
+    }
+    if (this.charCursor !== prev) {
+      const endSlice = this.charCursor > 0 ? cur.sliceEnds[this.charCursor - 1]! : 0;
+      onSub(cur.line.channel, cur.line.text.slice(0, endSlice));
+    }
   }
 
   private maybeResumeEngine(): void {
@@ -392,32 +549,41 @@ export class PixelFilmPlayer {
 
   private render(t: number): void {
     const ctx = this.ctx;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = '#050404';
-    ctx.fillRect(0, 0, FILM_WIDTH, FILM_HEIGHT);
-
-    // 关键拍像素级震颤（按 3px 逻辑像素网格对齐）
+    let sx = 0;
+    let sy = 0;
     if (t < this.shakeUntil) {
       const ratio = clamp01((this.shakeUntil - t) / 0.4);
-      const sx = Math.round((Math.sin(t * 78) * 6 * ratio) / 3) * 3;
-      const sy = Math.round((Math.cos(t * 94) * 3 * ratio) / 3) * 3;
-      ctx.translate(sx, sy);
+      sx = (((Math.sin(t * 78) * 2 * ratio) | 0) * PIXEL_SCALE);
+      sy = (((Math.cos(t * 94) * ratio) | 0) * PIXEL_SCALE);
     }
 
-    // 渲染当前分镜与切镜黑闪过渡
-    this.spec.shots.forEach((shot, index) => {
-      if (t < shot.start - 0.02 || t > shot.end + CUT_FADE) return;
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#050406';
+    ctx.fillRect(0, 0, FILM_WIDTH, FILM_HEIGHT);
+
+    if (sx !== 0 || sy !== 0) ctx.translate(sx, sy);
+
+    // O(1) 摊还：仅推进并绘制当前活跃分镜（及切镜重叠的下一分镜）
+    const shots = this.spec.shots;
+    while (this.shotCursor < shots.length - 1 && t > shots[this.shotCursor]!.end + CUT_FADE) {
+      this.shotCursor += 1;
+    }
+    const maxShot = this.shotCursor + 1 < shots.length ? this.shotCursor + 1 : this.shotCursor;
+    for (let i = this.shotCursor; i <= maxShot; i += 1) {
+      const shot = shots[i]!;
+      if (t < shot.start - 0.02 || t > shot.end + CUT_FADE) continue;
       let alpha = 1;
       if (t < shot.start + CUT_FADE) alpha = clamp01((t - shot.start) / CUT_FADE);
       else if (t > shot.end - CUT_FADE) alpha = clamp01((shot.end - t) / CUT_FADE);
-      this.drawShot(shot, this.images[index] ?? null, t, alpha);
-    });
+      this.drawShot(shot, this.images[i] ?? null, t, alpha);
+    }
 
-    // 像素化漂浮火星 / 暗红灰烬粒子（3×3 硬方块，与 160×90 像素网格严格对齐）
+    ctx.globalAlpha = 1;
     this.drawParticles(t);
 
-    // 复古阶梯式像素暗角框（禁止平滑径向渐变）
+    if (sx !== 0 || sy !== 0) ctx.translate(-sx, -sy);
+
+    // 复古阶梯式像素暗角框
     ctx.fillStyle = 'rgba(5,4,6,0.34)';
     ctx.fillRect(0, 18, 12, FILM_HEIGHT - 36);
     ctx.fillRect(FILM_WIDTH - 12, 18, 12, FILM_HEIGHT - 36);
@@ -430,91 +596,69 @@ export class PixelFilmPlayer {
     ctx.fillRect(0, 0, FILM_WIDTH, 18);
     ctx.fillRect(0, FILM_HEIGHT - 18, FILM_WIDTH, 18);
 
-    // 首尾与跳过淡入淡出（阶梯式 6 级复古黑幕过渡）
+    // 阶梯式 6 级复古黑幕淡入淡出（静态颜色查表）
     const fade = this.blackAt(t);
     if (fade > 0) {
-      const stepped = Math.round(fade * 6) / 6;
-      if (stepped > 0) {
-        ctx.fillStyle = `rgba(5,4,6,${stepped})`;
+      const idx = Math.round(fade * 6);
+      if (idx > 0) {
+        ctx.fillStyle = STEPPED_BLACK[idx]!;
         ctx.fillRect(0, 0, FILM_WIDTH, FILM_HEIGHT);
       }
     }
-    ctx.restore();
   }
 
   private drawShot(shot: FilmShot, img: HTMLImageElement | null, t: number, alpha: number): void {
     if (alpha <= 0) return;
     const ctx = this.ctx;
-    const p = smooth(clamp01((t - shot.start) / Math.max(0.01, shot.end - shot.start)));
+    const dur = shot.end - shot.start;
+    const p = smooth(clamp01((t - shot.start) / (dur > 0.01 ? dur : 0.01)));
     const scale = shot.scale0 + (shot.scale1 - shot.scale0) * p;
-    // 运镜偏移对齐到 3px 像素网格，保持复古像素硬边缘
-    const dx = Math.round((shot.dx0 + (shot.dx1 - shot.dx0) * p + Math.sin(t * 1.5) * 1.5) / 3) * 3;
-    const dy = Math.round((shot.dy0 + (shot.dy1 - shot.dy0) * p + Math.cos(t * 1.1) * 1.2) / 3) * 3;
+    const dx = (((shot.dx0 + (shot.dx1 - shot.dx0) * p + Math.sin(t * 1.5) * 1.5) / PIXEL_SCALE) | 0) * PIXEL_SCALE;
+    const dy = (((shot.dy0 + (shot.dy1 - shot.dy0) * p + Math.cos(t * 1.1) * 1.2) / PIXEL_SCALE) | 0) * PIXEL_SCALE;
 
     if (img && img.complete && img.naturalWidth > 0) {
-      const dw = Math.round((FILM_WIDTH * scale) / 3) * 3;
-      const dh = Math.round((FILM_HEIGHT * scale) / 3) * 3;
-      const ox = Math.round(((FILM_WIDTH - dw) / 2 + dx) / 3) * 3;
-      const oy = Math.round(((FILM_HEIGHT - dh) / 2 + dy) / 3) * 3;
-      ctx.save();
+      const dw = ((GRID_W * scale) | 0) * PIXEL_SCALE;
+      const dh = ((GRID_H * scale) | 0) * PIXEL_SCALE;
+      const ox = ((((FILM_WIDTH - dw) * 0.5 + dx) / PIXEL_SCALE) | 0) * PIXEL_SCALE;
+      const oy = ((((FILM_HEIGHT - dh) * 0.5 + dy) / PIXEL_SCALE) | 0) * PIXEL_SCALE;
       ctx.globalAlpha = Math.round(alpha * 6) / 6;
-      ctx.imageSmoothingEnabled = false;
       ctx.drawImage(img, ox, oy, dw, dh);
-      ctx.restore();
     }
 
-    // 复古像素烛火/冷光脉冲块（硬边缘离散像素框，无软渐变）
-    const pulseOn = Math.sin(t * 11 + shot.start * 3) > 0.35;
-    if (pulseOn) {
-      const gx = Math.round((FILM_WIDTH * shot.glowX + dx * 0.5) / 3) * 3;
-      const gy = Math.round((FILM_HEIGHT * shot.glowY + dy * 0.5) / 3) * 3;
-      ctx.save();
-      ctx.fillStyle = `rgba(${shot.glowColor},0.06)`;
-      ctx.fillRect(gx - 42, gy - 27, 84, 54);
-      ctx.fillStyle = `rgba(${shot.glowColor},0.08)`;
-      ctx.fillRect(gx - 21, gy - 15, 42, 30);
-      ctx.restore();
-    }
-
-    // 镜 1 左上章节墨印
     if (shot.label && t < shot.end) {
       const la = alpha * clamp01((t - 0.25) / 0.35) * clamp01((shot.end - 0.15 - t) / 0.35);
       if (la > 0) {
-        ctx.save();
         ctx.globalAlpha = Math.round(la * 5) / 5;
         ctx.fillStyle = '#050406';
         ctx.fillRect(21, 27, 72, 21);
         ctx.fillStyle = '#e8dac0';
-        ctx.font = 'bold 11px "Noto Serif SC", "Songti SC", serif';
         ctx.fillText(shot.label, 24, 42);
         ctx.fillStyle = '#a81d1c';
         ctx.fillRect(24, 45, 42, 3);
-        ctx.restore();
       }
     }
   }
 
+  /** 按颜色分桶批处理：每帧仅切 2 次 fillStyle，全部在 160×90 网格上整数运算 */
   private drawParticles(t: number): void {
     const ctx = this.ctx;
-    const isEmber = this.spec.particleTone === 'ember';
-    const count = isEmber ? 22 : 16;
-    for (let i = 0; i < count; i += 1) {
-      const seed = i * 43.7;
-      const speed = isEmber ? 18 + (seed % 22) : 11 + (seed % 14);
-      const y =
-        Math.round(
-          (FILM_HEIGHT - ((t * speed + ((seed * 13) % FILM_HEIGHT)) % (FILM_HEIGHT + 9))) / 3,
-        ) * 3;
-      const x =
-        Math.round((((seed * 19) % FILM_WIDTH) + Math.sin(t * 2.1 + i) * 9) / 3) * 3;
-      ctx.fillStyle = isEmber
-        ? i % 3 === 0
-          ? '#f8d468'
-          : '#d45c1c'
-        : i % 3 === 0
-          ? '#a81d1c'
-          : '#637d90';
-      ctx.fillRect(x, y, 3, 3);
+    const pb = this.particles;
+    const { x0, y0, speed, phase, split, count } = pb;
+    const wrapH = GRID_H + 3;
+    const t21 = t * 2.1;
+
+    ctx.fillStyle = pb.colorA;
+    for (let i = 0; i < split; i += 1) {
+      const gy = (GRID_H - ((t * speed[i]! + y0[i]!) % wrapH)) | 0;
+      const gx = (x0[i]! + Math.sin(t21 + phase[i]!) * 3) | 0;
+      ctx.fillRect(gx * PIXEL_SCALE, gy * PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE);
+    }
+
+    ctx.fillStyle = pb.colorB;
+    for (let i = split; i < count; i += 1) {
+      const gy = (GRID_H - ((t * speed[i]! + y0[i]!) % wrapH)) | 0;
+      const gx = (x0[i]! + Math.sin(t21 + phase[i]!) * 3) | 0;
+      ctx.fillRect(gx * PIXEL_SCALE, gy * PIXEL_SCALE, PIXEL_SCALE, PIXEL_SCALE);
     }
   }
 

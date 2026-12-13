@@ -53,10 +53,32 @@ const TABLE_TOP = 0.98;
 export const probePackage = definePackageId('55ce2245-d0c5-4cc6-b210-a6d246bf5975');
 
 const BOSS_VISUAL_LEVEL = 0;
-function headAfter(rotation: ArrayLike<number>, pitch: number, yaw: number, roll: number) {
-  const offset = quat.fromEuler(quat.create(), pitch, yaw, roll, 'XYZ');
-  const q = quat.multiply(quat.create(), Array.from(rotation), offset);
-  return [q[0]!, q[1]!, q[2]!, q[3]!] as const;
+const ACTIVE_ARM_STATES = new Set([
+  'launch', 'down', 'plant', 'brace', 'push', 'rise', 'struggle', 'still', 'headTurn',
+]);
+const tmpOffsetQ = quat.create();
+const tmpMulQ = quat.create();
+const tmpRestQ = quat.create();
+const tmpBodyQ = quat.create();
+
+function headAfterInto(
+  out: [number, number, number, number],
+  rotation: ArrayLike<number>,
+  pitch: number,
+  yaw: number,
+  roll: number,
+) {
+  quat.fromEuler(tmpOffsetQ, pitch, yaw, roll, 'XYZ');
+  tmpRestQ[0] = rotation[0]!;
+  tmpRestQ[1] = rotation[1]!;
+  tmpRestQ[2] = rotation[2]!;
+  tmpRestQ[3] = rotation[3]!;
+  quat.multiply(tmpMulQ, tmpRestQ, tmpOffsetQ);
+  out[0] = tmpMulQ[0]!;
+  out[1] = tmpMulQ[1]!;
+  out[2] = tmpMulQ[2]!;
+  out[3] = tmpMulQ[3]!;
+  return out;
 }
 
 interface ProbeConfig {
@@ -621,14 +643,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if(!head.ok || !eye.ok || !lens.ok) return;
         const h=head.value.world, m=eye.value.world;
         const dx=h[12]!-m[12]!, dy=h[13]!-m[13]!, dz=h[14]!-m[14]!;
-        const dot=(i:number)=>dx*m[i]!+dy*m[i+1]!+dz*m[i+2]!;
-        const depth=-dot(8);
+        const depth=-(dx*m[8]!+dy*m[9]!+dz*m[10]!);
         const visible=depth>lens.value.near && depth<lens.value.far;
         const scale=visible ? .5/(depth*Math.tan(lens.value.fov/2)) : 0;
-        const offsetX=dot(0)*scale, y=.5-dot(4)*scale;
+        const offsetX=(dx*m[0]!+dy*m[1]!+dz*m[2]!)*scale;
+        const y=.5-(dx*m[4]!+dy*m[5]!+dz*m[6]!)*scale;
         if(lastAnchor && lastAnchor.visible===visible && Math.abs(offsetX-lastAnchor.offsetX)<.0005 && Math.abs(y-lastAnchor.y)<.0005)return;
         lastAnchor={offsetX,y,visible};
-        postScene({channel:sceneChannel,type:'dialogueAnchor',...lastAnchor} satisfies SceneMessage);
+        postScene({channel:sceneChannel,type:'dialogueAnchor',offsetX,y,visible} satisfies SceneMessage);
       };
       const postHint = (text: string | null) => postScene({ channel: sceneChannel, type: 'hint', text } satisfies SceneMessage);
       type Grant = import('./original/game/GameEngine.ts').ItemGrant;
@@ -1020,6 +1042,19 @@ export const probe: Plugin.Object<ProbeConfig> = {
       port?.addEventListener('message', onSceneControl);
       port?.start();
       yield () => port?.removeEventListener('message', onSceneControl);
+      const bossPosBuf: [number, number, number] = [0, 0, 0];
+      const bossQuatBuf: [number, number, number, number] = [0, 0, 0, 1];
+      const headPosBuf: [number, number, number] = [0, 0, 0];
+      const headQuatBuf: [number, number, number, number] = [0, 0, 0, 1];
+      const bossCapHeight = (action: 'hit' | 'stand') => buttons.capHeight('boss', action);
+      const armCtxBuf = { poseIdle: true, atTable: true, closeup: false };
+      const armPoseBuf = {
+        state: 'idle' as ReturnType<BossPoseController['state']>,
+        progress: 0,
+        pos: bossPosBuf,
+        rotation: bossQuatBuf,
+        airWeight: 0,
+      };
       world.addSystem(Update, {
         name: 'blood-ante-compatibility-pose',
         before: [PROPAGATE_TRANSFORMS_SYSTEM],
@@ -1132,18 +1167,28 @@ export const probe: Plugin.Object<ProbeConfig> = {
           const breath=.009*Math.sin(lampClock*1.7);
           const tilt=pitch+angle;
           const pivot = BOSS_POSE_PROFILES[BOSS_VISUAL_LEVEL]!.pivotY;
-          const body = quat.fromEuler(quat.create(), tilt, angle + sample.yaw, sample.roll, 'XYZ');
-          const [x, qy, qz, w] = [body[0]!, body[1]!, body[2]!, body[3]!];
-          const pos: [number,number,number] = [rig.sway, bossPosition[1]+y+breath+rig.lift+2*pivot*(x*x+qz*qz),bossPosition[2]+z-2*pivot*(qy*qz+w*x)];
-          world.set(boss, Transform, { pos, quat: [x,qy,qz,w] }).unwrap();
+          quat.fromEuler(tmpBodyQ, tilt, angle + sample.yaw, sample.roll, 'XYZ');
+          const x = tmpBodyQ[0]!, qy = tmpBodyQ[1]!, qz = tmpBodyQ[2]!, w = tmpBodyQ[3]!;
+          bossPosBuf[0] = rig.sway;
+          bossPosBuf[1] = bossPosition[1]+y+breath+rig.lift+2*pivot*(x*x+qz*qz);
+          bossPosBuf[2] = bossPosition[2]+z-2*pivot*(qy*qz+w*x);
+          bossQuatBuf[0] = x; bossQuatBuf[1] = qy; bossQuatBuf[2] = qz; bossQuatBuf[3] = w;
+          world.set(boss, Transform, { pos: bossPosBuf, quat: bossQuatBuf }).unwrap();
+          const curPoseState = pose.state();
+          armCtxBuf.poseIdle = curPoseState === 'idle';
+          armCtxBuf.atTable = cameraRig.shot === 'table';
+          armCtxBuf.closeup = closeup.active;
+          armPoseBuf.state = curPoseState;
+          armPoseBuf.progress = pose.stateProgress();
+          armPoseBuf.airWeight = third&&alive?rig.weight:0;
           arms.update(latestState?.paused ? 0 : delta, sample,
-            ['launch','down','plant','brace','push','rise','struggle','still','headTurn'].includes(pose.state()),
+            ACTIVE_ARM_STATES.has(curPoseState),
             latestState?.levelIndex === 0,
-            action => buttons.capHeight('boss', action),
-            { poseIdle: pose.state() === 'idle', atTable: cameraRig.shot === 'table', closeup: closeup.active },
-            { state:pose.state(), progress:pose.stateProgress(), pos, rotation:[x,qy,qz,w],airWeight:third&&alive?rig.weight:0 });
+            bossCapHeight,
+            armCtxBuf,
+            armPoseBuf);
           const second=latestState?.levelIndex===1 && alive;
-          const idle=pose.state()==='idle';
+          const idle=curPoseState==='idle';
           const tiltRoll=affliction.update(delta,second,idle&&!reducedMotion&&!closeup.active);
           const t=lampClock;
           const sweep=Math.sin(t*.37)*.55+Math.sin(t*.19+2.3)*.45;
@@ -1151,14 +1196,18 @@ export const probe: Plugin.Object<ProbeConfig> = {
           const scan=second&&!reducedMotion;
           const gazeYaw=scan?sweep*(1-glance)*.20+Math.sin(t*.83)*.012:0;
           const gazePitch=third&&alive&&idle?-.025:scan?Math.cos(t*.29)*.045-glance*.05:0;
-          for (const head of heads) {
+          const snapOffset = snap > 0 ? .27*Math.sin(Math.PI*snap/.38) : 0;
+          for (let hi = 0; hi < heads.length; hi += 1) {
+            const head = heads[hi]!;
             // The original shifts Head along parent-local +Z before counter-rotating it.
             // Rebuild from the bind position every frame, including when the rig lowers.
-            const [hx,hy,hz]=head.origin;
+            headPosBuf[0] = head.origin[0];
+            headPosBuf[1] = head.origin[1];
+            headPosBuf[2] = head.origin[2]+suspendedHeadClearance*rig.weight;
             world.set(head.entity, Transform, {
-              pos:[hx,hy,hz+suspendedHeadClearance*rig.weight],
-              quat:headAfter(head.rest,
-                headPitch-.27*Math.sin(Math.PI*snap/.38)+(gazePitch-angle)*sample.lookWeight,
+              pos: headPosBuf,
+              quat: headAfterInto(headQuatBuf, head.rest,
+                headPitch-snapOffset+(gazePitch-angle)*sample.lookWeight,
                 sample.headYaw+(gazeYaw-angle)*sample.lookWeight,sample.headRoll+tiltRoll),
             }).unwrap();
           }

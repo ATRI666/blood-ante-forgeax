@@ -1,6 +1,30 @@
 export function effectDensity(mode:string,small:boolean){
   return mode==='low'?0:mode==='high'?108:mode==='balanced'?56:small?28:72;
 }
+
+const MAX_DUST=108;
+const ALPHA_BUCKETS=4;
+const BUCKET_ALPHAS=new Float32Array([0.08,0.16,0.24,0.32]);
+const CHAPTER_GRAIN_ALPHA=new Float32Array([0.04,0.07,0.1]);
+
+/**
+ * 紧凑 SoA 尘埃粒子表：一次预计算固定相位/基准横坐标/下落速度/尺寸，
+ * 运行时按 4 档透明度分桶批量绘制（每帧最多 4 次 fill，取代 108 次独立 arc+fill）。
+ */
+function buildDustSoA(){
+  const baseX=new Float32Array(MAX_DUST);
+  const baseY=new Float32Array(MAX_DUST);
+  const speedY=new Float32Array(MAX_DUST);
+  const size=new Float32Array(MAX_DUST);
+  for(let i=0;i<MAX_DUST;i+=1){
+    baseX[i]=0.5+0.39*Math.sin(i*142.11);
+    baseY[i]=(i*0.618)%1;
+    speedY[i]=0.011+(i%6)*0.004;
+    size[i]=Math.max(1,Math.round((0.35+(i%4)*0.18)*2));
+  }
+  return {baseX,baseY,speedY,size};
+}
+
 export function tableAtmosphere(root:HTMLElement,quality:string){
   const doc=root.ownerDocument,win=doc.defaultView!;
   const reduce=win.matchMedia('(prefers-reduced-motion: reduce)');
@@ -9,15 +33,25 @@ export function tableAtmosphere(root:HTMLElement,quality:string){
   layer.setAttribute('aria-hidden','true');
   root.append(layer);
   const ctx=layer.getContext('2d')!;
-  // A tiled grain field keeps the number of canvas operations independent of DPR.
+  // Uint32Array + xorshift32 单次写入 128×128 噪点贴图，零临时数组分配
   const tile=doc.createElement('canvas');tile.width=tile.height=128;
   const noise=tile.getContext('2d')!,pixels=noise.createImageData(128,128);
-  for(let i=0;i<pixels.data.length;i+=4){
-    const value=Math.random()*255;
-    pixels.data.set([value,value*.9,value*.78,255],i);
+  const u32=new Uint32Array(pixels.data.buffer);
+  let rng=0x6d2b79f5;
+  for(let i=0;i<u32.length;i+=1){
+    rng^=rng<<13;rng^=rng>>>17;rng^=rng<<5;
+    const r=rng&255;
+    const g=(r*230)>>>8;
+    const b=(r*199)>>>8;
+    u32[i]=(255<<24)|(b<<16)|(g<<8)|r;
   }
   noise.putImageData(pixels,0,0);
   const grain=ctx.createPattern(tile,'repeat');
+  const dust=buildDustSoA();
+  // 4 个透明度桶的扁平坐标缓冲区（每桶最多 MAX_DUST 个粒子的 x,y,s）
+  const bucketData=new Float32Array(ALPHA_BUCKETS*MAX_DUST*3);
+  const bucketCounts=new Uint16Array(ALPHA_BUCKETS);
+
   let chapter=0,paused=false,time=0,last=0,frame=0;
   const draw=(now:number)=>{
     frame=0;
@@ -29,19 +63,49 @@ export function tableAtmosphere(root:HTMLElement,quality:string){
     const w=Math.ceil(win.innerWidth/2),h=Math.ceil(win.innerHeight/2);
     if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
     ctx.clearRect(0,0,w,h);
+
+    bucketCounts.fill(0);
+    const t32=time*0.32;
+    const {baseX,baseY,speedY,size}=dust;
+    for(let i=0;i<count;i+=1){
+      const nx=baseX[i]!+0.025*Math.sin(t32+i);
+      const ny=(baseY[i]!+time*speedY[i]!)%1;
+      const edge=1-Math.abs(nx-0.5)*2.5;
+      if(edge<=0)continue;
+      const a=edge*Math.sin(ny*Math.PI);
+      const bIdx=a>=0.75?3:a>=0.5?2:a>=0.25?1:0;
+      const pos=(bIdx*MAX_DUST+bucketCounts[bIdx]!)*3;
+      bucketData[pos]=nx*w;
+      bucketData[pos+1]=ny*h;
+      bucketData[pos+2]=size[i]!;
+      bucketCounts[bIdx]=bucketCounts[bIdx]!+1;
+    }
+
     ctx.fillStyle=chapter===2?'#f5ac88':'#ffe5ab';
-    for(let i=0;i<count;i++){
-      const x=w*(.5+.39*Math.sin(i*142.11)+.025*Math.sin(time*.32+i));
-      const y=h*((i*.618+time*(.011+i%6*.004))%1);
-      ctx.globalAlpha=.32*Math.max(0,1-Math.abs(x/w-.5)*2.5)*Math.sin(y/h*Math.PI);
-      ctx.beginPath();ctx.arc(x,y,.35+i%4*.18,0,Math.PI*2);ctx.fill();
+    for(let b=0;b<ALPHA_BUCKETS;b+=1){
+      const n=bucketCounts[b]!;
+      if(n===0)continue;
+      ctx.globalAlpha=BUCKET_ALPHAS[b]!;
+      ctx.beginPath();
+      const base=b*MAX_DUST*3;
+      for(let k=0;k<n;k+=1){
+        const idx=base+k*3;
+        const s=bucketData[idx+2]!;
+        ctx.rect(bucketData[idx]!,bucketData[idx+1]!,s,s);
+      }
+      ctx.fill();
     }
+
     if(grain){
-      ctx.save();
-      ctx.translate(-Math.floor(Math.random()*128),-Math.floor(Math.random()*128));
-      ctx.globalAlpha=[.04,.07,.1][chapter]??.04;
-      ctx.fillStyle=grain;ctx.fillRect(0,0,w+128,h+128);ctx.restore();
+      const ox=-((Math.random()*128)|0);
+      const oy=-((Math.random()*128)|0);
+      ctx.globalAlpha=CHAPTER_GRAIN_ALPHA[chapter]??0.04;
+      ctx.fillStyle=grain;
+      ctx.translate(ox,oy);
+      ctx.fillRect(0,0,w+128,h+128);
+      ctx.translate(-ox,-oy);
     }
+    ctx.globalAlpha=1;
   };
   const refresh=()=>{
     win.cancelAnimationFrame(frame);

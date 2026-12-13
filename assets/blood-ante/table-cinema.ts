@@ -5,7 +5,6 @@ import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import {
   PixelFilmPlayer,
   chapterFilmFor,
-  filmLineAt,
   type PixelFilmSpec,
 } from './table-cutscene-film.ts';
 
@@ -50,29 +49,36 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
   };
   skip.onclick=()=>director?.skip();
   win.addEventListener('keyup',stopHold);win.addEventListener('blur',stopHold);
-  function styleFilmSubtitle(speaker:string){
-    const isEnemy=speaker==='enemy';
-    line.style.cssText=`position:absolute;left:50%;bottom:8.5%;transform:translateX(-50%);max-width:78vw;text-align:center;font-size:clamp(16px,2.1vw,25px);letter-spacing:0.13em;line-height:1.5;padding:8px 22px;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,0.96);color:${isEnemy?'#f4b88d':'#efe7da'};border-bottom:1px solid ${isEnemy?'rgba(202,62,42,0.72)':'rgba(220,206,180,0.48)'};background:linear-gradient(90deg,transparent,${isEnemy?'rgba(24,7,6,0.78)':'rgba(10,10,12,0.72)'},transparent)`;
-  }
+  const FILM_SUBTITLE_BASE='position:absolute;left:50%;bottom:4.5%;transform:translateX(-50%);max-width:78vw;text-align:center;font-size:clamp(16px,2.1vw,25px);letter-spacing:0.13em;line-height:1.5;padding:8px 22px;pointer-events:none;text-shadow:0 2px 12px rgba(0,0,0,0.96);border-bottom:1px solid transparent';
   function playFilm(spec:PixelFilmSpec,title:string){
     close();overlay.setAttribute('aria-label',title);overlay.style.display='grid';
     skip.hidden=false;line.hidden=true;
+    line.style.cssText=FILM_SUBTITLE_BASE;
+    let activeSpeaker='';
     pause(true);
     const instance=new PixelFilmPlayer(canvas,spec,{sound,
       onResumeEngine:()=>pause(false),
+      onSubtitle(speaker,text){
+        if(!speaker){
+          if(!line.hidden)line.hidden=true;
+          activeSpeaker='';
+          return;
+        }
+        if(line.hidden)line.hidden=false;
+        if(activeSpeaker!==speaker){
+          activeSpeaker=speaker;
+          line.dataset.speaker=speaker;
+          const isEnemy=speaker==='enemy';
+          line.style.color=isEnemy?'#f4b88d':'#efe7da';
+          line.style.borderBottomColor=isEnemy?'rgba(202,62,42,0.72)':'rgba(220,206,180,0.48)';
+          line.style.background=isEnemy
+            ?'linear-gradient(90deg,transparent,rgba(24,7,6,0.78),transparent)'
+            :'linear-gradient(90deg,transparent,rgba(10,10,12,0.72),transparent)';
+        }
+        line.textContent=text;
+      },
       onFinish(){close();refresh()}});
     director=instance;instance.start();refresh();
-    const tick=()=>{
-      const now=instance.now(),cue=filmLineAt(spec,now);
-      line.hidden=!cue;
-      if(cue){
-        line.textContent=typedText(cue.text,(now-cue.at)*1000);
-        line.dataset.speaker=cue.channel;
-        styleFilmSubtitle(cue.channel);
-      }
-      raf=win.requestAnimationFrame(tick);
-    };
-    tick();
   }
   function playLegacy(spec:Playable2D,title:string,transition:boolean){
     close();overlay.setAttribute('aria-label',title);overlay.style.display='grid';

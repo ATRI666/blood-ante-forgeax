@@ -308,9 +308,26 @@ export function attachTableControls(
     if (typeRaf !== 0) doc.defaultView?.cancelAnimationFrame(typeRaf);
     typeRaf = 0;
   };
+  let typedTimesMs: Uint16Array = new Uint16Array(0);
+  let typedSliceEnds: Uint16Array = new Uint16Array(0);
+  const compileSubtitle = (text: string) => {
+    const times: number[] = [];
+    const ends: number[] = [];
+    let acc = 0;
+    let utf16 = 0;
+    for (const ch of text) {
+      times.push(acc);
+      utf16 += ch.length;
+      ends.push(utf16);
+      acc += TYPE_CHAR_MS + (TYPE_PAUSE_CHARS.includes(ch) ? TYPE_PAUSE_MS : 0);
+    }
+    typedTimesMs = Uint16Array.from(times);
+    typedSliceEnds = Uint16Array.from(ends);
+  };
   const paintSubtitle = () => {
     const subtitle = narrativeVisual?.subtitle ?? null;
-    const shown = subtitle ? subtitle.text.slice(0, Math.max(0, typedLast)) : '';
+    const sliceEnd = subtitle && typedLast > 0 ? (typedSliceEnds[typedLast - 1] ?? 0) : 0;
+    const shown = subtitle ? subtitle.text.slice(0, sliceEnd) : '';
     const enemy = subtitle?.channel === 'enemy';
     nSubtitle.hidden = !subtitle || enemy;
     nEnemy.hidden = !subtitle || !enemy;
@@ -326,24 +343,25 @@ export function attachTableControls(
       typeRaf = 0;
       return;
     }
-    typeRaf = view.requestAnimationFrame(tickTyping);
-    // 导演时钟 + 本地接收后的经过时间（兼容层用 `director.now() - subtitle.at`）。
-    // 取两者较大值：导演消息可能滞后于画面，但也不能把「导演已走的时间」和本地时间叠加成双倍速。
     const elapsed = Math.max(
       ((narrativeVisual?.now ?? 0) - subtitle.at) * 1000,
       view.performance.now() - subtitleReceivedAt,
     );
-    let acc = 0;
-    let count = 0;
-    for (const ch of subtitle.text) {
-      if (elapsed < acc) break;
+    let count = typedLast < 0 ? 0 : typedLast;
+    const total = typedTimesMs.length;
+    while (count < total && elapsed >= typedTimesMs[count]!) {
       count += 1;
-      acc += TYPE_CHAR_MS + (TYPE_PAUSE_CHARS.includes(ch) ? TYPE_PAUSE_MS : 0);
     }
     if (count !== typedLast) {
       if (count > typedLast && typedLast >= 0 && audio.isReady) audio.playTypeTick();
       typedLast = count;
       paintSubtitle();
+    }
+    // 整句已完整打出后立即停止空转 rAF
+    if (count < total) {
+      typeRaf = view.requestAnimationFrame(tickTyping);
+    } else {
+      typeRaf = 0;
     }
   };
   const flushPendingClue = () => {
@@ -380,43 +398,70 @@ export function attachTableControls(
     if(latest)render(latest);
     if(!film.active)flushPendingClue();
   });
+  let lastNBlack = -1;
+  let lastNVignette = -1;
+  let lastNFocus = -1;
+  let lastNLetterbox: boolean | null = null;
+  let lastNLedger: boolean | null = null;
   const renderNarrative = (visual: NarrativeVisual, vignette: number) => {
     const previous = narrativeVisual;
+    const activeChanged = !previous || previous.active !== visual.active;
     narrativeVisual = visual;
     directorActive = visual.active;
-    narrativeLayer.hidden = !visual.active;
-    nBlack.style.opacity = String(visual.black);
-    nVignette.style.opacity = String(Math.max(0, Math.min(1, vignette / 1.2)) * 0.85);
-    const blur = `blur(${visual.focus}px)`;
-    nFocus.style.backdropFilter = blur;
-    nFocus.style.setProperty('-webkit-backdrop-filter', blur);
-    const bar = visual.letterbox ? '9vh' : '0vh';
-    nBarTop.style.height = bar;
-    nBarBottom.style.height = bar;
-    nLedger.style.transform = `translateY(-50%) rotate(2deg) translateX(${visual.ledger ? '0%' : '150%'})`;
+    if (narrativeLayer.hidden === visual.active) narrativeLayer.hidden = !visual.active;
+    if (visual.black !== lastNBlack) {
+      lastNBlack = visual.black;
+      nBlack.style.opacity = String(visual.black);
+    }
+    const vigOp = Math.max(0, Math.min(1, vignette / 1.2)) * 0.85;
+    if (vigOp !== lastNVignette) {
+      lastNVignette = vigOp;
+      nVignette.style.opacity = String(vigOp);
+    }
+    const effFocus = visual.active && visual.focus > 0 ? visual.focus : 0;
+    if (effFocus !== lastNFocus) {
+      lastNFocus = effFocus;
+      const blur = effFocus > 0 ? `blur(${effFocus}px)` : 'none';
+      nFocus.style.backdropFilter = blur;
+      nFocus.style.setProperty('-webkit-backdrop-filter', blur);
+    }
+    if (visual.letterbox !== lastNLetterbox) {
+      lastNLetterbox = visual.letterbox;
+      const bar = visual.letterbox ? '9vh' : '0vh';
+      nBarTop.style.height = bar;
+      nBarBottom.style.height = bar;
+    }
+    if (visual.ledger !== lastNLedger) {
+      lastNLedger = visual.ledger;
+      nLedger.style.transform = `translateY(-50%) rotate(2deg) translateX(${visual.ledger ? '0%' : '150%'})`;
+    }
     const subtitle = visual.subtitle;
     if (!subtitle) {
-      stopTyping();
-      typedLast = -1;
-      paintSubtitle();
+      if (previous?.subtitle) {
+        stopTyping();
+        typedLast = -1;
+        paintSubtitle();
+      }
     } else if (!previous?.subtitle || previous.subtitle.text !== subtitle.text || previous.subtitle.at !== subtitle.at) {
       typedLast = -1;
+      compileSubtitle(subtitle.text);
       subtitleReceivedAt = doc.defaultView?.performance.now() ?? 0;
       paintSubtitle();
       if (typeRaf === 0) typeRaf = doc.defaultView?.requestAnimationFrame(tickTyping) ?? 0;
     }
-    nSkip.hidden = visual.mode==='endingB'||!(visual.active && hasSeenNarrative(visual.mode));
+    const skipHidden = visual.mode==='endingB'||!(visual.active && hasSeenNarrative(visual.mode));
+    if (nSkip.hidden !== skipHidden) nSkip.hidden = skipHidden;
     if (visual.active) {
       // 导演画面已开：兜底定时器作废，改由播完时统一放行
       if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
       pendingClueTimer = undefined;
-    } else {
+    } else if (activeChanged) {
       // 播完或跳过：记已读，并放行排队中的线索对白
       markNarrativeSeen(visual.mode);
       if(visual.mode==='endingB'&&previous?.active)film.ending(true);
       flushPendingClue();
     }
-    if (latest) render(latest);
+    if (activeChanged && latest) render(latest);
   };
   nSkip.addEventListener('click', () => {
     if (!directorActive || !narrativeVisual) return;
@@ -567,24 +612,42 @@ export function attachTableControls(
       }
     }
   };
+  let lastShadeLevel = -1;
+  let lastTitle = '';
+  let lastRound = '';
+  let lastHeading = '';
+  let lastPlayerText = '';
+  let lastDealerText = '';
+  let lastSupplyText = '';
+  let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
     dev.sync(state);
     if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncHeartbeat(state);
     atmosphere.sync(state.levelIndex,state.paused||directorActive);
-    panel.style.setProperty("--shade",String(.31+.06*state.levelIndex));
+    if (state.levelIndex !== lastShadeLevel) {
+      lastShadeLevel = state.levelIndex;
+      panel.style.setProperty("--shade",String(.31+.06*state.levelIndex));
+    }
     syncLayout();
-    hint.textContent = sceneHint ?? '';
-    panel.dataset.title='BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
-    panel.dataset.round='回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
-    heading.textContent = state.level.name + ' · 回合 ' + state.round + ' · ' + phases[state.phase];
-    player.textContent = '你的牌 ' + state.player.hand.cards.map(formatCard).join(' ')
+    const nextHint = sceneHint ?? '';
+    if (nextHint !== lastHintText) { lastHintText = nextHint; hint.textContent = nextHint; }
+    const nextTitle = 'BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
+    if (nextTitle !== lastTitle) { lastTitle = nextTitle; panel.dataset.title = nextTitle; }
+    const nextRound = '回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
+    if (nextRound !== lastRound) { lastRound = nextRound; panel.dataset.round = nextRound; }
+    const nextHeading = state.level.name + ' · 回合 ' + state.round + ' · ' + phases[state.phase];
+    if (nextHeading !== lastHeading) { lastHeading = nextHeading; heading.textContent = nextHeading; }
+    const nextPlayer = '你的牌 ' + state.player.hand.cards.map(formatCard).join(' ')
       + ' · ' + state.player.hand.total + '/' + state.roundTarget + ' · 血袋 ' + state.player.hp;
-    dealer.textContent = '对手的牌 ' + state.boss.visibleHand.visible.map((card) => card ? formatCard(card) : '暗牌').join(' ')
+    if (nextPlayer !== lastPlayerText) { lastPlayerText = nextPlayer; player.textContent = nextPlayer; }
+    const nextDealer = '对手的牌 ' + state.boss.visibleHand.visible.map((card) => card ? formatCard(card) : '暗牌').join(' ')
       + ' · 血袋 ' + state.boss.hp;
+    if (nextDealer !== lastDealerText) { lastDealerText = nextDealer; dealer.textContent = nextDealer; }
     const offer = state.phase === 'bossSupply' ? state.bossSupplyOptions : state.supplyOptions;
-    supply.textContent = offer.map((item) => ITEM_CATALOG[item].name).join('、');
+    const nextSupply = offer.map((item) => ITEM_CATALOG[item].name).join('、');
+    if (nextSupply !== lastSupplyText) { lastSupplyText = nextSupply; supply.textContent = nextSupply; }
     const rest=state.paused||state.phase==='victory'||state.phase==='gameOver';
     panel.dataset.rest=String(rest);
     actions.setAttribute('aria-label',state.paused?'牌局暂停':phases[state.phase]);
