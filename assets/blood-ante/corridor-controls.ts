@@ -1,3 +1,4 @@
+import { CORRIDOR_TYPING_PACE, typingDurations } from './original/narrative/dialogue.ts';
 import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
 import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -14,9 +15,39 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const controls = doc.createElement('div');
   controls.style.cssText = 'position:absolute;inset:0';
   const subtitle = doc.createElement('div');
-  subtitle.setAttribute('aria-live', 'polite');
-  subtitle.style.cssText = 'position:absolute;z-index:1;bottom:12%;left:1rem;right:1rem;text-align:center;text-shadow:0 2px 4px #000';
-  overlay.append(controls, subtitle);
+  const live = doc.createElement('span');
+  live.setAttribute('aria-live','polite');
+  live.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';
+  subtitle.setAttribute('aria-hidden','true');
+  subtitle.dataset.corridorLine='';
+  let frame=0;
+  const stopLine=()=>{
+    if(frame) window?.cancelAnimationFrame(frame);
+    frame=0;
+    live.textContent=subtitle.textContent='';
+  };
+  const typeLine=(text:string)=>{
+    stopLine();
+    if(!window || !text)return;
+    live.textContent=text;
+    const chars=[...text], durations=typingDurations(text,CORRIDOR_TYPING_PACE);
+    const start=window.performance.now();
+    let due=0, count=0;
+    const tick=(now:number)=>{
+      const before=count;
+      while(count<chars.length && now-start>=due) due+=durations[count++]!;
+      if(count>before){
+        subtitle.textContent=chars.slice(0,count).join('');
+        if(before>0 && sound.isReady && CORRIDOR_TYPING_PACE.pauseMs(chars[count-1]!)===null) sound.playTypeTick();
+      }
+      frame=count<chars.length?window.requestAnimationFrame(tick):0;
+    };
+    frame=window.requestAnimationFrame(tick);
+  };
+  subtitle.style.cssText = 'position:absolute;z-index:1;bottom:24vh;inset-inline:0;margin:auto;width:min(36rem,100% - 3rem);font:16px/1.5 "Songti SC",SimSun,serif;letter-spacing:.18em;text-align:center;color:#e8dccbe6;text-shadow:0 2px 4px #000,0 0 12px #000';
+  const shade=doc.createElement('div');
+  shade.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 22%,rgba(3,5,4,.18) 60%,rgba(0,0,0,.64) 100%)';
+  overlay.append(shade,controls, subtitle, live);
   const send = (action: CorridorAction) => port.postMessage({ channel: corridorChannel, action });
   let active = true;
   let starting = false;
@@ -72,6 +103,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const detach = () => {
     clearLoading();
     active = false;
+    stopLine();
     resetHold();
     port.removeEventListener('message', receive);
     overlay.remove();
@@ -80,9 +112,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     if (data?.channel !== corridorChannel || !data.event) return;
     const event: CorridorEvent = data.event;
     if (event.type === 'line') {
-      subtitle.textContent = event.text ?? '';
-      // 对齐兼容层 `NarrativeOverlay` / `CorridorIntro` 的逐字提示音入口。
-      if (sound.isReady) sound.playTypeTick();
+      typeLine(event.text ?? '');
     }
     if (event.type === 'silhouette') {
       try { window?.sessionStorage.setItem(seenKey, '1'); } catch { /* The visual remains once per visit. */ }
@@ -103,6 +133,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (event.type !== 'phase') return;
     if(!overlay.dataset.phase){clearLoading();subtitle.textContent="";}
+    if(event.phase!=='walk') stopLine();
     overlay.dataset.phase = event.phase;
     resetHold();
     controls.replaceChildren();

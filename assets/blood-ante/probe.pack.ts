@@ -73,7 +73,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { component: Transform, data: { pos: [0, 1.6, 0] } },
         { component: Camera, data: {
           ...perspective({ fov: 58 * Math.PI / 180, aspect: 16 / 9, near: 0.05, far: 40 }),
-          clearColor: [...corridorColor, 1], exposure: 1.3,
+          clearColor: [...corridorColor, 1], exposure: 0.48,
           tonemap: TONEMAP_ACES_FILMIC,
         } },
       ).unwrap();
@@ -103,7 +103,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
 
       const fog = world.spawn({ component: Fog, data: {
-        mode: FogModeValue.exp2, color: corridorColor, density: 0.085,
+        mode: FogModeValue.exp2, color: corridorColor, density: 0.108,
       } }).unwrap();
       yield () => world.despawn(fog).unwrap();
 
@@ -122,10 +122,12 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => assets.release(corridorAsset).unwrap();
       const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
       yield () => worldDespawnScene(world, corridorScene).unwrap();
+      // The palette-baked corridor has higher diffuse reflectance than the source walls.
+      // Table exposure, fog and lights are restored separately by the entrance callback.
       const corridorLights = [
         { pos: [0, 2.45, -12], hex: 0xff9e52, intensity: 20, range: 14 },
-        { pos: [0, 2.4, -1], hex: 0x5a728f, intensity: 2.6, range: 12 },
-        { pos: [-1.1, 2, -3.2], hex: 0xffa45c, intensity: 8, range: 5.5 },
+        { pos: [0, 2.4, -1], hex: 0x5a728f, intensity: 0.8, range: 12 },
+        { pos: [-1.1, 2, -3.2], hex: 0xffa45c, intensity: 3.4, range: 5.5 },
         { pos: [1, 2.02, -6.8], hex: 0x86b6c4, intensity: 2.6, range: 4.5 },
         { pos: [0, 2.3, -13.5], hex: 0xffb066, intensity: 2, range: 3.6 },
       ] as const;
@@ -476,6 +478,25 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const TARGET_HINT = '点击任一方的血袋架扣下扳机。';
       const STEAL_HINT = '窃贼手套：点击它台面上的一件道具，立即偷走并使用。';
       const postScene = (message: SceneMessage) => port?.postMessage(message);
+      // GlobalTransform matrices are column-major. Both transforms are from the
+      // same propagation pass. Send X in viewport heights to avoid a stale aspect on resize.
+      let lastAnchor: {offsetX:number; y:number; visible:boolean} | undefined;
+      const projectDialogue = () => {
+        const head=world.get(heads[0]!.entity,GlobalTransform);
+        const eye=world.get(camera,GlobalTransform);
+        const lens=world.get(camera,Camera);
+        if(!head.ok || !eye.ok || !lens.ok) return;
+        const h=head.value.world, m=eye.value.world;
+        const dx=h[12]!-m[12]!, dy=h[13]!-m[13]!, dz=h[14]!-m[14]!;
+        const dot=(i:number)=>dx*m[i]!+dy*m[i+1]!+dz*m[i+2]!;
+        const depth=-dot(8);
+        const visible=depth>lens.value.near && depth<lens.value.far;
+        const scale=visible ? .5/(depth*Math.tan(lens.value.fov/2)) : 0;
+        const offsetX=dot(0)*scale, y=.5-dot(4)*scale;
+        if(lastAnchor && lastAnchor.visible===visible && Math.abs(offsetX-lastAnchor.offsetX)<.0005 && Math.abs(y-lastAnchor.y)<.0005)return;
+        lastAnchor={offsetX,y,visible};
+        postScene({channel:sceneChannel,type:'dialogueAnchor',...lastAnchor} satisfies SceneMessage);
+      };
       const postHint = (text: string | null) => postScene({ channel: sceneChannel, type: 'hint', text } satisfies SceneMessage);
       type Grant = import('./original/game/GameEngine.ts').ItemGrant;
       let reloadGrant: Grant | undefined;
@@ -888,6 +909,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
           closeup.update(delta);
           cameraRig.update(delta);
+          projectDialogue();
           gunMotion.update(delta);
           refreshPickState();
           if (readyWaiters.length > 0) {

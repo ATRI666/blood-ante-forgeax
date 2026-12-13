@@ -1,13 +1,14 @@
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
-import { createPlaneGeometry } from './table-voxel.ts';
+import { createPlaneGeometry } from '@forgeax/engine/geometry';
 import { Materials } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import { evaluateHand, type ActorId, type Card, type GameSnapshot } from './original/game/GameEngine.ts';
 import { propKit } from './table-props.ts';
 import { flatRotation, paintedTexture } from './table-buttons.ts';
 
-const SCORE_PLATE_Y = 0.98 + 0.004
+// Clear the central voxel surface (0.98401) without shifting either score in X/Z.
+const SCORE_PLATE_Y = 0.994
 const SCORE_PLATE_W = 1.34
 const SCORE_PLATE_H = 0.46
 const SCORE_PLATE_POS: Readonly<Record<ActorId, {x:number,y:number}>> = {

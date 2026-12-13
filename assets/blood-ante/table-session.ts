@@ -37,6 +37,7 @@ export interface ItemHover {
 }
 
 export type SceneMessage =
+  | { readonly channel: typeof sceneChannel; readonly type: 'dialogueAnchor'; readonly offsetX: number; readonly y: number; readonly visible: boolean }
   | {readonly channel:typeof sceneChannel;readonly type:'recovery';readonly opacity:number}
   | { readonly channel: typeof sceneChannel; readonly type: 'openTrump' }
   | { readonly channel: typeof sceneChannel; readonly type: 'itemHover'; readonly hover: ItemHover | null }
@@ -51,7 +52,7 @@ export type SceneMessage =
    */
   | { readonly channel: typeof sceneChannel; readonly type: 'narrative'; readonly visual: NarrativeVisual; readonly vignette: number };
 
-const sceneMessageTypes = new Set(['recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'audioCue', 'narrative']);
+const sceneMessageTypes = new Set(['dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'audioCue', 'narrative']);
 
 export function isSceneMessage(data: unknown): data is SceneMessage {
   return typeof data === 'object' && data !== null && 'channel' in data

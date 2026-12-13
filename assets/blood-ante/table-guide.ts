@@ -33,8 +33,8 @@ export function guide(root: HTMLElement, save: (volume:number, quality:string)=>
   .ba-guide strong{color:#edc180;display:block;margin-top:14px}
   .ba-guide p{margin:4px 0 10px}
   .ba-guide label{display:flex;align-items:center;gap:20px;margin-block:18px}
-  @media(max-height:520px){.ba-hud{font-size:12px;padding-top:6px}.ba-hud>div:first-child{font-size:14px}.ba-hud button,.ba-guide button{padding:6px}.ba-hud>div:last-child{max-width:39vw;top:6px}.ba-guide{font-size:14px}}
-  @media(max-height:520px){.ba-hud>nav{bottom:8px;gap:3px;grid-template-columns:repeat(2,auto)}.ba-hud>nav input{grid-column:span 2}.ba-hud[data-rest=false]>div:nth-child(2){margin-top:32px}.ba-hud[data-rest=false]>div:not(:last-child){max-width:48vw}}
+  @media(max-height:520px){.ba-hud{font-size:12px;padding-top:max(6px,env(safe-area-inset-top))}.ba-hud>div:first-child{font-size:14px}.ba-hud button,.ba-guide button{padding:6px}.ba-hud>div:last-child{max-width:39vw;top:6px}.ba-guide{font-size:14px}}
+  @media(max-height:520px){.ba-hud>nav{gap:3px;grid-template-columns:repeat(2,auto)}.ba-hud>nav input{grid-column:span 2;width:100%;min-width:0;box-sizing:border-box;margin:0;height:26px}.ba-hud[data-rest=false]>div:nth-child(2){margin-top:32px}.ba-hud[data-rest=false]>div:not(:last-child){max-width:48vw}}
   `;
   const dialog=doc.createElement('dialog');
   dialog.className='ba-guide';

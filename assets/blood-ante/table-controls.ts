@@ -1,5 +1,5 @@
 import { tableAtmosphere } from './table-atmosphere.ts';
-import { cinema, seenKey } from './table-cinema.ts';
+import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
 import { guide } from './table-guide.ts';
 import { trumpHand } from './trump-hand.ts';
 import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
@@ -112,7 +112,18 @@ export function attachTableControls(
   mobileBar.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;padding:.75rem;padding-bottom:max(.75rem,env(safe-area-inset-bottom,0px));pointer-events:none';
   const narration = doc.createElement('div');
   narration.setAttribute('aria-live', 'polite');
-  narration.style.cssText = 'position:fixed;left:50%;bottom:7vh;transform:translateX(-50%);z-index:60;max-width:min(90vw,44rem);padding:.7rem 1rem;color:#efe1cf;background:#0b0809e8;border:1px solid #5a443a;text-align:center;pointer-events:none';
+  narration.dataset.dialogue='clue';
+  const dialogueStyle=doc.createElement('style');
+  dialogueStyle.textContent=`
+    [data-dialogue]{position:absolute;pointer-events:none;z-index:60;box-sizing:border-box;font:16px/1.5 "Songti SC",SimSun,serif;color:#e8dccbe6;letter-spacing:.18em;text-shadow:0 2px 4px black,0 0 12px black}
+    [data-dialogue]:not([data-speaker=enemy]){inset-inline:0;margin-inline:auto;width:min(36rem,100% - 3rem);text-align:center;bottom:12vh}
+    [data-dialogue=clue]:not([data-speaker=enemy]){position:fixed;bottom:16vh}
+    [data-dialogue=film]:not([data-speaker=enemy]){bottom:5vh;min-height:4.5rem;max-width:32rem;padding:6px 16px}
+    [data-dialogue][data-speaker=sister]{color:#fde8c3}
+    [data-dialogue][data-speaker=enemy]{width:min(22rem,34vw);padding:12px 16px;border:1px solid #7f1d1d99;background:#000d;color:#fef2f2e6;box-shadow:0 10px 30px #0009;font-size:14px;line-height:1.625;letter-spacing:.12em}
+    [data-dialogue][data-speaker=enemy]::before{content:"";position:absolute;top:50%;left:-7px;width:12px;height:12px;transform:translateY(-50%) rotate(45deg);background:#070505;border-left:1px solid #7f1d1d99;border-bottom:1px solid #7f1d1d99}
+  `;
+  root.append(dialogueStyle);
   narration.hidden = true;
 
   // 叙事导演覆盖层（对齐兼容层 `NarrativeOverlay`）：黑场 / 对焦 / 遮幅 / 账页 / 字幕 / 跳过。
@@ -151,12 +162,21 @@ export function attachTableControls(
   const nSubtitle = doc.createElement('div');
   nSubtitle.setAttribute('aria-live', 'polite');
   nSubtitle.hidden = true;
-  nSubtitle.style.cssText = 'position:absolute;inset-inline:0;bottom:12vh;display:flex;justify-content:center;padding:0 1.5rem;text-align:center;letter-spacing:.18em;font-size:1rem;color:#e8dccb;text-shadow:0 2px 4px #000';
+  nSubtitle.dataset.dialogue='director';
   const nEnemy = doc.createElement('div');
   nEnemy.setAttribute('aria-live', 'polite');
   nEnemy.hidden = true;
-  // 原生没有 Boss 屏幕锚点投影：对手台词固定在画面上三分之一处（兼容层锚在人物身上，见 005 已知差异）
-  nEnemy.style.cssText = 'position:absolute;inset-inline:0;top:16vh;display:flex;justify-content:center;padding:0 1.5rem;text-align:center;letter-spacing:.14em;font-size:1rem;color:#f1c9c0;text-shadow:0 2px 4px #000';
+  nEnemy.dataset.dialogue='director';
+  nEnemy.dataset.speaker='enemy';
+  let anchor={offsetX:0,y:.35,visible:false};
+  const placeEnemy=()=>{
+    const view=doc.defaultView;
+    if(!view || (nEnemy.hidden && (narration.hidden || narration.dataset.speaker!=='enemy')))return;
+    const x=.5+anchor.offsetX*view.innerHeight/view.innerWidth;
+    const visible=anchor.visible && x>.04 && x<.94 && anchor.y>.06 && anchor.y<.9;
+    const box=nEnemy.hidden?narration:nEnemy;
+    positionEnemy(box,x*view.innerWidth,anchor.y*view.innerHeight,visible);
+  };
   const nSkip = doc.createElement('button');
   nSkip.type = 'button';
   nSkip.textContent = '跳过本段';
@@ -292,7 +312,8 @@ export function attachTableControls(
     nEnemy.hidden = !subtitle || !enemy;
     nSubtitle.textContent = subtitle && !enemy ? shown : '';
     nEnemy.textContent = subtitle && enemy ? shown : '';
-    nSubtitle.style.color = subtitle?.channel === 'sister' ? '#fde8c3' : '#e8dccb';
+    nSubtitle.dataset.speaker=subtitle?.channel ?? 'player';
+    placeEnemy();
   };
   const tickTyping = () => {
     const view = doc.defaultView;
@@ -416,10 +437,10 @@ export function attachTableControls(
     }
     narrativeActive = true;
     narration.hidden = false;
-    const prefix = next.channel === 'enemy' ? '对手' : next.channel === 'sister' ? '小棠' : '我';
-    narration.style.bottom=next.channel==='enemy'?'49vh':touchMode?'5.4rem':'25vh';
+    narration.style.cssText='';
     narration.dataset.speaker=next.channel;
-    narration.textContent = prefix+'：'+next.text;
+    narration.textContent=next.text;
+    placeEnemy();
     narrationQueue = narrationQueue.slice(1);
     narrationTimer = setTimeout(advanceNarration, next.ms);
   };
@@ -499,7 +520,7 @@ export function attachTableControls(
     touchMode = coarse?.matches === true || host.controlMode?.read() === 'touch';
     const size = host.drawingBufferSize?.();
     portrait = touchMode && (vertical?.matches ?? (!!size && size.height > size.width));
-    narration.style.bottom = narration.dataset.speaker==='enemy'?'49vh':touchMode?'5.4rem':'25vh';
+    placeEnemy();
     if (portrait && hand.visible) hand.clear();
     gate.style.display = portrait ? 'flex' : 'none';
     renderMobile(latest);
@@ -646,6 +667,10 @@ export function attachTableControls(
     if (isSceneMessage(data)) {
       let changed = false;
       switch (data.type) {
+        case 'dialogueAnchor':
+          anchor=data;
+          placeEnemy();
+          return;
         case 'recovery':
           blackout.style.opacity=String(data.opacity);
           blackout.style.backdropFilter=data.opacity>0?'blur('+data.opacity*7+'px)':'none';
@@ -883,6 +908,7 @@ export function attachTableControls(
     gateStyle.remove();
     mobileBar.remove();
     narration.remove();
+    dialogueStyle.remove();
     narrativeLayer.remove();
   };
 }

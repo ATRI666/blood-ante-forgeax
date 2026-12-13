@@ -4,6 +4,15 @@ import { ENDINGS } from './original/narrative/endingScript.ts';
 import { TYPE_CHAR_MS, TYPE_PAUSE_CHARS, TYPE_PAUSE_MS } from './original/narrative/dialogue.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 
+export function positionEnemy(box:HTMLElement,x:number,y:number,visible:boolean){
+  const view=box.ownerDocument.defaultView;
+  if(!view || box.hidden)return;
+  box.style.visibility=visible?'visible':'hidden';
+  if(!visible)return;
+  box.style.left=Math.max(16,Math.min(x+84,view.innerWidth-box.offsetWidth-16))+'px';
+  box.style.top=Math.max(16,Math.min(y-box.offsetHeight/2,view.innerHeight-box.offsetHeight-16))+'px';
+}
+
 export function typedText(text:string,ms:number){
   let t=0,out='';
   for(const ch of text){
@@ -19,7 +28,7 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
   const line=doc.createElement('div'),skip=doc.createElement('button');
   overlay.style.cssText='position:fixed;inset:0;z-index:100;place-items:center;background:black;pointer-events:auto;display:none';
   canvas.style.cssText='image-rendering:pixelated;max-width:100%;max-height:100%;object-fit:contain';
-  line.style.cssText='position:absolute;max-width:min(82vw,36rem);transform:translate(-50%,-50%);font:clamp(15px,2vw,23px)/1.6 serif;color:#f4dfba;text-shadow:0 2px 4px black;background:#0d0908ce;padding:.4em .8em';
+  line.dataset.dialogue='film';
   skip.style.cssText='position:absolute;bottom:6%;right:5%;background:#160f0bba;color:#e4ca98;border:1px solid #976f48;padding:10px 18px';
   skip.textContent='跳过';overlay.append(canvas,line,skip);root.append(overlay);
   let director:Cutscene2D|undefined,raf=0,hold=0;
@@ -43,9 +52,15 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
       line.hidden=!cue;
       if(cue){
         const anchor=cue.channel==='enemy'?spec.dialogueAnchor:undefined;
-        line.style.left=anchor?Math.min(72,Math.max(28,anchor.x/3.2))+'%':'50%';
-        line.style.top=anchor?anchor.y/1.8+'%':'81%';
         line.textContent=typedText(cue.text,(now-cue.at)*1000);
+        line.dataset.speaker=cue.channel;
+        if(anchor){
+          const rect=canvas.getBoundingClientRect();
+          positionEnemy(line,rect.left+anchor.x*rect.width/320,rect.top+anchor.y*rect.height/180,true);
+        }else{
+          line.style.cssText='';
+          line.hidden=cue.channel==='enemy';
+        }
       }
       raf=win.requestAnimationFrame(tick);
     };
