@@ -1,9 +1,10 @@
 import { tableStage } from './table-stage.ts';
 import { Time, Update, type EntityHandle, type World } from '@forgeax/engine/ecs';
-import { createBoxGeometry } from '@forgeax/engine/geometry';
+import { create2dGeometry, createBoxGeometry, createCylinderGeometry } from '@forgeax/engine/geometry';
+import { box3, ray } from '@forgeax/engine/math';
 import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSnapshot } from '@forgeax/engine/input';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
-import { pick, viewportToWorld } from '@forgeax/engine/picking';
+import { viewportToWorld } from '@forgeax/engine/picking';
 import type { Plugin } from '@forgeax/engine/plugin';
 import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Name, PROPAGATE_TRANSFORMS_SYSTEM, Transform, worldDespawnScene } from '@forgeax/engine/scene';
@@ -15,7 +16,9 @@ import { tableBloodRack } from './table-blood-rack.ts';
 import { tableBloodCloseup } from './table-blood-closeup.ts';
 import { tableHitFeedback } from './table-hit-feedback.ts';
 import { tableCamera, type CameraFocus, type CameraShot } from './table-camera.ts';
-import { tableBulletTray, tableItemGrid, subtreeBounds } from './table-props.ts';
+import { propKit, tableBulletTray, tableItemGrid, subtreeBounds } from './table-props.ts';
+import { tableItemActions } from './item-actions.ts';
+import { itemActionCamera } from './item-action-config.ts';
 import { bossArms } from './boss-arms.ts';
 import { bossLegs } from './boss-legs.ts';
 import { tableScores } from './table-scores.ts';
@@ -34,6 +37,16 @@ import { tableTrumps } from "./table-trumps.ts";
 import { cardInk } from './table-card-ink.ts';
 import { cardModels, tableCards, tableDeckPile, type CardModel } from './table-cards.ts';
 import { tableWeapon, weaponLight } from './table-weapon.ts';
+import type { ActorId } from './original/game/GameEngine.ts';
+
+/** 与 three.js transparent: true, depthWrite: false 等价的引擎混合状态 */
+const ALPHA_BLEND = {
+  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+} as const;
+
+/** 兼容层 SceneManager.ts:293 的 TABLE_TOP */
+const TABLE_TOP = 0.98;
 
 export const probePackage = definePackageId('55ce2245-d0c5-4cc6-b210-a6d246bf5975');
 
@@ -307,6 +320,27 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => assets.release(weaponAsset).unwrap();
       const weaponRoot = assets.instantiate(weaponAsset, world, weaponModel).unwrap();
       yield () => worldDespawnScene(world, weaponRoot).unwrap();
+      /**
+       * 定向射线测试：子树里任一网格的世界 AABB 被射线穿过即命中（与 `table-props` 的 `pickSlot` 同法）。
+       * 引擎 `pick()` 取全场最近 AABB，并对「射线起点在包围盒内」返回 `tmin: 0`，包住相机的房间网格每次都赢，
+       * 所以两段式选择（点枪 / 点血袋架）不能走 `pick()`。
+       */
+      const hitsSubtree = (pointerRay: ray.Ray, root: EntityHandle | null): boolean => {
+        if (root === null) return false;
+        const bounds = box3.create();
+        for (const entity of [root, ...world.iterDescendants(root)]) {
+          const filter = world.get(entity, MeshFilter);
+          if (!filter.ok) continue;
+          const mesh = assets.read(filter.value.assetHandle);
+          const local = mesh.ok ? mesh.value.aabb : undefined;
+          if (!local || local[0]! > local[3]!) continue;
+          const transform = world.get(entity, GlobalTransform);
+          if (!transform.ok) continue;
+          box3.transformBox3(bounds, local, transform.value.world);
+          if (ray.rayAabbIntersects(pointerRay, bounds).hit) return true;
+        }
+        return false;
+      };
 
       const arms = bossArms(world);
       const legs = bossLegs(world);
@@ -430,9 +464,71 @@ export const probe: Plugin.Object<ProbeConfig> = {
         return assets.instantiate(handle, world, parent).unwrap();
       };
 
+      // 王牌牌堆：牌体复用已导入的 BossHole（上下两面都是牌背）。
+      const handScene = (await assets.load(config.props.player_hand,'scene')).unwrap();
+      yield () => assets.release(handScene).unwrap();
+      const buttons = tableButtons(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      yield buttons.dispose;
+      // 第一人称前景双手（兼容层 buildIntroHands）：挂在牌桌根下，走廊阶段随整桌隐藏。
+      const introHands = tableIntroHands(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      yield introHands.dispose;
+
+      // 道具使用演出（兼容层 ItemActions）：分项部件、手势、特写机位与残留物。
+      /** 兼容层 `presentSawCut`（SceneManager.ts:2549-2571）：锯短枪管后在枪身下留断管与切痕 */
+      const sawKit = propKit(world, assets);
+      const sawMarks = new Map<ActorId, EntityHandle>();
+      const clearSawMarks = () => {
+        for (const mark of sawMarks.values()) world.despawn(mark).unwrap();
+        sawMarks.clear();
+      };
+      const presentSawCut = (actor: ActorId) => {
+        if (sawMarks.has(actor)) return;
+        const mark = sawKit.group(tableRoot, {
+          pos: [-0.62, TABLE_TOP + 0.27, 0.3],
+          quat: flatRotation(0, Math.PI * 0.18),
+        });
+        sawKit.spawn(mark, sawKit.mesh(createCylinderGeometry(0.038, 0.038, 0.2, 12, 1, true).unwrap()),
+          sawKit.material(Materials.standard({
+            baseColor: [...linearColor(0x6c6c68), 1], metallic: 0.7, roughness: 0.55,
+          })), { quat: flatRotation(0, 0) });
+        sawKit.spawn(mark, sawKit.mesh(create2dGeometry({ kind: 'circle', radius: 0.09, resolution: 16 }).unwrap()),
+          sawKit.material(Materials.standard({
+            baseColor: [...linearColor(0x2c1a12), 0.55], metallic: 0, roughness: 1,
+            renderState: { blend: ALPHA_BLEND, depthWriteEnabled: false },
+          })), { pos: [0, -0.028, 0], quat: flatRotation(-Math.PI / 2, 0) });
+        sawMarks.set(actor, mark);
+      };
+      yield () => { clearSawMarks(); sawKit.dispose(); };
+      const itemActions = tableItemActions(world, assets, tableRoot, {
+        focus: (point, _actor, item) => {
+          // 兼容层 `focusItemAction`：沿固定方向退 `distance`，用该件的 fov
+          const framing = itemActionCamera(item);
+          const length = Math.hypot(0.06, 0.5, 0.86);
+          const direction = [0.06 / length, 0.5 / length, 0.86 / length] as const;
+          cameraRig.frame({
+            position: [
+              point[0] + direction[0] * framing.distance,
+              point[1] + direction[1] * framing.distance,
+              point[2] + direction[2] * framing.distance,
+            ],
+            lookAt: point,
+            fov: framing.fov,
+          }, 0.55);
+        },
+        rest: () => { setShot('table', 0.8); },
+        contact: () => {},
+        commit: () => {},
+        // 原生没有独立 ActionHand：直接复用前景双手，所以演出期间保持可见
+        restHands: () => {},
+        handMotion: (item, grip, support, reach) => introHands.handleItem(item, grip, support, reach),
+        sawCut: actor => presentSawCut(actor),
+      });
+      yield itemActions.dispose;
+
       // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
-      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem,
-        (item,pos,t,tilt)=>introHands.handleItem(item,pos,t,tilt));
+      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem, undefined,
+        (actor, item, model, from, round, level) => itemActions.start(actor, item, model, from, round, level));
+      itemGrid.setExternalIdle(() => !itemActions.busy);
       const bulletTray = tableBulletTray(world, assets, tableRoot);
       yield () => {
         bulletTray.dispose();
@@ -442,15 +538,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
       let trayHoldLeft: number | null = null;
       /** 兼容层 `waitFree`：血袋特写期间到达的 `reload` 先挂起，特写结束后再开镜。 */
       let pendingReload: { readonly live: number; readonly blank: number } | null = null;
-
-      // 王牌牌堆：牌体复用已导入的 BossHole（上下两面都是牌背）。
-      const handScene = (await assets.load(config.props.player_hand,'scene')).unwrap();
-      yield () => assets.release(handScene).unwrap();
-      const buttons = tableButtons(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
-      yield buttons.dispose;
-      // 第一人称前景双手（兼容层 buildIntroHands）：挂在牌桌根下，走廊阶段随整桌隐藏。
-      const introHands = tableIntroHands(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
-      yield introHands.dispose;
       const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
       yield trumpDecks.dispose;
 
@@ -535,6 +622,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (stealTargeting === active) return;
         if (active) disarmTarget();
         stealTargeting = active;
+        itemGrid.setStealHint(active);
         postScene({ channel: sceneChannel, type: 'stealTargeting', active } satisfies SceneMessage);
         postHint(active ? STEAL_HINT : null);
       };
@@ -711,8 +799,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
           reloadGrant=undefined;
           supplyTrays.resetGrant();
           itemGrid.reset();
+          itemActions.cancel();
+          clearSawMarks();
         }
-        if(event.type==='itemUsed') itemGrid.use(event.actor,event.item,state);
+        if(event.type==='itemUsed'){
+          itemGrid.use(event.actor,event.item,state);
+          // 兼容层 App.tsx:1141：偷取成功才退出手套选择态（失败时保持可重选）
+          if(event.actor==='player'&&event.item==='gloves') setSteal(false);
+        }
         if(event.type==='itemsGranted'){
           reloadGrant=event.grant;
           // The engine dispatches this before its next state notification.
@@ -738,6 +832,16 @@ export const probe: Plugin.Object<ProbeConfig> = {
           activeTrumps.sync(state, viewportAspect());
           scores.sync(state);
           itemGrid.sync(state);
+          // 兼容层 `itemActions.sync` + 锯痕清理（sawBoost 归零即清）
+          itemActions.sync(state.paused, state.round, state.levelIndex,
+            actor => state[actor === 'player' ? 'boss' : 'player'].gunCuffed);
+          for (const actor of ['player', 'boss'] as const) {
+            const mark = sawMarks.get(actor);
+            if (mark && state[actor].sawBoost === 0) {
+              world.despawn(mark).unwrap();
+              sawMarks.delete(actor);
+            }
+          }
           cameraFocus.chapterIndex = state.levelIndex;
           // 章节压力档位跟随引擎层号（导演在播时不覆盖，避免打断 t2 / t3 的 mood 分镜）
           if (!narrative.active) setMood(state.levelIndex);
@@ -864,6 +968,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           activeTrumps.update(delta);
           scores.update(delta);
           itemGrid.update(latestState?.paused ? 0 : delta);
+          itemActions.update(latestState?.paused ? 0 : delta);
           bloodRacks.player.update(delta);
           bloodRacks.boss.update(delta);
           // 兼容层 `waitFree`：血袋特写期间弹盘不收盘。
@@ -1066,8 +1171,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
             const item = itemAt(slot);
             if (slot.actor === 'boss' && item !== undefined && item !== 'gloves') {
               const action: TableAction = { type: 'item', item: 'gloves', target: item };
+              // 兼容层 App.tsx:1141：只有偷取成功才退出选择态；偷到的道具当前无法使用（引擎放回道具、不消耗手套）时
+              // 保持可重选。成功由引擎的 `itemUsed` 事件确认。
               session.dispatch(action);
-              setSteal(false);
             } else if (slot.actor === 'player' && item === 'gloves') {
               setSteal(false);
             } else {
@@ -1077,22 +1183,21 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
 
           if (!slot && targetPickActive) {
-            let hit: ReturnType<typeof pick>;
-            try {
-              hit = pick(world, camera, click.x, click.y, size.width, size.height);
-            } catch {
+            // 两段式选择走定向射线测试（兼容层 SceneManager.ts:8104-8115）：
+            // 点过枪之后只认血袋架；没点枪时只认枪。都不命中就继续走下面的台面点击。
+            const targetRay = viewportToWorld(world, camera, click.x, click.y, size.width, size.height);
+            if (!targetRay) return;
+            if (targetArmed) {
+              const rackActor = hitsSubtree(targetRay, bloodRacks.player.pickEntity) ? 'player'
+                : hitsSubtree(targetRay, bloodRacks.boss.pickEntity) ? 'boss' : null;
+              if (rackActor) {
+                const action: TableAction = { type: 'target', actor: rackActor };
+                session.dispatch(action);
+                disarmTarget();
+              }
               return;
             }
-            if (!hit || hitFeedback.owns(hit.entity)) return;
-            const rackActor = hit.entity === bloodRacks.player.pickEntity ? 'player'
-              : hit.entity === bloodRacks.boss.pickEntity ? 'boss' : null;
-            if (targetArmed && rackActor) {
-              const action: TableAction = { type: 'target', actor: rackActor };
-              session.dispatch(action);
-              disarmTarget();
-              return;
-            }
-            if (!targetArmed && (hit.entity === gunPick || isDescendantOf(world, hit.entity, weaponRoot))) {
+            if (!stealTargeting && (hitsSubtree(targetRay, gunPick) || hitsSubtree(targetRay, weaponRoot))) {
               armTarget();
               return;
             }

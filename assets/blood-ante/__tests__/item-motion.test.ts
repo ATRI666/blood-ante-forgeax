@@ -1,4 +1,5 @@
 import {ITEM_ACTION_SPECS} from '../item-action-config.ts';
+import {ITEM_PART_GEOMETRY} from '../item-action-geometry.ts';
 import {it,expect} from 'vitest';
 import {actionPose,removedItem} from '../table-props.ts';
 import {grantPose} from '../table-supply-tray.ts';
@@ -34,5 +35,11 @@ it('所有在用道具先接触，后结算和释放，结束前保留回位时�
     expect(contact).toBeLessThan(commit);
     expect(commit).toBeLessThan(release);
     expect(release).toBeLessThan(end);
+  }
+});
+
+it('分项部件的几何工厂全部合法：参数不合法会让 start() 在推特写之前中断',()=>{
+  for(const [name,make] of Object.entries(ITEM_PART_GEOMETRY)){
+    expect(make().ok,name).toBe(true);
   }
 });
