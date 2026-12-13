@@ -1,6 +1,8 @@
 import { ITEM_ACTION_SPECS } from './item-action-config.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
+// `table-voxel.ts` 只提供体素化的盒 / 柱 / 球 / 环面工厂，没有 `create2dRingGeometry`；
+// 手套偷取提示红环仍用引擎几何（与 `item-action-geometry.ts` 同源）。
 import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
   createBoxGeometry,
