@@ -6,7 +6,7 @@ import {
   createCylinderGeometry,
   createSphereGeometry,
   createTorusGeometry,
-} from '@forgeax/engine/geometry';
+} from './table-voxel.ts';
 import { box3, mat4, quat, ray } from '@forgeax/engine/math';
 import {
   Materials,

@@ -1,0 +1,82 @@
+import { meshFromInterleaved, createBoxGeometry as box } from '@forgeax/engine/geometry';
+
+// One mesh per original primitive, with merged axis-aligned surface strips.
+class Surface {
+  vertices:number[]=[];
+  indices:number[]=[];
+  quad(axis:number, sign:number, plane:number, x:number,y:number,w:number,h:number,
+       u=0,v=0,du=1,dv=1) {
+    const start=this.vertices.length/8;
+    for (const [i,j] of [[0,0],[1,0],[1,1],[0,1]] as const) {
+      const p=[0,0,0],n=[0,0,0];
+      p[axis]=plane; n[axis]=sign;
+      p[(axis+1)%3]=x+i*w; p[(axis+2)%3]=y+j*h;
+      this.vertices.push(...p,...n,u+i*du,v+(1-j)*dv);
+    }
+    for(const k of sign>0?[0,1,2,0,2,3]:[0,2,1,0,3,2]) this.indices.push(start+k);
+  }
+  finish(){return meshFromInterleaved(new Float32Array(this.vertices),new Uint32Array(this.indices));}
+}
+
+export function reliefPlane(width:number,height:number,px:number,py:number,
+  runs:readonly (readonly [number,number,number,number,number])[]) {
+  const s=new Surface();
+  s.quad(2,1,0,-width/2,-height/2,width,height);
+  for(const [a,b,c,d,z] of runs){
+    const x=width*(a/px-.5), y=height*(.5-(b+d)/py),w=width*c/px,h=height*d/py;
+    const u=(a+.4)/px,v=(b+.4)/py,du=(c-.8)/px,dv=(d-.8)/py;
+    s.quad(2,1,z,x,y,w,h,u,v,du,dv);
+    for(const k of [0,1]){
+      s.quad(0,k?1:-1,x+k*w,y,0,h,z,u+k*du,v,.1/px,dv);
+      s.quad(1,k?1:-1,y+k*h,0,x,z,w,u,v+(1-k)*dv,du,.1/py);
+    }
+  }
+  return s.finish();
+}
+
+function solid(size:number[], grid:number[], inside:(x:number,y:number,z:number)=>boolean){
+  const s=new Surface(), step=size.map((a,i)=>a/grid[i]!);
+  const [nx,ny,nz]=grid as [number,number,number];
+  const cells=new Uint8Array(nx*ny*nz),stride=[1,nx,nx*ny];
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    if(inside((i+.5-nx/2)*step[0]!, (j+.5-ny/2)*step[1]!, (k+.5-nz/2)*step[2]!))
+      cells[i+nx*(j+ny*k)]=1;
+  }
+  for(let a=0;a<3;a++){
+    const b=(a+1)%3,c=(a+2)%3;
+    for(let k=0;k<=grid[a]!;k++)for(let j=0;j<grid[c]!;j++){
+      let first=0,sign=0;
+      for(let i=0;i<=grid[b]!;i++){
+        const t=k*stride[a]!+j*stride[c]!+i*stride[b]!;
+        const next=i===grid[b]?0:(k?cells[t-stride[a]!]!:0)-(k===grid[a]?0:cells[t]!);
+        if(next===sign)continue;
+        if(sign)s.quad(a,sign,k*step[a]!-size[a]!/2,first*step[b]!-size[b]!/2,
+          j*step[c]!-size[c]!/2,(i-first)*step[b]!,step[c]!);
+        first=i;sign=next;
+      }
+    }
+  }
+  return s.finish();
+}
+export function createCylinderGeometry(top:number,bottom:number,h:number,_segments?:number){
+  const r=Math.max(top,bottom),n=r>.025?20:12;
+  return solid([2*r,h,2*r],[n,top===bottom?1:8,n],(x,y,z)=>Math.hypot(x,z)<=(top+bottom)/2+(top-bottom)*y/h);
+}
+export function createSphereGeometry(r:number,_w?:number,_h?:number){
+  return solid([2*r,2*r,2*r],[14,14,14],(x,y,z)=>Math.hypot(x,y,z)<=r);
+}
+export function createCapsuleGeometry(r:number,h:number,_a?:number,_b?:number){
+  return solid([2*r,2*r+h,2*r],[14,24,14],(x,y,z)=>Math.hypot(x,Math.max(0,Math.abs(y)-h/2),z)<=r);
+}
+export function createTorusGeometry(r:number,t:number,_a?:number,_b?:number){
+  const d=2*(r+t);
+  return solid([d,d,2*t],[32,32,6],(x,y,z)=>Math.hypot(Math.hypot(x,y)-r,z)<=t);
+}
+export function createBoxGeometry(w:number,h:number,d:number){
+  if(Math.min(w,d)<.08)return box(w,h,d);
+  return solid([w,h,d],[40,1,40],(x,_,z)=>Math.abs(x)/w+Math.abs(z)/d<.97);
+}
+export function createPlaneGeometry(w:number,h:number){
+  const t=Math.min(w,h)*.008;
+  return reliefPlane(w,h,128,128,[[1,1,126,2,t],[1,125,126,2,t],[1,3,2,122,t],[125,3,2,122,t]]);
+}

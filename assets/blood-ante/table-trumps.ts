@@ -1,6 +1,7 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createPlaneGeometry } from '@forgeax/engine/geometry';
+import { reliefPlane } from './table-voxel.ts';
+import { glyphRuns, paintGlyph, rim } from './trump-voxel.ts';
 import { Materials, MeshFilter, MeshRenderer } from '@forgeax/engine/render';
 import { ChildOf, Name, Transform } from '@forgeax/engine/scene';
 import { TRUMP_CATALOG, type ActorId, type GameSnapshot, type TrumpId } from './original/game/GameEngine.ts';
@@ -131,7 +132,7 @@ function fitFontSize(
   return minSize;
 }
 
-/** 兼容层 `TextureFactory.ts:167-230` 的王牌牌面，逐行照搬。 */
+/** 兼容层 `TextureFactory.ts:167-230` 的王牌牌面，保留原始排版，中央符号使用体素轮廓。 */
 export function drawTrumpFace(ctx: OffscreenCanvasRenderingContext2D, trump: TrumpId) {
   const w = FACE_W;
   const h = FACE_H;
@@ -153,13 +154,7 @@ export function drawTrumpFace(ctx: OffscreenCanvasRenderingContext2D, trump: Tru
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = `700 ${definition.glyph.length > 2 ? 92 : 142}px Georgia, "Times New Roman", serif`;
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = 'rgba(5,3,2,0.85)';
-  ctx.lineWidth = 12;
-  ctx.strokeText(definition.glyph, w / 2, h * 0.44);
-  ctx.fillStyle = '#e2c27d';
-  ctx.fillText(definition.glyph, w / 2, h * 0.44);
+  paintGlyph(ctx, definition.glyph);
 
   const safeWidth = w - 52;
   const nameSize = fitFontSize(
@@ -233,7 +228,17 @@ export type TrumpCardSpawner = (parent: EntityHandle) => EntityHandle;
 
 export function tableTrumps(world: World, assets: AssetRegistry, parent: EntityHandle, spawnCard: TrumpCardSpawner) {
   const kit = propKit(world, assets);
-  const plane = kit.mesh(createPlaneGeometry(0.3, 0.42).unwrap());
+  const planes = new Map<TrumpId, ReturnType<typeof kit.mesh>>();
+  const faceMesh = (id:TrumpId) => {
+    let handle=planes.get(id);
+    if(!handle){
+      handle=kit.mesh(reliefPlane(.30,.42,FACE_W,FACE_H,[
+        ...rim(FACE_W,FACE_H,9,2),...glyphRuns(TRUMP_CATALOG[id].glyph)
+      ]).unwrap());
+      planes.set(id,handle);
+    }
+    return handle;
+  };
   const materials = new Map<TrumpId, ReturnType<typeof kit.material>>();
   const textures: ReturnType<typeof paintedTexture>[] = [];
   const entries = new Map<string, Entry>();
@@ -270,7 +275,7 @@ export function tableTrumps(world: World, assets: AssetRegistry, parent: EntityH
     const face = world.spawn(
       {component:ChildOf,data:{parent:anchor}},
       {component:Transform,data:{pos:[0,.0075,0],quat:flatRotation(-Math.PI/2,0)}},
-      {component:MeshFilter,data:{assetHandle:plane}},
+      {component:MeshFilter,data:{assetHandle:faceMesh(trump)}},
       {component:MeshRenderer,data:{materials:[material(trump)]}},
     ).unwrap();
     return {

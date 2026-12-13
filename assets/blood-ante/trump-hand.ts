@@ -1,3 +1,4 @@
+import { paintGlyph } from './trump-voxel.ts';
 import { TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
 
 export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId) => void) {
@@ -102,7 +103,14 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
           card.append(span);
         };
         line('TRUMP','margin-top:12px;font-size:10px;letter-spacing:.28em;color:#fde68a90');
-        line(def.glyph,'font-size:48px;line-height:1;margin:8px 0;color:#fde68a');
+        const icon=doc.createElement('canvas');
+        icon.width=256; icon.height=180;
+        icon.style.cssText='width:70px;height:49px;flex:none;margin:8px 0';
+        icon.setAttribute('aria-label',def.glyph);
+        const ink=icon.getContext('2d')!;
+        ink.translate(0,-68);
+        paintGlyph(ink,def.glyph);
+        card.append(icon);
         line(def.name,'font-size:18px');
         line(def.enName,'font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.45');
         line(def.summary,'font-size:11px;line-height:1.6;margin-top:8px;opacity:.7');

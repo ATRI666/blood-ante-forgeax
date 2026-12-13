@@ -1,6 +1,7 @@
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
-import { createPlaneGeometry } from '@forgeax/engine/geometry';
+import { reliefPlane } from './table-voxel.ts';
+import { rim } from './trump-voxel.ts';
 import { Materials, MeshRenderer } from '@forgeax/engine/render';
 import { flatRotation, intersects, paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
@@ -53,7 +54,7 @@ interface Deck {
 export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: EntityHandle, spawnCard: TrumpCardSpawner) {
   const kit = propKit(world, assets);
   const labels = new Map<ActorId, EntityHandle>();
-  const plane = kit.mesh(createPlaneGeometry(.30*200/256,.42*126/358).unwrap());
+  const plane = kit.mesh(reliefPlane(.30*200/256,.42*126/358,200,126,rim(200,126,0,1.5)).unwrap());
   const materials = new Map<number, ReturnType<typeof kit.material>>();
   const textures: ReturnType<typeof paintedTexture>[] = [];
   const material = (count: number) => {

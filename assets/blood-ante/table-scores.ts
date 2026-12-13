@@ -1,6 +1,6 @@
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
-import { createPlaneGeometry } from '@forgeax/engine/geometry';
+import { createPlaneGeometry } from './table-voxel.ts';
 import { Materials } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import { evaluateHand, type ActorId, type Card, type GameSnapshot } from './original/game/GameEngine.ts';

@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry,createPlaneGeometry,createTorusGeometry } from '@forgeax/engine/geometry';
+import { createBoxGeometry,createPlaneGeometry,createTorusGeometry } from './table-voxel.ts';
 import { Materials, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import { flatRotation, paintedTexture } from './table-buttons.ts';

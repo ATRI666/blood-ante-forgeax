@@ -1,3 +1,4 @@
+import {createBoxGeometry as pickBox} from '@forgeax/engine/geometry';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import {
@@ -5,7 +6,7 @@ import {
   createCapsuleGeometry,
   createCylinderGeometry,
   createPlaneGeometry,
-} from '@forgeax/engine/geometry';
+} from './table-voxel.ts';
 import { quat } from '@forgeax/engine/math';
 import { Materials, MeshFilter, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { ChildOf, Transform } from '@forgeax/engine/scene';
@@ -210,7 +211,7 @@ export function tableBloodRack(
     // 引擎 `pick()` 只看 MeshFilter 的 AABB，不看 Visibility；隐藏代理不参与画面，
     // 但给整架血袋一个连续可点区域（对齐兼容层 `shotTargetBoxes` 的 expandByScalar(0.08)）。
     const pickHeight = cfg.poleH + 0.14;
-    const pickMesh = mesh(createBoxGeometry(
+    const pickMesh = mesh(pickBox(
       Math.max(0.18, span + cfg.bagW + 0.16), pickHeight, Math.max(0.22, cfg.bagW * 2),
     ).unwrap());
     const pickMaterial = material(Materials.standard({

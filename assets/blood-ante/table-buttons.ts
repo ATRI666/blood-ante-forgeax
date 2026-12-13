@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from '@forgeax/engine/geometry';
+import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from './table-voxel.ts';
 import { box3, quat, ray } from '@forgeax/engine/math';
 import { Materials, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
