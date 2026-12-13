@@ -31,6 +31,7 @@ export function attachTableControls(
   audio: SoundEngine,
   prepareAudio: () => Promise<void>,
   host: TableControlHost = {},
+  introPending = false,
 ) {
   const doc = root.ownerDocument;
   const panel = doc.createElement('section');
@@ -131,10 +132,11 @@ export function attachTableControls(
   // 导演暗角随分镜更新，常态颗粒由 tableAtmosphere 管理。
   const narrativeLayer = doc.createElement('section');
   narrativeLayer.setAttribute('aria-label', '叙事');
-  narrativeLayer.hidden = true;
+  narrativeLayer.hidden = !introPending;
   narrativeLayer.style.cssText = 'position:fixed;inset:0;z-index:65;pointer-events:none;overflow:hidden';
   const nBlack = doc.createElement('div');
   nBlack.style.cssText = 'position:absolute;inset:0;background:#000;opacity:0;transition:opacity .7s';
+  if (introPending) nBlack.style.opacity='1';
   const nVignette = doc.createElement('div');
   nVignette.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse 78% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(0,0,0,.55) 72%, rgba(0,0,0,.9) 100%)';
   const nFocus = doc.createElement('div');
@@ -176,7 +178,7 @@ export function attachTableControls(
     const x=.5+anchor.offsetX*view.innerHeight/view.innerWidth;
     const visible=anchor.visible && x>.04 && x<.94 && anchor.y>.06 && anchor.y<.9;
     const box=nEnemy.hidden?narration:nEnemy;
-    positionEnemy(box,x*view.innerWidth,anchor.y*view.innerHeight,visible);
+    positionEnemy(box,x*view.innerWidth,anchor.y*view.innerHeight,visible,latest?.levelIndex===2);
   };
   const nSkip = doc.createElement('button');
   nSkip.type = 'button';
@@ -288,7 +290,7 @@ export function attachTableControls(
   };
   let narrativeVisual: NarrativeVisual | null = null;
   /** 导演是否在播（兼容层 `narrative !== null`）：期间桌面动作、键盘与移动条全部让位 */
-  let directorActive = false;
+  let directorActive = introPending;
   /** 叙事期间到达的线索对白（兼容层 `pendingClueRef`） */
   let pendingClue: readonly NarrationLine[] | null = null;
   /** 兜底放行：table 事件先于场景 `narrative` 消息到达时，导演画面还没开，不能让对白一直卡着 */

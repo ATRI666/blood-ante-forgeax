@@ -4,13 +4,18 @@ import { ENDINGS } from './original/narrative/endingScript.ts';
 import { TYPE_CHAR_MS, TYPE_PAUSE_CHARS, TYPE_PAUSE_MS } from './original/narrative/dialogue.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 
-export function positionEnemy(box:HTMLElement,x:number,y:number,visible:boolean){
+export function positionEnemy(box:HTMLElement,x:number,y:number,visible:boolean,airKeys=false){
   const view=box.ownerDocument.defaultView;
   if(!view || box.hidden)return;
   box.style.visibility=visible?'visible':'hidden';
   if(!visible)return;
-  box.style.left=Math.max(16,Math.min(x+84,view.innerWidth-box.offsetWidth-16))+'px';
-  box.style.top=Math.max(16,Math.min(y-box.offsetHeight/2,view.innerHeight-box.offsetHeight-16))+'px';
+  // The hanging dealer reaches past the usual speech anchor. Reserve the
+  // horizontal reach on wide screens and clear both caps below on narrow ones.
+  const left=x+(airKeys?Math.max(84,view.innerHeight*.285):84);
+  const limit=view.innerWidth-box.offsetWidth-16;
+  const top=airKeys && left>limit ? y+view.innerHeight*.105 : y-box.offsetHeight/2;
+  box.style.left=Math.max(16,Math.min(left,limit))+'px';
+  box.style.top=Math.max(16,Math.min(top,view.innerHeight-box.offsetHeight-16))+'px';
 }
 
 export function typedText(text:string,ms:number){

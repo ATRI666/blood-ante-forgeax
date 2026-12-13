@@ -21,6 +21,7 @@ import { propKit, tableBulletTray, tableItemGrid, subtreeBounds } from './table-
 import { tableItemActions } from './item-actions.ts';
 import { itemActionCamera } from './item-action-config.ts';
 import { bossArms } from './boss-arms.ts';
+import { secondChapterHead, suspendedHeadClearance } from './boss-chapters.ts';
 import { bossLegs } from './boss-legs.ts';
 import { tableScores } from './table-scores.ts';
 import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
@@ -157,7 +158,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const chandelier = introLights[0]!;
       world.addComponent(chandelier, { component: PointLightShadow, data: { mapSize: 512, depthBias: 0.002 } }).unwrap();
       for (const light of introLights) yield () => world.despawn(light).unwrap();
-      const corridor = attachCorridorMotion(world, camera, corridorScene, port, () => {
+      const corridor = attachCorridorMotion(world, camera, corridorScene, port, (side) => {
         world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
         for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
@@ -167,10 +168,25 @@ export const probe: Plugin.Object<ProbeConfig> = {
           else world.set(entity, PointLight, { intensity }).unwrap();
         }
         world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
-        cameraRig.snap('table');
+        // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
+        cameraRig.snap(side==='L'?'introTable':'table');
         world.set(fog, Fog, { color: tableColor, density: 0.042 }).unwrap();
       });
       yield corridor.dispose;
+
+      // The voxel pendant (Opal.001) shares its imported material with the wall sconce (Opal).
+      const sharedBulb = world.get(corridor.bulb, MeshRenderer).unwrap().materials[0]!;
+      const bulb = assets.copy(sharedBulb).unwrap();
+      yield () => assets.release(bulb).unwrap();
+      world.set(corridor.bulb, MeshRenderer, { materials: [bulb] }).unwrap();
+      const emission = Number(assets.read(bulb).unwrap().values?.emissiveIntensity ?? 1);
+      let lampScale = 1;
+      const updateCorridorLamp = (scale: number) => {
+        if (scale === lampScale) return;
+        lampScale = scale;
+        world.set(chandelier, PointLight, { intensity: corridorLights[0].intensity * scale }).unwrap();
+        assets.update(bulb, { values: { emissiveIntensity: emission * (0.12 + 0.88 * scale) } }).unwrap();
+      };
 
       const lights = [
         { pos: [-2.6, 2.75, -1.25], hex: 0xffc492, intensity: 13, range: 7 },
@@ -347,7 +363,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
 
       const arms = bossArms(world);
       const legs = bossLegs(world);
-      const heads: { entity: EntityHandle; rest: readonly number[] }[] = [];
+      const affliction=secondChapterHead();
+      const heads: { entity: EntityHandle; rest: readonly number[]; origin: [number,number,number] }[] = [];
       const bossModel = world.spawn(
         { component: Transform, data: {
           pos: [0, 0, -0.10645660030911872],
@@ -368,7 +385,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (head === undefined) throw new Error('Original head joint is missing from the imported scene');
         arms.bind(root);
         legs.bind(root);
-        heads.push({ entity: head, rest: Array.from(world.get(head, Transform).unwrap().quat) });
+        const restHead=world.get(head, Transform).unwrap();
+        heads.push({entity:head,rest:Array.from(restHead.quat),origin:[restHead.pos[0]!,restHead.pos[1]!,restHead.pos[2]!]});
       }
 
       // 实弹命中反馈：Boss 整身闪白 + 血珠飞溅 + 血雾 + 命中红光（兼容层 playShot 2148-2151）。
@@ -831,6 +849,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           closeup.cancel();
           cameraRig.cancelExecution(0);
           introHands.reset();pose.reset(); arms.reset();
+          affliction.reset();
           grantGeneration++;
           reloadGrant=undefined;
           supplyTrays.resetGrant();
@@ -855,8 +874,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
           buttons.press('player', event.action);
         }
         if (event.type === 'bossBark' && cameraRig.shot === 'table' && !closeup.active) {
-          if (event.hand && state.levelIndex === 0) arms.press(event.action);
-          buttons.press('boss', event.action, event.hand && state.levelIndex > 0);
+          if (event.hand && (state.levelIndex === 0 || state.levelIndex === 2)) {
+            arms.press(event.action,state.levelIndex===2);
+          }
+          buttons.press('boss',event.action,event.hand && state.levelIndex===1);
         }
         if (!closeup.active && shouldRespawnBossPose(latestState, state)) pose.spawn(BOSS_VISUAL_LEVEL);
         latestState = state;
@@ -997,6 +1018,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         fn: () => {
           const delta = world.getResource(Time).delta;
           if (corridor.update(delta)) {
+            updateCorridorLamp(corridor.lampScale);
             corridorActive = true;
             return;
           }
@@ -1094,7 +1116,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
           introHands.update(delta);
           snap=Math.max(0,snap-delta);
           const third=latestState?.levelIndex===2;
-          const rig=stage.prepare(delta,third,third&&(latestState!.boss.hp>0||latestState!.phase==='reloading'),lampClock,y,z);
+          const alive=!!latestState && (latestState.boss.hp>0||latestState.phase==='reloading');
+          const rig=stage.prepare(delta,third,third&&alive,lampClock,y,z);
+          buttons.setSuspension(third?rig.weight:0);
           const angle=rig.weight*Math.PI;
           const breath=.009*Math.sin(lampClock*1.7);
           const tilt=pitch+angle;
@@ -1108,9 +1132,26 @@ export const probe: Plugin.Object<ProbeConfig> = {
             latestState?.levelIndex === 0,
             action => buttons.capHeight('boss', action),
             { poseIdle: pose.state() === 'idle', atTable: cameraRig.shot === 'table', closeup: closeup.active },
-            { state:pose.state(), progress:pose.stateProgress(), pos, rotation:[x,qy,qz,w] });
+            { state:pose.state(), progress:pose.stateProgress(), pos, rotation:[x,qy,qz,w],airWeight:third&&alive?rig.weight:0 });
+          const second=latestState?.levelIndex===1 && alive;
+          const idle=pose.state()==='idle';
+          const tiltRoll=affliction.update(delta,second,idle&&!reducedMotion&&!closeup.active);
+          const t=lampClock;
+          const sweep=Math.sin(t*.37)*.55+Math.sin(t*.19+2.3)*.45;
+          const glance=Math.max(0,Math.sin(t*.165-.6))**6;
+          const scan=second&&!reducedMotion;
+          const gazeYaw=scan?sweep*(1-glance)*.20+Math.sin(t*.83)*.012:0;
+          const gazePitch=third&&alive&&idle?-.025:scan?Math.cos(t*.29)*.045-glance*.05:0;
           for (const head of heads) {
-            world.set(head.entity, Transform, { quat: headAfter(head.rest, headPitch-.27*Math.sin(Math.PI*snap/.38)-angle*sample.lookWeight, sample.headYaw-angle*sample.lookWeight, sample.headRoll) }).unwrap();
+            // The original shifts Head along parent-local +Z before counter-rotating it.
+            // Rebuild from the bind position every frame, including when the rig lowers.
+            const [hx,hy,hz]=head.origin;
+            world.set(head.entity, Transform, {
+              pos:[hx,hy,hz+suspendedHeadClearance*rig.weight],
+              quat:headAfter(head.rest,
+                headPitch-.27*Math.sin(Math.PI*snap/.38)+(gazePitch-angle)*sample.lookWeight,
+                sample.headYaw+(gazeYaw-angle)*sample.lookWeight,sample.headRoll+tiltRoll),
+            }).unwrap();
           }
           // 腿部骨骼与链环要等 Boss 整体姿态写完再算，链条末端才不会拖后一帧。
           legs.update(sample, rig.weight);
@@ -1276,7 +1317,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
         id: 'blood-ante.compatibility',
         title: 'Blood Ante import check',
         description: 'Original rig pieces and input-triggered original character pose',
-        read: () => ({ heads: heads.length, headPitch: pose.sample().headPitch }),
+        read: () => ({
+          heads: heads.length, headPitch: pose.sample().headPitch,
+          corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
+        }),
       });
       if (unregister) yield unregister;
     });

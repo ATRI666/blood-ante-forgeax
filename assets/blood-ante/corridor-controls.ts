@@ -87,6 +87,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const silhouetteUnseen = () => {
     try { return window?.sessionStorage.getItem(seenKey) !== '1'; } catch { return false; }
   };
+  const reducedMotion = () => window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
   const walk = async () => {
     if (starting) return;
     starting = true;
@@ -98,7 +99,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (!active) return;
     if (sound.isReady) sound.startCorridorDrone();
-    send({ type: 'walk', reducedMotion: window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false, showSilhouette: silhouetteUnseen() });
+    send({ type: 'walk', reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
     clearLoading();
@@ -127,7 +128,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       if (event.cue === 'rush') sound.playRushScare();
     }
     if (event.type === 'rushCover') {
-      rushCovered = true;
+      rushCovered = event.opacity>=1;
       overlay.style.backgroundColor = `rgba(0,0,0,${event.opacity})`;
       return;
     }
@@ -162,23 +163,33 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
         : script.doorHints.hoverRightSealed;
       button(right, () => send({ type: 'door', side: 'R' }), half + 'right:0').disabled = !checkpoint;
     }
-    if (event.phase === 'black' && !rushCovered) {
-      overlay.animate([{ backgroundColor: '#0000' }, { backgroundColor: '#000' }], { duration: 500, fill: 'forwards' });
+    if (event.phase === 'black') {
+      const covered=()=>{
+        if (!active || overlay.dataset.phase!=='black') return;
+        overlay.style.backgroundColor='#000';
+        send({type:'covered'});
+      };
+      if(rushCovered) covered();
+      else {
+        const fade=overlay.animate([{ backgroundColor: overlay.style.backgroundColor || '#0000' }, { backgroundColor: '#000' }], { duration: 500, fill: 'forwards' });
+        void fade.finished.then(covered,covered);
+      }
     }
     if (event.phase === 'done') {
       if (sound.isReady) sound.stopCorridorDrone();
-      detach();
       if (event.side === 'R' && checkpoint) {
         onEnter({ type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver });
       } else {
         writeCheckpoint(window, null);
         onEnter({ type: 'start' });
       }
+      // The next overlay is mounted synchronously before this one is removed.
+      detach();
     }
   };
   port.addEventListener('message', receive);
   root.append(overlay);
   port.start();
-  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null });
+  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion() });
   return detach;
 }

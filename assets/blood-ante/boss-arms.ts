@@ -2,6 +2,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { Name, Transform } from '@forgeax/engine/scene';
 import type { BossPoseSample } from './BossPose.ts';
 import { bossPosition } from './table-layout.ts';
+import { airContact, pressArm } from './boss-chapters.ts';
 
 type V = [number,number,number];
 type Q = [number,number,number,number];
@@ -48,7 +49,7 @@ export function bossPressCleared(time:number, poseIdle:boolean, atTable:boolean,
 type Joint={entity:EntityHandle;rest:Q};
 export function bossArms(world:World) {
   const arms:{side:'L'|'R';upper:Joint;lower:Joint}[]=[];
-  let press:{side:'L'|'R';time:number}|undefined;
+  let press:{side:'L'|'R';action:'hit'|'stand';hanging:boolean;time:number}|undefined;
   let dirty=false;
   function bind(root:EntityHandle) {
     const joints=new Map<string,Joint>();
@@ -71,12 +72,12 @@ export function bossArms(world:World) {
     active:boolean,
     capY?:(action:'hit'|'stand')=>number,
     guards:{poseIdle?:boolean;atTable?:boolean;closeup?:boolean}={},
-    contact?: {state:string; progress:number; pos:V; rotation:Q},
+    contact?: {state:string; progress:number; pos:V; rotation:Q; airWeight?:number},
   ){
     if(press){
       press.time+=dt;
       const cleared=bossPressCleared(press.time,guards.poseIdle??true,guards.atTable??true,guards.closeup??false);
-      if(!active || cleared) press=undefined;
+      if(cleared || (press.hanging ? !contact?.airWeight : !active)) press=undefined;
     }
     const moving=!!(press||p.armL||p.armR||p.forearmL||p.forearmR);
     if(!dirty && !moving) return;
@@ -91,21 +92,34 @@ export function bossArms(world:World) {
         const clamp=(v:number)=>Math.max(0,Math.min(1,v));
         switch(contact.state){
           case 'plant': weight=left?1-(1-clamp(contact.progress/.32))**3:0; break;
-          case 'brace': weight=left?1:clamp((p.armR-.2)/1.15); break;
+          case 'brace': weight=left?1:1-(1-clamp(contact.progress/.42))**3; break;
           case 'push': weight=1; break;
           case 'rise': weight=clamp((p.pitch+.03)/.3); break;
         }
-        if(weight) local=rotate(inv(contact.rotation), add([sign*1.16,.98+.025,-2.28],contact.pos,-1));
+        if(weight){
+          // The contact marker sits near the fingertips. Leave room for the
+          // voxel knuckles and bring each glove over the lip before planting.
+          const reach=left && contact.state==='plant' ? clamp((contact.progress-.28)/.43)
+            : !left && contact.state==='brace' ? clamp(contact.progress/.58) : 1;
+          const arc=reach*reach*(3-2*reach);
+          const lift=contact.state==='plant' ? .048*(1-contact.progress) : 0;
+          const unload=contact.state==='push'||contact.state==='rise' ? clamp((.5-p.pitch)/.2) : 0;
+          const height=.131+lift+.11*(1-arc)-.057*unload;
+          local=rotate(inv(contact.rotation),add([sign*1.16,.98+height,-2.28-(1-arc)*.64],contact.pos,-1));
+        }
       }
       if(press?.side===side){
-        const t=press.time/.44, q=(t-.52)/.48;
+        const t=Math.min(1,press.time/.44), q=(t-.52)/.48;
         weight=t<.3?1-(1-t/.3)**3:t<.52?1:q<.5?1-4*q**3:4*(1-q)**3;
-        // 兼容层 updateBossButtonPress:4195-4196：真臂目标取 `button.cap` 局部 (±0.22, 0, 0.18)
-        // 再 localToWorld。键帽高度是逐帧逼近的，这里跟随实时值，不再写死按下高度 0.026。
-        const cap=capY?capY(press.side==='L'?'stand':'hit'):.026;
-        const y=1.0605+.82*(cap*Math.cos(.2)-.18*Math.sin(.2));
-        const z=-2.12-.82*(cap*Math.sin(.2)+.18*Math.cos(.2));
-        local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
+        const cap=capY?.(press.action)??.026;
+        if(press.hanging && contact){
+          const target=airContact(press.action,contact.airWeight??0,cap);
+          local=rotate(inv(contact.rotation),add(target,contact.pos,-1));
+        }else{
+          const y=1.0605+.82*(cap*Math.cos(.2)-.18*Math.sin(.2));
+          const z=-2.12-.82*(cap*Math.sin(.2)+.18*Math.cos(.2));
+          local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
+        }
       }
       if(weight>0){
         const w=weight;
@@ -114,7 +128,7 @@ export function bossArms(world:World) {
         const dir=unit(delta), palm=palms[side], l=.616117,r=Math.hypot(...palm);
         const d=Math.max(Math.abs(l-r)+.001,Math.min(l+r-.001,Math.hypot(...delta)));
         const along=(l*l-r*r+d*d)/(2*d);
-        const pole:V=[sign*1.4,-.65,-.45];
+        const pole:V=press?.hanging ? [sign*1.4,-.9,-.18] : [sign*1.4,-.65,-.45];
         const bend=unit(add(pole,dir,-dot(dir,pole)));
         const elbow=add(add([0,0,0],dir,along),bend,Math.sqrt(Math.max(0,l*l-along*along)));
         const solved=aim(upper.rest,[0,1,0],elbow);
@@ -126,7 +140,7 @@ export function bossArms(world:World) {
       world.set(lower.entity,Transform,{quat:low}).unwrap();
     }
   }
-  return {bind,update,reset(){press=undefined;},press(action:'hit'|'stand'){
-    press={side:action==='stand'?'L':'R',time:0};
+  return {bind,update,reset(){press=undefined;},press(action:'hit'|'stand',hanging=false){
+    press={side:pressArm(action,hanging),action,hanging,time:0};
   }};
 }

@@ -6,6 +6,7 @@ import { Materials, MeshRenderer, Visibility, VisibilityStateValue } from '@forg
 import { GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import type { ActorId } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
+import { bossKeyFrame } from './boss-chapters.ts';
 import { propKit, subtreeBounds } from './table-props.ts';
 
 type Action = 'hit' | 'stand';
@@ -118,7 +119,20 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
       return {root,actor,action,cap,face,lamp,labels,mode:0,y:.044,remaining:0};
     });
   });
+  let airWeight=0;
   return {
+    setSuspension(weight:number){
+      if(airWeight===weight)return;
+      airWeight=weight;
+      if(weight>0 && presses.boss){
+        delete presses.boss;
+        world.set(boss,Visibility,{state:VisibilityStateValue.hidden}).unwrap();
+      }
+      for(const b of buttons)if(b.actor==='boss'){
+        const {pos,pitch,yaw}=bossKeyFrame(b.action,weight);
+        world.set(b.root,Transform,{pos,quat:flatRotation(pitch,yaw)}).unwrap();
+      }
+    },
     /** 键帽当前高度：对手真臂 IK 按兼容层 `button.cap` 的实时位置求解，不再写死按下高度 */
     capHeight(actor: ActorId, action: Action) {
       return buttons.find(b => b.actor === actor && b.action === action)!.y;
@@ -173,7 +187,7 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
           b.y+=(target-b.y)*Math.min(1,dt*28);
           world.set(b.cap,Transform,{pos:[0,b.y,0]}).unwrap();
         }
-        const mode = b.actor==='boss' ? (active?5:4) : active?3:over?2:ok?1:0;
+        const mode = b.actor==='boss' ? (active?5:airWeight>.5?1:4) : active?3:over?2:ok?1:0;
         if (mode===b.mode) continue;
         world.set(b.face,MeshRenderer,{materials:[b.labels[mode]!]}).unwrap();
         world.set(b.lamp,MeshRenderer,{materials:[lights[mode]!]}).unwrap();

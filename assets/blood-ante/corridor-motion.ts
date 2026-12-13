@@ -8,7 +8,8 @@ export const corridorChannel = 'blood-ante/corridor';
 type Side = 'L' | 'R';
 type Phase = 'ready' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'done';
 export type CorridorAction =
-  | { readonly type: 'sync'; readonly resumeLevel: number | null }
+  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean }
+  | { readonly type: 'covered' }
   | { readonly type: 'skip' }
   | { readonly type: 'walk'; readonly reducedMotion: boolean; readonly showSilhouette: boolean }
   | { readonly type: 'door'; readonly side: Side };
@@ -37,7 +38,23 @@ const yRotation = (angle: number) => [0, Math.sin(angle / 2), 0, Math.cos(angle 
 const zRotation = (angle: number) => [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)] as const;
 const xRotation = (angle: number) => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)] as const;
 
-export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: () => void) {
+// CorridorScene.readyFlicker uses the waiting clock, independent of frame rate and gameplay RNG.
+function lampHash(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function readyFlicker(seconds: number) {
+  const slot = Math.floor(seconds / 2.4);
+  if (lampHash(slot * 3.1 + 9.4) > 0.82) return 1;
+  const start = 0.2 + lampHash(slot * 7.3 + 1.9) * 0.9;
+  const t = seconds - slot * 2.4 - start;
+  if (t < 0 || t >= 0.8) return 1;
+  if (t < 0.08 || (t >= 0.17 && t < 0.22) || (t >= 0.46 && t < 0.6)) return 0.06;
+  return 0.82 + lampHash(slot + Math.floor(seconds * 40)) * 0.18;
+}
+
+export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: (side: Side) => void) {
   const named = new Map(Array.from(world.iterDescendants(root)).flatMap((entity) => {
     const name = world.get(entity, Name);
     return name.ok ? [[name.value.value, entity] as const] : [];
@@ -101,10 +118,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
     line = text;
     emit({ type: 'line', text });
   };
-  const finish = () => {
-    enterTable();
-    setPhase('done');
-  };
+  let covered=false;
+  let roomEntered=false;
   const open = () => {
     setPhase('open');
     emit({ type: 'audio', cue: 'door' });
@@ -112,8 +127,10 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   const receive = ({ data }: MessageEvent) => {
     if (data?.channel !== corridorChannel || !data.action) return;
     const action: CorridorAction = data.action;
+    if (action.type === 'covered' && phase === 'black') covered=true;
     if (action.type === 'sync') {
       if (phase === 'ready') {
+        reducedMotion = action.reducedMotion;
         const level = action.resumeLevel;
         resumeIndex = level && level >= 1 && level <= resumePlates.length ? level - 1 : undefined;
         visible(rightSeal, resumeIndex === undefined);
@@ -137,6 +154,10 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   };
   port.addEventListener('message', receive);
   return {
+    bulb: node('Opal.001'),
+    get lampScale() {
+      return phase === 'ready' && !reducedMotion ? readyFlicker(phaseTime) : 1;
+    },
     update(delta: number) {
       if (phase === 'done') return false;
       phaseTime += delta;
@@ -215,7 +236,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           }
         }
         if (side === 'R' && phaseTime >= 1.2) {
-          finish();
+          enterTable(side);
+          setPhase('done');
           return false;
         }
         if (side === 'L' && phaseTime >= rushDuration) {
@@ -223,9 +245,19 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           setPhase('black');
         }
       }
-      if (phase === 'black' && phaseTime >= (reducedMotion ? 2.2 : 2.9)) {
-        finish();
-        return false;
+      if (phase === 'black' && covered) {
+        // Render the room under the existing blackout. Once we give up the
+        // camera, no later corridor frame may write the doorway transform.
+        if (!roomEntered) {
+          enterTable(side);
+          roomEntered=true;
+          return true;
+        }
+        if (phaseTime >= (reducedMotion ? 2.2 : 2.9)) {
+          setPhase('done');
+          return false;
+        }
+        return true;
       }
       const lookWeight = Math.min(1, delta * 1.6);
       gazeX += (targetX - gazeX) * lookWeight;

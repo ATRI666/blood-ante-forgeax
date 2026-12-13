@@ -37,7 +37,7 @@ export const frontend: Plugin = {
       }
       let removeTable: (() => void) | undefined;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
-        removeTable = attachTableControls(root, port, audio, recordings.prepare, host);
+        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
         if (audio.isReady) audio.startAmbient();
         if (action.type === 'start') {
           // 新开一局：先播入场叙事，引擎 `start` 由导演的 startGame 分镜（34s）下发
