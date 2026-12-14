@@ -1,3 +1,5 @@
+import { paintContract } from './contract-paper.ts';
+import { contractMesh } from './table-voxel.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { quat } from '@forgeax/engine/math';
@@ -8,6 +10,7 @@ import { paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
 import { linearColor } from './table-layout.ts';
 import { burrows, type EntryFrame } from './corridor-gaze.ts';
+import { entrance } from './corridor-entrance.ts';
 
 type V = [number, number, number];
 function rotation(pitch=0,yaw=0,roll=0) {
@@ -32,41 +35,28 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
     world.set(h,Visibility,{state:on?VisibilityStateValue.inherited:VisibilityStateValue.hidden}).unwrap();
   }
   const sheet=kit.group(parent,{},true);
+  const porch=kit.group(parent,{},true);
+  const releaseEntrance=entrance(kit,assets,porch,block);
+  const porchLight=kit.light(porch,[-.28,2.35,3.14],0xffb461,0,3.5);
+  const hallLight=kit.light(porch,[.1,2.31,1.32],0xff983e,0,3.25);
+  let atEntrance=false;
   const hand=kit.group(sheet,{},true);
   const arm=kit.group(parent,{},true);
   const light=kit.light(parent,[.68,1.93,-.62],0xffcc92,1.08,1.86);
   const floorPool=kit.light(parent,[.39,.97,-3.22],0xffb875,1.35,2.1);
-  const map=paintedTexture(assets,384,576,c=>{
-    let seed=73;
-    const random=()=> (seed=seed*16807%2147483647)/2147483647;
-    const g=c.createLinearGradient(0,0,320,576);
-    g.addColorStop(0,'#e3bd7e');g.addColorStop(.58,'#f4d39a');g.addColorStop(1,'#c19862');
-    c.fillStyle=g;c.fillRect(0,0,384,576);
-    for(let i=0;i<4200;i++){
-      c.fillStyle='rgba(75,35,10,'+random()*.23+')';
-      c.fillRect(random()*384,random()*576,random()*8,random()*4);
-    }
-    c.strokeStyle='#7d4928';c.lineWidth=3;c.strokeRect(16,16,387,544);c.strokeRect(24,24,380,528);
-    c.fillStyle='#421c11';c.font='bold 66px SimSun, serif';c.fillText('血 契',103,111);c.fillRect(46,132,338,4);
-    for(let row=0;row<12;row++)for(let col=0;col<11;col++){
-      if(random()<.12)continue;
-      for(let j=0;j<6;j++)c.fillRect(52+col*29+random()*11,160+row*24+random()*12,3+random()*9,2+random()*3);
-    }
-    c.fillStyle=c.strokeStyle='#af1d12';
-    for(const radius of [97,84]){c.beginPath();c.lineWidth=radius===97?10:4;c.arc(377,437,radius,0,Math.PI*2);c.stroke()}
-    c.font='bold 78px SimSun,serif';c.fillText('印',312,464);
-    for(let i=0;i<64;i++)c.fillRect(249+random()*134,340+random()*177,random()*6,random()*7);
+  const edges:Array<[number,number]>=[];
+  const map=paintedTexture(assets,512,384,c=>{
+    c.save();c.beginPath();c.rect(0,0,256,384);c.clip();
+    paintContract(c,false,false,edges);
+    c.restore();c.translate(256,0);
+    c.beginPath();c.rect(0,0,256,384);c.clip();
+    paintContract(c,true,false,[]);
   });
-  const ink=kit.material(Materials.standard({baseColor:[.78,.74,.66,1],baseColorTexture:map,
-    metallic:0,roughness:1,emissive:[1,.9,.76],emissiveTexture:map,emissiveIntensity:.53}));
-  kit.spawn(sheet,kit.mesh(createPlaneGeometry(.196,.286).unwrap()),ink,{pos:[0,0,.001]});
-  block(sheet,0x956039,[0,0,-.002],[.195,.285,.003]);
-  for(let i=0;i<26;i++){
-    const w=.003+.005*Math.sin(i*9.24)**2;
-    block(sheet,0xd5ab71,[.097+w/2,.1375-i*.011,0],[w,.011,.002]);
-  }
+  const ink=kit.material(Materials.standard({baseColor:[.76,.72,.66,1],baseColorTexture:map,
+    metallic:0,roughness:1,emissive:[1,.95,.89],emissiveTexture:map,emissiveIntensity:.53}));
+  kit.spawn(sheet,kit.mesh(contractMesh(edges).unwrap()),ink,{});
   // The left edge of the paper splits the grip. The four fingers sit
-  // behind its backing (-3.5 mm), the thumb pad rests on the ink (+1 mm).
+  // behind the sheet, the thumb pad rests on the ink (+1 mm).
   block(hand,0xbc754e,[-.039,-.035,.001],[.064,.088,.043],rotation(0,0,-.17));
   block(hand,0xd78c5c,[-.025,-.019,.011],[.04,.064,.029]);
   for(let i=0;i<4;i++){
@@ -146,6 +136,12 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
       }
       if(!f&&asleep)return;
       asleep=!f;
+      if(atEntrance!==!!f?.approaching){
+        atEntrance=!!f?.approaching;
+        show(porch,atEntrance);
+        world.set(porchLight,PointLight,{intensity:atEntrance?5.6:0}).unwrap();
+      }
+      world.set(hallLight,PointLight,{intensity:f?.entryLight??0}).unwrap();
       show(sheet,!!f?.paper);show(hand,!!f?.hand);show(arm,!!f?.hand);show(rat,!!f?.rat);
       world.set(floorPool,PointLight,{intensity:1.35*(f?.warmth??0)}).unwrap();
       world.set(light,PointLight,{intensity:1.08*(f?.warmth??0)}).unwrap();
@@ -171,6 +167,6 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
         tail.forEach((seg,i)=>world.set(seg,Transform,{quat:rotation(0,(.18*Math.sin(cycle*.34-i*.53)+.045)*(1-duck),i===0?.37:i<=4?-.092:0)}).unwrap());
       }
     },
-    dispose(){kit.dispose();assets.release(map).unwrap();assets.release(haze).unwrap()}
+    dispose(){kit.dispose();releaseEntrance();assets.release(map).unwrap();assets.release(haze).unwrap()}
   };
 }

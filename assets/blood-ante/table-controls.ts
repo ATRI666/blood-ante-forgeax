@@ -4,7 +4,7 @@ import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
 import { tableSkin } from './table-skin.ts';
 import { tableOverlays } from './table-overlays.ts';
 import { itemFlavor } from './table-copy.ts';
-import type { guide, GuidePage } from './table-guide.ts';
+import { guide, type GuidePage } from './table-guide.ts';
 import { playerVision } from './player-recovery.ts';
 import { trialDialogue } from './trial-dialogue.ts';
 import { trialRule } from './trial-rule.ts';
@@ -42,7 +42,6 @@ export function attachTableControls(
   introPending = false,
 ) {
   const doc = root.ownerDocument;
-  // The HUD is visible before the guide module loads.
   const style=doc.createElement('style');
   style.textContent=tableSkin;
   doc.head.append(style);
@@ -236,8 +235,8 @@ export function attachTableControls(
   let book: GuideHandle | undefined;
   let openingBook = false;
   let guidePause = false;
-  const showGuide = async (page: GuidePage) => {
-    if (!latest || openingBook || book?.visible) return;
+  const showGuide = (page: GuidePage) => {
+    if (!active || !latest || openingBook || book?.visible) return;
     openingBook = true;
     const snap = latest;
     guidePause = !snap.paused && snap.started && !['victory','gameOver'].includes(snap.phase);
@@ -249,13 +248,11 @@ export function attachTableControls(
       guidePause = false;
     };
     try {
-      const module = await import('./table-guide.ts');
-      if (!active) return;
-      book ??= module.guide(root, tips.reset);
-      book.open(latest ?? snap, page, done);
-      openingBook = false;
-    } catch {
+      book ??= guide(root, tips.reset, () => audio.playPageTurn());
+      book.open(snap, page, done);
+    } catch (error) {
       done();
+      console.error('打开牌桌手册失败', error);
       showNotice('手册加载失败，请重试。');
     }
   };
@@ -301,7 +298,7 @@ export function attachTableControls(
     b.className = 'corner-chip';
     b.type = 'button';
     b.textContent = page === '战报' ? page : '规则 / 图鉴';
-    b.onclick = () => void showGuide(page);
+    b.onclick = () => showGuide(page);
     tools.append(b);
   }
   const mute=doc.createElement('button');
@@ -741,7 +738,7 @@ export function attachTableControls(
       if (latest?.paused) send({ type: 'resume' });
       void beginScene('restart');
     },
-    rules: () => void showGuide('规则'),
+    rules: () => showGuide('规则'),
     retry: () => send({ type: 'retry' }),
     quality: () => quality,
     setQuality(mode) {

@@ -4,7 +4,8 @@ import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
 import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import script from './original/data/corridor.json' with { type: 'json' };
-import type { TableAction } from './table-session.ts';
+import { isTableMessage, type TableAction } from './table-session.ts';
+import { watchCorridorFrame } from './resume-frame.ts';
 
 // Keep one indicator mounted across the contract and the walk. Releasing a
 // short press drains the ring without sending a skip to the next scene.
@@ -140,6 +141,16 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   shade.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 22%,rgba(3,5,4,.18) 60%,rgba(0,0,0,.64) 100%)';
   overlay.append(shade,controls, subtitle, live);
   const send = (action: CorridorAction) => port.postMessage({ channel: corridorChannel, action });
+  const approach = (event: Event) => send({type:'approach',seconds:(event as CustomEvent<number>).detail});
+  const landed = () => {
+    doc.removeEventListener('ba-flight-approach',approach);
+    send({type:'paperLanded'});
+  };
+  const flying = doc.documentElement.hasAttribute('data-ba-flight');
+  if (flying) {
+    doc.addEventListener('ba-flight-approach',approach);
+    doc.addEventListener('ba-paper-landed',landed,{once:true});
+  }
   let active = true;
   let starting = false;
   let rushCovered = false;
@@ -175,6 +186,8 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const reducedMotion = () => window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
   let menu: ReturnType<typeof mainMenu> | undefined;
   let directResume = false;
+  let revealFrame = 0;
+  let sceneChanged: (() => boolean) | undefined;
   const walk = async (resume: boolean) => {
     if (starting) return;
     starting = true;
@@ -190,12 +203,16 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     await fade;
     if (!active) return;
     if (directResume) {
+      sceneChanged = watchCorridorFrame(doc.querySelector('canvas'));
       send({type:'resume'});
       return;
     }
     send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
+    doc.removeEventListener('ba-flight-approach',approach);
+    doc.removeEventListener('ba-paper-landed', landed);
+    window?.cancelAnimationFrame(revealFrame);
     clearLoading();
     active = false;
     menu?.dispose();
@@ -205,7 +222,37 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     port.removeEventListener('message', receive);
     overlay.remove();
   };
+  const revealTable = () => {
+    revealFrame = 0;
+    sceneChanged = undefined;
+    if (!window || reducedMotion()) return detach();
+    const reveal = overlay.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-in-out',fill:'forwards'});
+    void reveal.finished.then(detach,detach);
+  };
   const receive = ({ data }: MessageEvent) => {
+    if (directResume && overlay.dataset.phase === 'done' && isTableMessage(data) && 'event' in data) {
+      if (!window || !active) return;
+      const event = data.event;
+      if (event.type === 'checkpoint' && event.resumed && !revealFrame) {
+        const start = window.performance.now();
+        let next = start;
+        const check = (now: number) => {
+          // Keep the opaque layer up until the browser actually replaces the
+          // corridor. A suspended or unreadable canvas must not trap the player.
+          if (now >= next) {
+            if (sceneChanged?.() || now - start >= 5000) return revealTable();
+            next = now + 80;
+          }
+          revealFrame = window.requestAnimationFrame(check);
+        };
+        revealFrame = window.requestAnimationFrame(check);
+      }
+      if (event.type === 'state' && event.snapshot.phase === 'playerTurn' && revealFrame) {
+        window.cancelAnimationFrame(revealFrame);
+        revealTable();
+      }
+      return;
+    }
     if (data?.channel !== corridorChannel || !data.event) return;
     const event: CorridorEvent = data.event;
     if (event.type === 'line') {
@@ -284,14 +331,11 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     if (event.phase === 'done') {
       if (sound.isReady) sound.stopCorridorDrone();
       if (event.side === 'R' && checkpoint) {
-        onEnter({ type: 'checkpoint', ...checkpoint });
-        if (directResume && !reducedMotion()) {
-          const curtain = doc.createElement('div');
-          curtain.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:120;background:#000';
-          root.append(curtain);
-          const reveal = curtain.animate([{opacity:1},{opacity:1,offset:.18},{opacity:0}],{duration:620,easing:'ease-out'});
-          reveal.onfinish = reveal.oncancel = () => curtain.remove();
+        if (directResume) {
+          overlay.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:120;background:#000';
         }
+        onEnter({ type: 'checkpoint', ...checkpoint });
+        if (directResume) return;
       } else {
         writeCheckpoint(window, null);
         onEnter({ type: 'start' });
@@ -303,6 +347,6 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   port.addEventListener('message', receive);
   root.append(overlay);
   port.start();
-  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion() });
+  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion(), flying });
   return detach;
 }

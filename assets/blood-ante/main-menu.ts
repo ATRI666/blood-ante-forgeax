@@ -2,7 +2,7 @@ import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import { menuStyle } from './main-menu-style.ts';
 import { tableSkin } from './table-skin.ts';
 import { tutorialHistory } from './table-tips.ts';
-import type { guide } from './table-guide.ts';
+import { guide } from './table-guide.ts';
 
 export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | null, start: (resume: boolean) => void) {
   const doc = root.ownerDocument, win = doc.defaultView!;
@@ -27,7 +27,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
   alert.setAttribute('role','status');
   const keys: HTMLButtonElement[] = [];
   let book: ReturnType<typeof guide> | undefined;
-  let alive = true, leaving = false, reading = false, exited = false;
+  let alive = true, leaving = false, exited = false;
   let lastSound = -Infinity;
   const reduced = win.matchMedia('(prefers-reduced-motion: reduce)');
   const rustle = () => {
@@ -50,19 +50,24 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     else if (!exited && sound.isReady) sound.resume();
   };
   const choose = (button: HTMLButtonElement) => {
-    if (leaving || reading || dialog.open || book?.visible || button.hasAttribute('data-active')) return;
+    if (leaving || dialog.open || book?.visible || button.hasAttribute('data-active')) return;
     for (const item of keys) item.toggleAttribute('data-active', item === button);
     if (sound.isReady) rustle();
     else if (win.navigator.userActivation?.hasBeenActive) activate();
   };
-  const option = (name: string, action: () => void) => {
+  const option = (name: string, action: () => void, detail?: string) => {
     const b = add(nav,'button');
     b.type = 'button';
-    add(b,'span',name);
+    const label = add(b,'span',name);
+    if (detail) {
+      b.className = 'ba-resume';
+      add(label,'small',detail);
+      b.setAttribute('aria-label',name + ' · ' + detail);
+    }
     keys.push(b);
     b.onpointerenter = b.onfocus = () => choose(b);
     b.onclick = () => {
-      if (leaving || reading || dialog.open || book?.visible) return;
+      if (leaving || dialog.open || book?.visible) return;
       choose(b);
       activate();
       action();
@@ -70,7 +75,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     return b;
   };
   const arrows = (e: KeyboardEvent) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || leaving || reading || dialog.open || book?.visible) return;
+    if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented || leaving || dialog.open || book?.visible) return;
     const i = keys.findIndex(b => b.hasAttribute('data-active'));
     const delta = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
     if (delta || e.key === 'Home' || e.key === 'End') {
@@ -174,16 +179,16 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     button(add(dialog,'footer'),'返回',() => dialog.close());
     dialog.showModal();
   };
-  const handbook = async () => {
-    reading = true;
+  const handbook = () => {
     alert.textContent = '';
     try {
-      const module = await import('./table-guide.ts');
-      if (!alive || leaving) return;
-      book ??= module.guide(root, history.reset);
+      // Keep the guide in the client bundle. Only its dialog is created on demand.
+      book ??= guide(root, history.reset, () => sound.playPageTurn());
       book.open(null,'规则',() => {});
-    } catch { alert.textContent = '手册加载失败，请重试。'; }
-    finally { reading = false; }
+    } catch (error) {
+      console.error('打开血契手册失败', error);
+      alert.textContent = '手册加载失败，请重试。';
+    }
   };
   const exit = () => {
     open('退出游戏');
@@ -218,8 +223,8 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
   };
   const first = option('开始赴约',() => leave(false));
   first.setAttribute('aria-label','开始赴约 · 走进走廊');
-  if (level) option('继续赴约',() => leave(true)).setAttribute('aria-label','继续赴约 · 第 ' + level + ' 层');
-  option('血契手册',() => void handbook());
+  if (level) option('继续赴约',() => leave(true),'第 ' + level + ' 层');
+  option('血契手册',handbook);
   option('设置',settings);
   option('退出游戏',exit);
   first.setAttribute('data-active','');

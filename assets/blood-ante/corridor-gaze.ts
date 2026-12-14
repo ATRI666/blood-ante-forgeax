@@ -33,7 +33,7 @@ function crossing(t:number,walk:boolean,dir:number){
 // The opening and the original walk share a camera. Blend view directions
 // instead of changing the target depth abruptly when the gaze leaves the page.
 export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
-    original:V,aim:V,idleClock:number,originalRoll:number){
+    original:V,aim:V,idleClock:number,originalRoll:number,arrival?:number){
   if(!['ready','contract','walk'].includes(phase))return null;
   const walk=phase==='walk',time=phase==='ready'?0:walk?readingSeconds:t;
   const ramp=(a:number,b:number)=>ease(time,a,b);
@@ -44,7 +44,8 @@ export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
   const rat=reduce||phase==='contract'&&idle<time?null:walk?crossing(t-2.54,true,1):crossing(idle,false,Math.floor(idleClock/9.4)%2?-1:1);
   const follow=walk&&!reduce?ease(t,2.47,3.8)*(1-ease(t,4.2,5.94)):0;
   const strength=reduce?.25:1;
-  const breath=reduce?0:Math.sin(elapsed*2.1)*.006;
+  const settle=phase==='ready'?(arrival===undefined?ease(idleClock,0,.8):0):1;
+  const breath=reduce?0:Math.sin(elapsed*2.1)*.006*settle;
   const eye:V=walk?original:[
     (.655+.226*lean-.129*draw)*(1-lift),
     1.6+breath-.038*lean+.038*draw-.028*draw*(1-lift),
@@ -56,7 +57,7 @@ export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
   center[0]-=.36*release;
   center[2]+=.28*release;
   const yaw=lerp(-Math.PI/2,-.25,draw),pitch=-.54*draw+.26*release;
-  const roll=.022+.049*draw+.15*release+(1-close)*.015*Math.sin(elapsed*3);
+  const roll=.022+.049*draw+.15*release+(1-close)*.015*Math.sin(elapsed*3)*settle;
   const grip:V=[paperEdge-.37*(1-pinch),-.066-.57*(1-pinch)+.047*Math.sin(Math.PI*pinch),
     .68*(1-ramp(.41,1.38))];
   const wrist=paperWrist(center,grip,pitch,yaw,roll);
@@ -65,13 +66,26 @@ export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
   const focus=ramp(1.72,3.13);
   let azimuth=(.496+.188*lean-.46*focus)*(1-lift);
   let down=(.158+.047*lean+.326*focus*strength)*(1-lift)+.007*lift;
+  const approaching=phase==='ready' && arrival!==undefined;
+  let entryLight=0;
+  if(approaching){
+    // One lens from the street at +Z through the sill at 2.4 to the menu at 0.
+    const p=Math.min(1,Math.max(0,(arrival+.10)/2.97));
+    const slide=.5-.5*Math.cos(Math.PI*p), through=ease(arrival,1.72,2.94);
+    eye[0]=lerp(-1.45,.655,slide)+.27*Math.sin(slide*Math.PI);
+    eye[1]=lerp(1.44,1.6+breath,slide)+.037*Math.sin(2*Math.PI*slide);
+    eye[2]=5.52*(1-slide);
+    azimuth=lerp(.30-.238*ease(arrival,.34,1.64),.496,through);
+    down=lerp(.052+.04*Math.sin(Math.PI*slide),.158,through);
+    entryLight=2.58*(1-ease(arrival,1.72,2.67));
+  }
   if(walk){
     const sway=reduce?0:ease(t,0,1.61)*(1-follow*.95);
     azimuth=Math.atan2(aim[0]-eye[0],eye[2]-aim[2])*sway+follow*(-.168+.334*ease(t,3.25,4.88));
     down=lerp(.007,Math.atan2(eye[1]-aim[1],eye[2]-aim[2]),sway)+.497*follow;
   }
   const target:V=[eye[0]+Math.sin(azimuth)*Math.cos(down),eye[1]-Math.sin(down),eye[2]-Math.cos(azimuth)*Math.cos(down)];
-  return {eye,target,roll:walk?originalRoll*(1-.82*follow)*strength:0,rat,hand,paper,
+  return {eye,target,approaching,entryLight,roll:walk?originalRoll*(1-.82*follow)*strength:0,rat,hand,paper,
     warmth:1-ease(time,3.62,4.8),follow};
 }
 export type EntryFrame=NonNullable<ReturnType<typeof entryFrame>>;

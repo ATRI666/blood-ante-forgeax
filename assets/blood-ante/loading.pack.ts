@@ -1,0 +1,26 @@
+import type {} from '@forgeax/engine/devkit/plugin-build';
+import type { Plugin } from '@forgeax/engine/plugin';
+import { definePack, definePackageId } from '@forgeax/engine/pack/source';
+import { ok } from '@forgeax/engine/types';
+import { flight } from './flight/screen.ts';
+
+// The build host inlines the cover before the renderer or asset packs start.
+export const loading: Plugin = {
+  name: 'blood-ante/flight',
+  apply(ctx) {
+    ctx.provide('devkitAppOptions', {
+      loadingLabels: {lang:'zh-CN'},
+      startupUi: {loading:flight},
+    });
+  },
+};
+
+export default definePack({
+  schemaVersion:'2.0.0', plugins:true,
+  packageId:definePackageId('368867f7-b83f-4d6c-b9aa-b3b0bf86abe9'),
+  build:()=>ok({
+    'plugin/loading':{
+      kind:'plugin', module:{specifier:'./loading.pack.ts',export:'loading'},
+    },
+  }),
+});

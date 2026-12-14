@@ -7,9 +7,11 @@ import script from './original/data/corridor.json' with { type: 'json' };
 
 export const corridorChannel = 'blood-ante/corridor';
 type Side = 'L' | 'R';
-type Phase = 'ready' | 'contract' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'done';
+type Phase = 'ready' | 'contract' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'resuming' | 'done';
 export type CorridorAction =
-  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean }
+  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean }
+  | { readonly type: 'paperLanded' }
+  | { readonly type: 'approach'; readonly seconds: number }
   | { readonly type: 'resume' }
   | { readonly type: 'covered' }
   | { readonly type: 'skip' }
@@ -98,6 +100,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   let phaseTime = 0;
   let elapsed = 0;
   let idleClock=0;
+  let flying=false;
+  let arrival=0;
   let opening:EntryFrame|null=null;
   let gazeX = 0;
   let gazeY = 1.5;
@@ -131,10 +135,19 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   const receive = ({ data }: MessageEvent) => {
     if (data?.channel !== corridorChannel || !data.action) return;
     const action: CorridorAction = data.action;
+    if(action.type==='approach' && flying && phase==='ready' && Number.isFinite(action.seconds)){
+      arrival=Math.max(arrival,Math.min(action.seconds,3.6));
+    }
+    if (action.type === 'paperLanded' && phase === 'ready') {
+      flying = false;
+      idleClock = 0;
+    }
     if (action.type === 'covered' && phase === 'black') covered=true;
     if (action.type === 'sync') {
       if (phase === 'ready') {
         reducedMotion = action.reducedMotion;
+        flying = !!action.flying && !reducedMotion;
+        arrival=0;
         const level = action.resumeLevel;
         resumeIndex = level && level >= 1 && level <= resumePlates.length ? level - 1 : undefined;
         visible(rightSeal, resumeIndex === undefined);
@@ -144,8 +157,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
     }
     if (action.type === 'resume' && phase === 'ready' && resumeIndex !== undefined) {
       side = 'R';
-      enterTable(side);
-      setPhase('done');
+      opening = null;
+      setPhase('resuming');
       return;
     }
     if (action.type === 'walk' && phase === 'ready') {
@@ -187,6 +200,12 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
     },
     update(delta: number) {
       if (phase === 'done') return false;
+      if (phase === 'resuming') {
+        // Apply the room switch in the same update pass as the door routes.
+        enterTable(side);
+        setPhase('done');
+        return false;
+      }
       phaseTime += delta;
       if(phase==='ready'||phase==='contract')idleClock+=delta;
       if(phase==='contract'){
@@ -302,7 +321,11 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       const lookWeight = Math.min(1, delta * 1.6);
       gazeX += (targetX - gazeX) * lookWeight;
       gazeY += (targetY - gazeY) * lookWeight;
-      opening=entryFrame(phase,phaseTime,elapsed,reducedMotion,[x,y,z],[gazeX,gazeY,-14],idleClock,roll);
+      opening=entryFrame(phase,phaseTime,elapsed,reducedMotion,[x,y,z],[gazeX,gazeY,-14],idleClock,roll,flying?arrival:undefined);
+      if (flying && phase === 'ready' && opening) {
+        opening.paper = null;
+        opening.rat = null;
+      }
       if(opening){[x,y,z]=opening.eye;roll=opening.roll}
       const pos = [x, y, z] as const;
       const view = quat.fromLookAt(quat.create(), pos, opening?.target??[gazeX, gazeY, -14], [0, 1, 0]);

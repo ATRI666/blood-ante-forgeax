@@ -18,6 +18,33 @@ class Surface {
   finish(){return meshFromInterleaved(new Float32Array(this.vertices),new Uint32Array(this.indices));}
 }
 
+// The contract uses the front and ink-through reverse of a single atlas. Its
+// relief follows the same row spans as the airborne sheet, including the seal.
+export function contractMesh(edges:readonly (readonly [number,number])[]){
+  const s=new Surface(),width=.196,height=.286,thickness=.0018;
+  const front=.001,back=front-thickness;
+  const x=(u:number)=>width*(u/256-.5);
+  for(let i=0;i<edges.length;i++){
+    const [l,r]=edges[i]!,a=x(l),b=x(r),w=b-a;
+    const v=i/edges.length,dv=1/edges.length,h=dv*height,y=height*(.5-v)-h;
+    const u=l/512,du=(r-l)/512;
+    s.quad(2,1,front,a,y,w,h,u,v,du,dv);
+    s.quad(2,-1,back,a,y,w,h,.5+u,v,du,dv);
+    s.quad(0,-1,a,y,back,h,thickness,u,v,0,dv);
+    s.quad(0,1,b,y,back,h,thickness,u+du,v,0,dv);
+    // Close only exposed steps along the torn edges.
+    for(const side of [-1,1]){
+      const other=edges[i-side],top=side>0?y+h:y;
+      if(!other)s.quad(1,side,top,back,a,thickness,w,u,v,0,0);
+      else{
+        if(other[0]>l)s.quad(1,side,top,back,a,thickness,x(other[0])-a,u,v,0,0);
+        if(other[1]<r)s.quad(1,side,top,back,x(other[1]),thickness,b-x(other[1]),u+du,v,0,0);
+      }
+    }
+  }
+  return s.finish();
+}
+
 export function reliefPlane(width:number,height:number,px:number,py:number,
   runs:readonly (readonly [number,number,number,number,number])[]) {
   const s=new Surface();

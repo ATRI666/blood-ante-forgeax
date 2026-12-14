@@ -42,6 +42,7 @@ export default async function mainMenu(play) {
   assert.ok(taught.complete);
   await play.reload(); await ready();
   await button(/继续赴约/).waitFor({state:'visible'});
+  assert.equal(await button(/继续赴约/).locator('small').innerText(),'第 1 层');
   await button(/^设置$/).click();
   assert.equal(await page.locator('.ba-menu-dialog select').inputValue(),'balanced');
   await button(/^返回$/).click();
@@ -50,6 +51,7 @@ export default async function mainMenu(play) {
   await button(/继续赴约/).click();
   await page.locator('[aria-label="牌局"]').waitFor({state:'attached'});
   await play.waitFor(s=>!s.trial && s.phase==='playerTurn',{read,timeoutMs:45000});
+  await page.locator('section[data-phase]').waitFor({state:'detached'});
   assert.equal(await page.locator('section[data-phase]').count(),0);
   await shot('resumed');
   const noWarning=async()=>{

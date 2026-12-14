@@ -7,6 +7,10 @@ export const menuStyle = `
 .ba-title nav{display:grid;gap:3px;justify-items:start}
 .ba-title button{box-sizing:border-box;width:100%;min-width:210px;display:flex;align-items:center;height:clamp(38px,5.55vh,54px);gap:13px;padding:0;margin:0;background:none;border:0;cursor:pointer;touch-action:manipulation;white-space:nowrap;font:normal clamp(14px,1.11vw,20px) "Microsoft YaHei",sans-serif;letter-spacing:.29em;color:#cebeaa;transition:color .18s,text-shadow .22s}
 .ba-title button span{transform-origin:left center;transition:transform .21s}
+.ba-title button.ba-resume{box-sizing:content-box;padding-bottom:1.16em}
+.ba-title .ba-resume span{position:relative;text-align:left}
+.ba-title .ba-resume small{position:absolute;top:calc(100% + .18em);left:0;color:#b79a78;font:normal clamp(11px,.8vw,14px)/1.2 "Microsoft YaHei",sans-serif;letter-spacing:.14em;text-shadow:0 1px 4px #080503}
+.ba-title .ba-resume[data-active] small{color:#e3bd8b}
 .ba-title button:before{box-sizing:content-box;content:"";width:5px;height:5px;transform:rotate(45deg);background:#9d785544;border:1px solid #ad91755e;transition:background .19s,box-shadow .2s,border-color .19s}
 .ba-title button:after{content:"";width:64px;height:1px;margin-left:.38em;background:linear-gradient(to right,#a84730,transparent);transform-origin:left;transform:scaleX(0);transition:transform .32s cubic-bezier(.22,.7,.2,1)}
 .ba-title button:last-child{color:#988570;font-size:clamp(13px,.98vw,18px);margin-top:10px}

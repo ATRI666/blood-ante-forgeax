@@ -1,3 +1,4 @@
+import { guideStyle } from './guide-style.ts';
 // Only mounted after leaving the corridor. Keep the lesson's own layers independent.
 export const tableSkin = `
 #forgeax-status{display:none!important}
@@ -45,46 +46,25 @@ export const tableSkin = `
 .ba-stats dt{color:#d9cfbe40}
 .ba-stats dd{font:16px/24px Georgia,serif;margin-top:4px}
 .ba-stats footer{display:flex;gap:12px;margin-top:8px;justify-content:center;flex-wrap:wrap}
-.ba-guide{margin:auto;pointer-events:auto;max-height:82dvh;overflow-y:auto;width:min(672px,100% - 32px);max-width:none;padding:24px;background:rgb(13 17 18/.95);border:1px solid #b4552d4d;box-shadow:0 25px 50px -12px #000c;overscroll-behavior:contain}
-.ba-guide::backdrop{background:rgb(0 0 0/.78);backdrop-filter:blur(8px)}
-.ba-guide header,.ba-guide nav{display:flex;align-items:flex-start;gap:12px}
-.ba-guide header{justify-content:space-between}
-.ba-guide header button,.ba-guide .ba-reset{color:#d9cfbe66;letter-spacing:.3em;font:12px/16px system-ui;letter-spacing:.3em}
-.ba-guide nav button{padding:0 4px 4px;border-bottom:2px solid transparent;letter-spacing:.25em;color:#d9cfbe59}
-.ba-guide button:hover{color:#d9cfbecc}
-.ba-guide nav button[aria-pressed=true]{color:#d9cfbe;border-color:#d97845}
-.ba-guide>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px;font:12px/1.625 system-ui;color:#d9cfbeb3}
-.ba-guide article{display:flex;gap:12px;border:1px solid #ffffff0d;background:#0004;padding:12px}
-.ba-guide article>span{font:24px/32px Georgia,serif;color:#d97845cc}
-.ba-guide h3{font:14px/20px Georgia,"Times New Roman",serif;color:#d9cfbe}
-.ba-guide p,.ba-guide i,.ba-guide small{display:block;margin-top:4px}
-.ba-guide article p{color:#ffffffe6}
-.ba-guide i{font:italic 11px/1.625 system-ui;color:#d9cfbe66}
-.ba-guide small{font:10px/1.5 system-ui;letter-spacing:.2em;color:#d9cfbe4d;text-transform:uppercase}
-.ba-guide[data-page=王牌图鉴] article{border-color:#b4552d1a}
-.ba-guide[data-page=王牌图鉴] article>span{color:#ffd230cc}
-.ba-guide[data-page=王牌图鉴] small{font-family:Georgia,serif;letter-spacing:.16em;margin-top:2px;color:#d9cfbe66}
-.ba-guide[data-page=王牌图鉴] article p{color:#d9cfbeb3}
-.ba-guide[data-page=规则]>div{gap:16px}
-.ba-guide section{border-left:1px solid #b4552d40;padding-left:12px}
-.ba-guide section small{margin-top:0;letter-spacing:.3em;color:#d97845b3}
-.ba-guide section h3{margin-top:4px;font-size:16px;line-height:24px}
-.ba-guide .ba-levels,.ba-guide .ba-reset{grid-column:1/-1}
-.ba-guide .ba-levels>div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
-.ba-guide .ba-levels span{color:#d97845cc}
-.ba-guide .ba-reset{justify-self:start;font-size:10px}
-.ba-guide[data-page=战报]{width:min(576px,100% - 32px);padding:20px}
-.ba-guide[data-page=战报] header{align-items:center}
-.ba-guide[data-page=战报] header button{font-size:10px}
-.ba-guide h2{font:18px/28px Georgia,serif}
-.ba-guide[data-page=战报]>div{display:block;margin-top:16px;color:#d9cfbe8c;text-shadow:0 1px 3px #000e}
-.ba-guide[data-page=战报] p{margin-top:6px}
+.ba-guide:not(.ba-book){margin:auto;pointer-events:auto;max-height:82dvh;overflow-y:auto;width:min(672px,100% - 32px);max-width:none;padding:24px;background:rgb(13 17 18/.95);border:1px solid #b4552d4d;box-shadow:0 25px 50px -12px #000c;overscroll-behavior:contain}
+.ba-guide:not(.ba-book)::backdrop{background:rgb(0 0 0/.78);backdrop-filter:blur(8px)}
+.ba-guide:not(.ba-book) header,.ba-guide:not(.ba-book) nav{display:flex;align-items:flex-start;gap:12px}
+.ba-guide:not(.ba-book) header{justify-content:space-between}
+.ba-guide:not(.ba-book) header button,.ba-guide:not(.ba-book) .ba-reset{color:#d9cfbe66;letter-spacing:.3em;font:12px/16px system-ui;letter-spacing:.3em}
+.ba-guide:not(.ba-book) button:hover{color:#d9cfbecc}
+.ba-guide:not(.ba-book)>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:24px;font:12px/1.625 system-ui;color:#d9cfbeb3}
+.ba-guide:not(.ba-book)[data-page=战报]{width:min(576px,100% - 32px);padding:20px}
+.ba-guide:not(.ba-book)[data-page=战报] header{align-items:center}
+.ba-guide:not(.ba-book)[data-page=战报] header button{font-size:10px}
+.ba-guide:not(.ba-book) h2{font:18px/28px Georgia,serif}
+.ba-guide:not(.ba-book)[data-page=战报]>div{display:block;margin-top:16px;color:#d9cfbe8c;text-shadow:0 1px 3px #000e}
+.ba-guide:not(.ba-book)[data-page=战报] p{margin-top:6px}
 .ba-item{position:fixed;pointer-events:none;z-index:60;max-width:224px;border:1px solid #b4552d66;border-radius:2px;background:#0d1112f2;padding:8px 12px;box-shadow:0 10px 15px #0009;backdrop-filter:blur(8px);font-size:11px;line-height:1.625}
 .ba-item strong{font:14px/20px Georgia,serif}
 .ba-item small{display:block;color:#d97845;font-size:10px;letter-spacing:.1em;margin-top:2px}
 .ba-item i{display:block;margin-top:4px;color:#d9cfbe73}
 .ba-item div{margin-top:4px;color:#d9cfbee6}
-@media(max-width:639px){.ba-guide>div,.ba-guide .ba-levels>div{grid-template-columns:1fr}.ba-guide{padding:16px}.ba-guide nav{gap:4px}.ba-guide header button{letter-spacing:.08em}.ba-hud>header{letter-spacing:.1em}.ba-hud>header span+span{letter-spacing:.08em}.ba-hud>header span:first-child:before{display:none}}
+@media(max-width:639px){.ba-guide:not(.ba-book){padding:16px}.ba-guide:not(.ba-book) header button{letter-spacing:.08em}.ba-hud>header{letter-spacing:.1em}.ba-hud>header span+span{letter-spacing:.08em}.ba-hud>header span:first-child:before{display:none}}
 @media(prefers-reduced-motion:reduce){.ba-hud .ba-banner[data-beat] small,.ba-hud .ba-banner[data-beat]{animation:none}}
 :is(.ba-hud,.ba-mobile) .metal-btn {
   position: relative;
@@ -234,4 +214,4 @@ export const tableSkin = `
 @media(max-height:410px){.ba-hud.is-touch>nav{gap:2px;bottom:6px;left:6px}.ba-hud .ba-stack{gap:4px}.ba-hud .ba-stack .metal-btn{padding-block:8px}.ba-hud .ba-rest>section{gap:10px}}
 @media(max-width:720px){.ba-mobile .metal-btn{padding:8px 10px}.ba-hud.is-touch .corner-chip{padding-inline:7px}.ba-hud.is-touch .volume-slider{width:78px}}
 @media(prefers-reduced-motion:reduce){.ba-hud .metal-btn,.ba-mobile .metal-btn{transition:none}}
-`;
+` + guideStyle;

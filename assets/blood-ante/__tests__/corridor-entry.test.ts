@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Name, Transform } from '@forgeax/engine/scene';
 import type { World, EntityHandle } from '@forgeax/engine/ecs';
 import { attachCorridorMotion, corridorChannel, readyFlicker, type CorridorAction, type CorridorEvent } from '../corridor-motion.ts';
+import { changedScene, watchCorridorFrame } from '../resume-frame.ts';
 
 function readyFixture(reducedMotion:boolean) {
   const nodes=['DoorPivotL','DoorPivotR','DoorPlateRuntimeL','RightDoorSealRuntime',
@@ -75,6 +76,60 @@ describe('走廊等待时的吊灯',()=>{
 });
 
 describe('走廊向房间移交镜头',()=>{
+  it('B1 开门跟拍只穿过一次门槛，最终与原主菜单机位对齐',()=>{
+    const {motion,send}=readyFixture(false);
+    send({type:'sync',resumeLevel:3,reducedMotion:false,flying:true});
+    let previous=6,crossings=0;
+    for(let n=0;n<=195;n++){
+      send({type:'approach',seconds:n/60});
+      motion.update(1/60);
+      const frame=motion.opening!;
+      const [x,,z]=frame.eye;
+      expect(frame.paper).toBeNull();
+      expect(z).toBeLessThanOrEqual(previous);
+      if(z<=2.4 && previous>2.4)crossings++;
+      if(z>1.9 && z<2.55)expect(Math.abs(x)).toBeLessThan(.65);
+      previous=z;
+    }
+    expect(crossings).toBe(1);
+    const aligned=motion.opening!;
+    expect(aligned.entryLight).toBe(0);
+    send({type:'paperLanded'});
+    motion.update(0);
+    for(let i=0;i<3;i++){
+      expect(motion.opening!.eye[i]).toBeCloseTo(aligned.eye[i]!,5);
+      expect(motion.opening!.target[i]).toBeCloseTo(aligned.target[i]!,5);
+    }
+    expect(motion.opening!.approaching).toBe(false);
+    expect(motion.opening!.paper).toBeTruthy();
+    motion.dispose();
+  });
+  it('加载动画持有契纸时墙上不重复显示，落定后再开始老鼠待机',()=>{
+    const {motion,send,phase}=readyFixture(false);
+    send({type:'sync',resumeLevel:1,reducedMotion:false,flying:true});
+    motion.update(2.8);
+    expect(motion.opening?.paper).toBeNull();
+    expect(motion.opening?.rat).toBeNull();
+    send({type:'paperLanded'});
+    motion.update(.01);
+    expect(phase()).toBe('ready');
+    expect(motion.opening?.paper).toBeTruthy();
+    expect(motion.opening?.rat).toBeNull();
+    motion.update(2.7);
+    expect(motion.opening?.rat).toBeTruthy();
+    send({type:'walk',readPaper:true,reducedMotion:false,showSilhouette:true});
+    motion.update(1.2);
+    expect(motion.opening?.hand).toBe(true);
+    motion.dispose();
+  });
+  it('续档只在换景后揭幕，忽略原画面、灯光变暗和空帧',()=>{
+    const corridor=new Uint8ClampedArray([30,12,6,255,200,110,52,255]);
+    expect(changedScene(corridor,corridor)).toBe(false);
+    expect(changedScene(corridor,new Uint8ClampedArray([15,6,3,255,100,55,26,255]))).toBe(false);
+    expect(changedScene(corridor,new Uint8ClampedArray(8))).toBe(false);
+    expect(changedScene(corridor,new Uint8ClampedArray([180,104,52,255,28,21,16,255]))).toBe(true);
+    expect(watchCorridorFrame(null)).toBeUndefined();
+  });
   it('黑影经过时吊灯缓暗，门开后才出现背光，切回房间后关闭',()=>{
     const {motion,send,phase}=readyFixture(false);
     send({type:'walk',reducedMotion:false,showSilhouette:true});
@@ -141,6 +196,8 @@ describe('走廊向房间移交镜头',()=>{
     send({type:'resume'});
     send({type:'resume'});
     send({type:'walk',readPaper:true,reducedMotion:false,showSilhouette:true});
+    expect(phase()).toBe('resuming');
+    expect(motion.update(.016)).toBe(false);
     expect(phase()).toBe('done');
     expect(enter).toHaveBeenCalledWith('R');
     expect(enter).toHaveBeenCalledOnce();
@@ -148,6 +205,20 @@ describe('走廊向房间移交镜头',()=>{
     expect(cameraWrite).not.toHaveBeenCalled();
     motion.dispose();
   });
+  for(const reduced of [false,true]){
+    it('续档在场景更新中切换，不再写回走廊，减少动态='+reduced,()=>{
+      const {motion,send,enter,cameraWrite}=readyFixture(reduced);
+      motion.update(.2);
+      cameraWrite.mockClear();
+      send({type:'resume'});
+      expect(motion.opening).toBeNull();
+      expect(enter).not.toHaveBeenCalled();
+      for(let n=0;n<6;n++) expect(motion.update(.5)).toBe(false);
+      expect(enter).toHaveBeenCalledOnce();
+      expect(cameraWrite).not.toHaveBeenCalled();
+      motion.dispose();
+    });
+  }
   it('右门不等左门黑场，直接续档',()=>{
     const {motion,phase,enter}=corridorFixture('R',false);
     expect(phase()).toBe('done');
