@@ -57,7 +57,7 @@ export type SceneMessage =
   | { readonly channel: typeof sceneChannel; readonly type: 'targetArmed'; readonly armed: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'stealTargeting'; readonly active: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'hint'; readonly text: string | null }
-  | { readonly channel: typeof sceneChannel; readonly type: 'audioCue'; readonly cue: 'bulletTrayReveal' | 'supplyTrayRise' }
+  | { readonly channel: typeof sceneChannel; readonly type: 'audioCue'; readonly cue: 'bulletTrayReveal' | 'supplyTrayRise' | 'bossBreath' | 'stitch' }
   /**
    * 叙事导演画面（黑场 / 对焦 / 遮幅 / 账页 / 字幕）。
    * `vignette` 是调色层当前暗角目标值：原生无后期通道，由界面用 DOM 遮罩近似。

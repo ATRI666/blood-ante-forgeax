@@ -834,6 +834,12 @@ export class PixelFilmPlayer {
       return clamp01((t - this.skipAt) / SKIP_FADE);
     }
     if (t < FADE_IN) return clamp01(1 - t / FADE_IN);
+    // 胜利结局「赎契」尾段：吊灯闪烁两下后干脆熄灭收束
+    if (this.spec.levelIndex === 'win' && t >= 7.25) {
+      if (t >= 7.3 && t < 7.42) return 0.65;
+      if (t >= 7.56 && t < 7.66) return 0.82;
+      if (t >= 7.82) return clamp01((t - 7.82) / 0.45);
+    }
     const outStart = this.spec.duration - FADE_OUT;
     if (t > outStart) return clamp01((t - outStart) / FADE_OUT);
     return 0;

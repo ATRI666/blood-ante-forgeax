@@ -43,6 +43,7 @@ import { tableTrumps } from "./table-trumps.ts";
 import { cardInk } from './table-card-ink.ts';
 import { cardModels, tableCards, tableDeckPile, type CardModel } from './table-cards.ts';
 import { tableWeapon, weaponLight } from './table-weapon.ts';
+import { createMergedBoxesGeometry } from './table-voxel.ts';
 import type { ActorId } from './original/game/GameEngine.ts';
 
 /** 与 three.js transparent: true, depthWrite: false 等价的引擎混合状态 */
@@ -449,6 +450,40 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const seam=world.spawn({component:Transform,data:{pos:[0,1.87,-2.96]}},
         {component:PointLight,data:{color:linearColor(0xffbf77),range:2.4,intensity:0}},tableParent).unwrap();
       yield ()=>world.despawn(seam).unwrap();
+      // 3D 结局 B 体素风发光缝线：9 枚交错暖金体素针脚 + 裂隙光带，合批为单 Mesh（0 额外常态开销）。
+      const seamBase = [...linearColor(0xffe0a3), 1] as const;
+      const seamEmissive = linearColor(0xffb85c);
+      const seamMesh = assets.create(createMergedBoxesGeometry([
+        { size: [0.42, 0.018, 0.014], pos: [0, 0, 0] },
+        { size: [0.022, 0.064, 0.022], pos: [-0.18, 0.006, 0.008] },
+        { size: [0.022, 0.056, 0.022], pos: [-0.135, -0.008, 0.01] },
+        { size: [0.024, 0.072, 0.024], pos: [-0.09, 0.009, 0.012] },
+        { size: [0.022, 0.06, 0.022], pos: [-0.045, -0.006, 0.01] },
+        { size: [0.026, 0.078, 0.026], pos: [0, 0.004, 0.014] },
+        { size: [0.022, 0.062, 0.022], pos: [0.045, -0.007, 0.01] },
+        { size: [0.024, 0.07, 0.024], pos: [0.09, 0.008, 0.012] },
+        { size: [0.022, 0.056, 0.022], pos: [0.135, -0.006, 0.01] },
+        { size: [0.022, 0.062, 0.022], pos: [0.18, 0.005, 0.008] },
+      ]).unwrap()).unwrap();
+      const seamMat = assets.create(Materials.standard({
+        baseColor: seamBase,
+        emissive: seamEmissive,
+        emissiveIntensity: 0,
+        roughness: 0.4,
+        metallic: 0.05,
+      })).unwrap();
+      const seamVoxels = world.spawn(
+        { component: Transform, data: { pos: [0, 1.87, -2.93] } },
+        { component: MeshFilter, data: { assetHandle: seamMesh } },
+        { component: MeshRenderer, data: { materials: [seamMat] } },
+        { component: Visibility, data: { state: VisibilityStateValue.hidden } },
+        tableParent,
+      ).unwrap();
+      yield () => {
+        world.despawn(seamVoxels).unwrap();
+        assets.release(seamMat);
+        assets.release(seamMesh);
+      };
       let glow=0,snap=0;
       const floorLight = world.spawn(
         { component: Transform, data: { pos: [-1.35, 0.48, 3.05] } },
@@ -858,14 +893,28 @@ export const probe: Plugin.Object<ProbeConfig> = {
         onFinish: () => {
           glow=0;snap=0;introHands.reset();
           world.set(seam,PointLight,{intensity:0}).unwrap();
+          world.set(seamVoxels, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
+          assets.update(seamMat, Materials.standard({
+            baseColor: seamBase,
+            emissive: seamEmissive,
+            emissiveIntensity: 0,
+            roughness: 0.4,
+            metallic: 0.05,
+          }));
           if (!narrativePausedEngine) return;
           narrativePausedEngine = false;
           sessionRef?.dispatch({ type: 'resume' });
         },
         onAction(action){
           if(action==='headSnap')snap=.38;
-          if(action==='sutureGlow')glow=.001;
+          if(action==='sutureGlow'){
+            glow=.001;
+            world.set(seamVoxels, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
+          }
           if(action==='reachHand')introHands.reach();
+        },
+        onSfx(sfx) {
+          postScene({ channel: sceneChannel, type: 'audioCue', cue: sfx } satisfies SceneMessage);
         },
       });
       let queuedNarrative: NarrativeMode | null = null;
@@ -1122,7 +1171,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if(latestState?.paused&&!narrativePausedEngine)return;
           if(glow){
             glow=Math.min(1,glow+delta/2);
-            world.set(seam,PointLight,{intensity:glow*3.6}).unwrap();
+            const pulse = 0.85 + 0.15 * Math.sin(sceneMs * 0.009);
+            world.set(seam,PointLight,{intensity:glow*3.8*pulse}).unwrap();
+            assets.update(seamMat, Materials.standard({
+              baseColor: seamBase,
+              emissive: seamEmissive,
+              emissiveIntensity: glow * 5.6 * pulse,
+              roughness: 0.4,
+              metallic: 0.05,
+            }));
           }
           renderedCards.update(delta);
           deckPile.update(delta);

@@ -44,6 +44,7 @@ export interface NarrativeBeat {
   /** 逐章压力档位：0 门厅 1 账房 2 刑台 */
   readonly mood?: number;
   readonly action?: 'startGame' | 'headSnap' | 'finish' | 'sutureGlow' | 'reachHand';
+  readonly sfx?: 'bossBreath' | 'stitch';
 }
 
 export interface NarrativeSubtitle {
@@ -80,6 +81,8 @@ export interface NarrativeDeps {
   onFinish(mode: NarrativeMode): void;
   /** 兼容层 `triggerHeadSnap` / `triggerSutureGlow` / `triggerReachHand` */
   onAction(action: 'headSnap' | 'sutureGlow' | 'reachHand'): void;
+  /** 3D 叙事节拍音效（endingB 呼吸与缝线声） */
+  onSfx?(sfx: 'bossBreath' | 'stitch'): void;
 }
 
 /** 入场 ≈40s（含 T1）；时间轴与兼容层 `INTRO_BEATS_RAW` 逐条一致 */
@@ -157,10 +160,10 @@ const T3_BEATS_RAW: readonly NarrativeBeat[] = [
 /** 结局 B「团聚·吞噬即重逢」≈7.2s：缝线透光 → 伸手 → 黑屏缝线声；无旁白 */
 const ENDING_B_BEATS: readonly NarrativeBeat[] = [
   { at: 0, black: 0, letterbox: true, shot: 'table', shotDuration: 2.8, grade: { lamp: 0.7, vignette: 1.15 } },
-  { at: 0.5, action: 'sutureGlow' },
+  { at: 0.5, action: 'sutureGlow', sfx: 'bossBreath' },
   { at: 2.8, shot: 'endingReach', shotDuration: 2.8, grade: { lamp: 0.55 } },
-  { at: 3.4, action: 'reachHand' },
-  { at: 5.6, black: 1, grade: { lamp: 0 } },
+  { at: 3.4, action: 'reachHand', sfx: 'stitch' },
+  { at: 5.6, black: 1, sfx: 'stitch', grade: { lamp: 0 } },
   { at: 7.2, action: 'finish', letterbox: false },
 ];
 
@@ -243,6 +246,7 @@ export function tableNarrative(deps: NarrativeDeps) {
     if (beat.action === 'headSnap' || beat.action === 'sutureGlow' || beat.action === 'reachHand') {
       deps.onAction(beat.action);
     }
+    if (beat.sfx) deps.onSfx?.(beat.sfx);
     if (beat.action === 'finish') {
       running = false;
       deps.resetGrade();
@@ -290,6 +294,7 @@ export function tableNarrative(deps: NarrativeDeps) {
     skip() {
       if (!visual.active) return;
       if (!startedGame && (mode === 'intro' || mode === 'restart')) deps.onGameStart(mode);
+      if (mode === 'intro' || mode === 'restart') deps.setShot('table', 0.65);
       running = false;
       deps.resetGrade();
       emit({ ...visual, active: false, subtitle: null, ledger: false, now: time });

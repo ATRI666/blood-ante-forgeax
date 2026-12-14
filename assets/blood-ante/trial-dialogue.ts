@@ -181,7 +181,7 @@ export function trialDialogue(out: Output) {
       out.say('enemy', '');
       deck();
     },
-    skip() { if (beat !== 'clue') finish(); },
+    skip(includeClue = false) { if (includeClue || beat !== 'clue') finish(); },
     sync(state: GameSnapshot, armed: boolean) {
       if (beat === 'leaving' && state.started && !state.trial) {
         started = false;
