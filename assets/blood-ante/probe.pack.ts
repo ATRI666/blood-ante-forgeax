@@ -551,13 +551,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
         return assets.instantiate(handle, world, parent).unwrap();
       };
 
-      // 王牌牌堆：牌体复用已导入的 BossHole（上下两面都是牌背）。
-      const handScene = (await assets.load(config.props.player_hand,'scene')).unwrap();
-      yield () => assets.release(handScene).unwrap();
-      const buttons = tableButtons(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      const buttons = tableButtons(world, assets, tableRoot);
       yield buttons.dispose;
       // 第一人称前景双手（兼容层 buildIntroHands）：挂在牌桌根下，走廊阶段随整桌隐藏。
-      const introHands = tableIntroHands(world, assets, tableRoot, parent=>assets.instantiate(handScene,world,parent).unwrap());
+      const introHands = tableIntroHands(world, assets, tableRoot);
       yield introHands.dispose;
 
       // 道具使用演出（兼容层 ItemActions）：分项部件、手势、特写机位与残留物。
@@ -616,7 +613,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem, undefined,
         (actor, item, model, from, round, level) => itemActions.start(actor, item, model, from, round, level));
       itemGrid.setExternalIdle(() => !itemActions.busy);
-      const bulletTray = tableBulletTray(world, assets, tableRoot);
+      const bulletTray = tableBulletTray(world, assets, tableRoot, camera);
       yield () => {
         bulletTray.dispose();
         itemGrid.dispose();
@@ -1193,6 +1190,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           closeup.update(delta);
           if (closeup.playerElapsedMs !== null) showRecovery(closeup.playerElapsedMs);
           cameraRig.update(delta);
+          // Only the player's deferred reveal selects this shot. Boss knowledge stays private.
+          bulletTray.showReading(cameraRig.shot === 'magnify' ? latestState?.cylinder.revealed ?? null : null);
           const arrived = guideCamera.update(aspect, reducedMotion);
           if (arrived !== undefined) postScene({channel:sceneChannel, type:'trialArrived', id:arrived});
           projectDialogue();

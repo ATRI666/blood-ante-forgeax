@@ -3,7 +3,7 @@ import type { GameEvent, GameSnapshot } from '../original/game/GameEngine.ts';
 import { createTableSession, type TableGates, type TableMessage } from '../table-session.ts';
 import { trialRewardCue, trialStep } from '../trial.ts';
 import { trialDialogue } from '../trial-dialogue.ts';
-import { tableTips, tutorialHistory } from '../table-tips.ts';
+import { tableNotice, tutorialHistory } from '../table-tips.ts';
 
 function setup(gates: TableGates = {}, observe?: (state: GameSnapshot) => void) {
   const events: GameEvent[] = [];
@@ -350,26 +350,26 @@ describe('血契试局', () => {
     expect(state().player.items).toEqual(['sedative']);
     dispose();
   });
-  it('keeps automatic trump descriptions off the table, even on a fresh profile', async () => {
+  it('keeps grants, new inventory and extra trump draws silent on a fresh profile', async () => {
     const { dispatch, state, dispose } = setup();
-    const button = { style: {}, setAttribute() {}, remove() {}, textContent: '', hidden: false };
-    const tips = tableTips({
-      ownerDocument: { defaultView: null, createElement: () => button }, append() {},
-    } as unknown as HTMLElement);
     dispatch({ type:'start' });
     await tick();
     const snap = state();
     expect(snap.phase).toBe('playerTurn');
-    const player = { ...snap.player, trumps: ['love','go24'] as const, items: [] };
-    tips.sync({ ...snap, player }, false);
-    tips.event({ type:'trumpPlayed', actor:'boss', trump:'love', detail:'已出牌' });
-    tips.sync({ ...snap, player }, false);
-    expect(button.hidden).toBe(true);
-    expect(button.textContent).toBe('');
-    tips.sync({ ...snap, player:{ ...player, items:['magnifier'] } }, false);
-    expect(button.textContent).toContain('放大镜');
-    tips.dispose();
+    const player = { ...snap.player, trumps: ['love','go24'] as const, items: ['magnifier'] as const };
+    expect(tableNotice({type:'state',snapshot:{...snap, player}})).toBeUndefined();
+    expect(tableNotice({type:'itemDrawn',actor:'player',item:'magnifier'})).toBeUndefined();
+    expect(tableNotice({type:'itemsGranted',grant:{reason:'tie',grants:[{actor:'player',items:['saw']}]}})).toBeUndefined();
+    expect(tableNotice({type:'trumpPlayed',actor:'player',trump:'happiness',detail:'双方各抽一张'})).toBeUndefined();
+    expect(tableNotice({type:'notice',message:'动作还没结束。'})).toBe('动作还没结束。');
     dispose();
+  });
+  it('waits for the private magnifier reveal and never shows a boss reading', () => {
+    expect(tableNotice({type:'itemUsed',actor:'player',item:'magnifier',detail:'窥见实弹。'})).toBeUndefined();
+    for (const chamber of ['blank','live'] as const) {
+      expect(tableNotice({type:'chamberRevealed',actor:'boss',chamber})).toBeUndefined();
+      expect(tableNotice({type:'chamberRevealed',actor:'player',chamber})).toContain(chamber === 'live' ? '实弹' : '空膛');
+    }
   });
   it('remembers completion, supports reset and tolerates blocked storage', () => {
     let data = '';

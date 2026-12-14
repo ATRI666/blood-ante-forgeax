@@ -1,5 +1,7 @@
 import gameData from '../data/game.json'
 
+export const BOSS_TRUMP_INTERVAL_MS = 2400
+
 export type ActorId = 'player' | 'boss'
 
 export type Phase =
@@ -1055,10 +1057,15 @@ export class GameEngine {
       if (!this.useTrumpInternal(this.boss, trumpIndex)) break
       if (this.boss.trumps.length === trumpCount) break
       if (this.resolveDeaths()) return
-      if (this.itemPresentationGate) await this.itemPresentationGate()
+      // Only pace a chain. Ordinary turns and the last card keep their usual timing.
+      const chained = this.phase === 'bossTurn' && this.chooseBossTrump() !== null
+      await Promise.all([
+        this.itemPresentationGate?.(),
+        chained ? this.wait(BOSS_TRUMP_INTERVAL_MS) : undefined,
+      ])
       await this.waitUntilResumed()
-      this.releaseDeferredItemEvents()
       if (!this.alive(token) || this.phase !== 'bossTurn') return
+      this.releaseDeferredItemEvents()
     }
 
     const target = this.bossTarget(profile, profile.personality)

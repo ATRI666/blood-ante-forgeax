@@ -155,7 +155,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
       const enabled = !history.has('trial');
       lesson.setAttribute('aria-pressed',String(enabled));
       lesson.textContent = enabled ? '已开启' : '已关闭';
-      tips.textContent = enabled ? '下次从左门开局时进入试局，继续存档不受影响。' : '从左门开局将跳过试局。重新开启也会恢复首次提示。';
+      tips.textContent = enabled ? '下次从左门开局时进入试局，继续存档不受影响。' : '从左门开局将跳过试局。';
     };
     showLesson();
     const note = add(dialog,'p','','note');

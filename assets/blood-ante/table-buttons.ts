@@ -3,11 +3,12 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from './table-voxel.ts';
 import { box3, quat, ray } from '@forgeax/engine/math';
 import { Materials, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
-import { GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
+import { GlobalTransform, Transform } from '@forgeax/engine/scene';
 import type { ActorId } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
 import { bossKeyFrame } from './boss-chapters.ts';
-import { propKit, subtreeBounds } from './table-props.ts';
+import { tablePlayerHand } from './player-hand.ts';
+import { propKit } from './table-props.ts';
 
 type Action = 'hit' | 'stand';
 export type TablePick = Action | 'deck';
@@ -63,16 +64,14 @@ export function intersects(world: World, entity: EntityHandle, pointer: ray.Ray,
   return ray.rayAabbIntersects(pointer, box3.transformBox3(box3.create(), local, t.value.world)).hit;
 }
 
-export function tableButtons(world: World, assets: AssetRegistry, parent: EntityHandle, spawnHand: (parent: EntityHandle)=>EntityHandle) {
+export function tableButtons(world: World, assets: AssetRegistry, parent: EntityHandle) {
   const kit = propKit(world, assets);
   const box = (x: number, y: number, z: number) => kit.mesh(createBoxGeometry(x,y,z).unwrap());
   const metal = (rgb: number, metallic: number, roughness: number) =>
     kit.material(Materials.standard({ baseColor: [...linearColor(rgb),1], metallic, roughness }));
   const player = kit.group(parent,{},true);
-  const model = spawnHand(player);
-  const bounds = subtreeBounds(world,assets,model);
-  if (!bounds) throw new Error('Missing hand bounds');
-  const size = .22*1.15/Math.max(1e-6,bounds[3]!-bounds[0]!,bounds[4]!-bounds[1]!,bounds[5]!-bounds[2]!);
+  tablePlayerHand(kit)(player);
+  const size = 1.15;
   const boss = kit.group(parent,{scale:[1.25,1.25,1.25]},true);
   const skin = metal(0x604438,0,.86), nail = metal(0x171311,0,.9);
   const sphere = kit.mesh(createSphereGeometry(1,16,12).unwrap());
@@ -195,7 +194,6 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
       }
     },
     dispose() {
-      worldDespawnScene(world,model).unwrap();
       kit.dispose();
       for (const t of Object.values(textures)) assets.release(t).unwrap();
     },

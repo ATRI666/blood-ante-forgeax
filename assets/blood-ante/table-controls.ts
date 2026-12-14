@@ -9,7 +9,7 @@ import { playerVision } from './player-recovery.ts';
 import { trialDialogue } from './trial-dialogue.ts';
 import { trialRule } from './trial-rule.ts';
 import { trialStep } from './trial.ts';
-import { tableTips } from './table-tips.ts';
+import { tableNotice, tutorialHistory } from './table-tips.ts';
 import { trumpHand } from './trump-hand.ts';
 import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -230,7 +230,7 @@ export function attachTableControls(
 
   let quality = settings.quality ?? 'auto';
   const atmosphere=tableAtmosphere(root,quality);
-  const tips = tableTips(root);
+  const tutorial = tutorialHistory(doc.defaultView);
   type GuideHandle = ReturnType<typeof guide>;
   let book: GuideHandle | undefined;
   let openingBook = false;
@@ -248,7 +248,7 @@ export function attachTableControls(
       guidePause = false;
     };
     try {
-      book ??= guide(root, tips.reset, () => audio.playPageTurn());
+      book ??= guide(root, tutorial.reset, () => audio.playPageTurn());
       book.open(snap, page, done);
     } catch (error) {
       done();
@@ -374,7 +374,7 @@ export function attachTableControls(
   const postScene = (message: SceneControlMessage) => port.postMessage(message);
   let offerTrial = false;
   const startNarrative = (mode: NarrativeMode) => {
-    offerTrial = mode === 'intro' && !tips.history.has('trial');
+    offerTrial = mode === 'intro' && !tutorial.has('trial');
     postScene({ channel: sceneChannel, type: 'beginNarrative', mode, offerTrial });
   };
 
@@ -692,7 +692,6 @@ export function attachTableControls(
     gate.style.display = portrait ? 'flex' : 'none';
     renderMobile(latest);
     panel.hidden = portrait || directorActive || film.active || trial.active;
-    if (latest) tips.sync(latest, panel.hidden || narrativeActive || book?.visible === true);
   };
 
   const begin = async (action: TableAction) => {
@@ -757,7 +756,7 @@ export function attachTableControls(
   const render = (state: GameSnapshot) => {
     latest = state;
     if (trial.sync(state, targetArmed)) {
-      tips.history.mark('trial');
+      tutorial.mark('trial');
       showNotice('');
       showItem(null);
     }
@@ -916,19 +915,15 @@ export function attachTableControls(
     }
     if (!isTableMessage(data) || !('event' in data)) return;
     const event = data.event;
-    if (!trial.active) tips.event(event);
+    const message = tableNotice(event);
+    if (message !== undefined) showNotice(message);
     switch (event.type) {
       case 'state': render(event.snapshot); break;
-      case 'notice': showNotice(event.message); break;
-      case 'itemUsed':
-        if (event.actor === 'player') showNotice(ITEM_CATALOG[event.item].name + ' · ' + event.detail);
-        break;
       case 'cardDealt': if (audio.isReady) audio.playCardDealRecorded(); break;
       // D10：兼容层 `playSpin` 由王牌亮牌触发；装弹改由场景 audioCue 播滑轨音。
       case 'trumpPlayed':
         if (audio.isReady) audio.playSpin();
         if (event.actor==='boss') hand.show([event.trump],true);
-        else showNotice(TRUMP_CATALOG[event.trump].name+' · '+event.detail);
         break;
       case 'reload': break;
       // 兼容层 cueSupplyTrayRise:7012-7014：托盘音在玩家托盘载着道具升回桌面那一帧由场景发 `audioCue`，
@@ -1120,7 +1115,6 @@ export function attachTableControls(
     book?.dispose();
     trial.dispose();
     rules.dispose();
-    tips.dispose();
     atmosphere.dispose();
     hand.dispose();
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);

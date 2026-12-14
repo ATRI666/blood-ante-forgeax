@@ -46,7 +46,7 @@ export function guide(root: HTMLElement, resetTips: () => void, rustle: () => vo
     }
 
     // 保留新版的教程重看入口，不在牌桌上增加按钮。
-    const reset = element(body, 'button', '重新开启试局与首次提示', 'ba-reset');
+    const reset = element(body, 'button', '重新开启试局', 'ba-reset');
     reset.onclick = () => {
       resetTips();
       reset.disabled = true;

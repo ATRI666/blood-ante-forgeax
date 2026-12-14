@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BOSS_TRUMP_INTERVAL_MS,
   GameEngine,
   ITEM_IDS,
   LEVELS,
@@ -252,8 +253,14 @@ describe('严格交替回合', () => {
     probe.player.trumps = []
     probe.trumpPool = ['remove']
     void probe.runBossTurn(probe.generation)
-    await settleUntil(() => played.length >= 2)
-    expect(played.slice(0, 2)).toEqual(['return', 'happiness'])
+    await vi.advanceTimersByTimeAsync(BOSS_TRUMP_INTERVAL_MS - 1)
+    expect(played).toEqual(['return'])
+    engine.pause()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(played).toEqual(['return'])
+    engine.resume()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(played).toEqual(['return', 'happiness'])
   })
 
   it('玩家先按要牌键再发牌，等待期间拒绝重复输入', async () => {

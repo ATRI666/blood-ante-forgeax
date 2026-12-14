@@ -21,7 +21,7 @@ import {
 } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import type { AssetHandle } from '@forgeax/engine/types';
-import type { ActorId, GameSnapshot, ItemId } from './original/game/GameEngine.ts';
+import type { ActorId, Chamber, GameSnapshot, ItemId } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
 
 /**
@@ -748,7 +748,7 @@ interface Bullet {
 }
 
 /** 子弹托盘：重装时下沉、弹壳逐颗升起、升回桌面打亮、停留后收盘。 */
-export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle) {
+export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle, camera: EntityHandle) {
   const kit = propKit(world, assets);
   const root = kit.group(parent, {
     pos: [BULLET_TRAY.centerX, TABLE_TOP + 0.002, BULLET_TRAY.centerZ],
@@ -807,6 +807,23 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
   kit.spawn(lift, plateMesh, plateMat, { pos: [0, 0.012, 0] });
 
   const ringQuat = asQuat(quat.fromEuler(quat.create(), Math.PI / 2, 0, 0, 'YXZ'));
+  // Mount the reading in front of the camera so the table cannot occlude it.
+  // The lens and tray share the same shell geometry and red/blue convention.
+  const lens = kit.group(camera, { pos: [0, 0, -.86] }, true);
+  kit.spawn(lens, kit.mesh(createCylinderGeometry(.139, .139, .012, 32).unwrap()),
+    panelMat, { quat: ringQuat });
+  kit.spawn(lens, kit.mesh(createTorusGeometry(.138, .007, 8, 32).unwrap()), rimMat, {});
+  const sample = kit.group(lens, { pos: [-.022, -.084, .061],
+    quat: asQuat(quat.fromEuler(quat.create(), .12, 0, -.26, 'YXZ')) });
+  const reading = (color: number) => kit.material(Materials.standard({
+    baseColor: [...linearColor(color), 1], metallic: .35, roughness: .42,
+    emissive: linearColor(color), emissiveIntensity: .85,
+  }));
+  const red = reading(0xe03a28), blue = reading(0x348ddb);
+  const sampleShell = kit.spawn(sample, bodyMesh, red, { pos: [0, .075, 0] });
+  const sampleTip = kit.spawn(sample, tipMesh, red, { pos: [0, .147, 0], scale: [1, .65, 1] });
+  kit.spawn(sample, baseMesh, rimMat, { pos: [0, .012, 0] });
+  let displayed: Chamber | null = null;
   const bullets: Bullet[] = [];
   for (let index = 0; index < BULLET_TRAY.columns * BULLET_TRAY.rows; index += 1) {
     const column = index % BULLET_TRAY.columns;
@@ -852,6 +869,16 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
 
   return {
     holdSeconds,
+    showReading(chamber: Chamber | null) {
+      if (displayed === chamber) return;
+      displayed = chamber;
+      if (chamber) {
+        const mat = chamber === 'live' ? red : blue;
+        world.set(sampleShell, MeshRenderer, { materials: [mat] }).unwrap();
+        world.set(sampleTip, MeshRenderer, { materials: [mat] }).unwrap();
+      }
+      world.set(lens, Visibility, { state: chamber ? VisibilityStateValue.inherited : VisibilityStateValue.hidden }).unwrap();
+    },
     get active() {
       return active;
     },

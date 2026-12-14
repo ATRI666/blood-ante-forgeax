@@ -1,5 +1,5 @@
 import { paintGlyph } from './trump-voxel.ts';
-import { TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
+import { BOSS_TRUMP_INTERVAL_MS, TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
 
 export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId) => void,
   lesson?: { ready(): boolean; dismiss(): void }) {
@@ -152,7 +152,8 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
         }
         layer.append(card);
       });
-      if(boss) timer=setTimeout(()=>close(),9000);
+      // Allow the 320 ms exit and a short clear frame before a follow-up card.
+      if(boss) timer=setTimeout(()=>close(),BOSS_TRUMP_INTERVAL_MS - 500);
     },
     dispose(){clear();layer.remove();style.remove();},
   };
