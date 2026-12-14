@@ -1,3 +1,5 @@
+import { existsSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   CHAPTER_FILMS,
@@ -10,7 +12,7 @@ import {
   filmLineAt,
 } from '../table-cutscene-film.ts';
 
-describe('table-cutscene-film (hi-bit pixel chapter & ending cutscenes)', () => {
+describe('table-cutscene-film (hi-bit pixel chapter & Blender pixel sprite-sheet endings)', () => {
   it('provides pixel film specs for chapter 1->2, chapter 2->3, win and lose endings', () => {
     expect(chapterFilmFor(0)).toBeNull();
     expect(chapterFilmFor(3)).toBeNull();
@@ -20,11 +22,11 @@ describe('table-cutscene-film (hi-bit pixel chapter & ending cutscenes)', () => 
     expect(endingFilmFor(false)).toBe(ENDING_FILMS.lose);
   });
 
-  it('uses crisp 480x270 (160x90 3x) resolution and continuous 3-shot timelines across all films', () => {
+  it('keeps crisp 480x270 canvas, 3-shot chapter films, and compact Blender 240x135 sprite-sheet endings', () => {
     expect(FILM_WIDTH).toBe(480);
     expect(FILM_HEIGHT).toBe(270);
 
-    for (const spec of [CHAPTER_FILMS[1], CHAPTER_FILMS[2], ENDING_FILMS.win, ENDING_FILMS.lose]) {
+    for (const spec of [CHAPTER_FILMS[1], CHAPTER_FILMS[2]]) {
       expect(spec.shots).toHaveLength(3);
       expect(spec.shots[0]!.start).toBe(0);
       expect(spec.shots[spec.shots.length - 1]!.end).toBeCloseTo(spec.duration, 2);
@@ -32,8 +34,28 @@ describe('table-cutscene-film (hi-bit pixel chapter & ending cutscenes)', () => 
         expect(spec.shots[i]!.start).toBeCloseTo(spec.shots[i - 1]!.end, 2);
       }
       for (const shot of spec.shots) {
-        expect(shot.src).toMatch(/(ch[12]|win|lose)-shot[123]\.png/);
+        expect(shot.src).toMatch(/ch[12]-shot[123]\.png/);
       }
+    }
+
+    for (const [id, spec] of [
+      ['win', ENDING_FILMS.win],
+      ['lose', ENDING_FILMS.lose],
+    ] as const) {
+      expect(spec.shots).toHaveLength(0);
+      const sheet = spec.spriteSheet;
+      expect(sheet).toBeDefined();
+      expect(sheet!.frameWidth * 2).toBe(FILM_WIDTH);
+      expect(sheet!.frameHeight * 2).toBe(FILM_HEIGHT);
+      expect(sheet!.cols * sheet!.rows).toBeGreaterThanOrEqual(sheet!.frameCount);
+      expect(sheet!.frameCount / sheet!.fps).toBeCloseTo(spec.duration, 2);
+      expect(sheet!.src).toMatch(new RegExp(`ending-${id}-sheet\\.png$`));
+
+      const diskPath = fileURLToPath(sheet!.src);
+      expect(existsSync(diskPath)).toBe(true);
+      const bytes = statSync(diskPath).size;
+      expect(bytes).toBeGreaterThan(20_000);
+      expect(bytes).toBeLessThan(600_000);
     }
   });
 

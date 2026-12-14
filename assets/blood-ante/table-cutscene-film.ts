@@ -52,6 +52,16 @@ export interface FilmCue {
   readonly shake?: number;
 }
 
+export interface FilmSpriteSheet {
+  readonly src: string;
+  readonly frameWidth: number;
+  readonly frameHeight: number;
+  readonly cols: number;
+  readonly rows: number;
+  readonly frameCount: number;
+  readonly fps: number;
+}
+
 export interface PixelFilmSpec {
   readonly levelIndex: 1 | 2 | 'win' | 'lose';
   readonly title: string;
@@ -59,6 +69,9 @@ export interface PixelFilmSpec {
   readonly skippable?: boolean;
   readonly particleTone: 'ember' | 'ash' | 'gold' | 'cold';
   readonly shots: readonly FilmShot[];
+  /** 若指定则播放 Blender 原生 240×135 像素渲染导出的轻量化雪碧图帧序列 */
+  readonly spriteSheet?: FilmSpriteSheet;
+  readonly sceneLabel?: string;
   readonly lines: readonly FilmLine[];
   readonly cues: readonly FilmCue[];
 }
@@ -196,98 +209,6 @@ export const CHAPTER_FILMS: Readonly<Record<1 | 2, PixelFilmSpec>> = {
   },
 };
 
-const WIN_SHOTS: readonly FilmShot[] = [
-  {
-    src: new URL('./cutscenes/win-shot1.png', import.meta.url).href,
-    start: 0,
-    end: 2.8,
-    label: '终 · 赎契',
-    scale0: 1.03,
-    scale1: 1.14,
-    dx0: -6,
-    dx1: 6,
-    dy0: 3,
-    dy1: -3,
-    glowX: 0.68,
-    glowY: 0.52,
-    glowColor: '248,212,104',
-  },
-  {
-    src: new URL('./cutscenes/win-shot2.png', import.meta.url).href,
-    start: 2.8,
-    end: 5.6,
-    scale0: 1.02,
-    scale1: 1.18,
-    dx0: 0,
-    dx1: 0,
-    dy0: 2,
-    dy1: -2,
-    glowX: 0.5,
-    glowY: 0.48,
-    glowColor: '240,148,40',
-  },
-  {
-    src: new URL('./cutscenes/win-shot3.png', import.meta.url).href,
-    start: 5.6,
-    end: 8.5,
-    scale0: 1.04,
-    scale1: 1.13,
-    dx0: 0,
-    dx1: 0,
-    dy0: -2,
-    dy1: 3,
-    glowX: 0.5,
-    glowY: 0.42,
-    glowColor: '248,212,104',
-  },
-];
-
-const LOSE_SHOTS: readonly FilmShot[] = [
-  {
-    src: new URL('./cutscenes/lose-shot1.png', import.meta.url).href,
-    start: 0,
-    end: 2.4,
-    label: '终 · 归档',
-    scale0: 1.04,
-    scale1: 1.15,
-    dx0: 0,
-    dx1: 0,
-    dy0: -4,
-    dy1: 4,
-    glowX: 0.5,
-    glowY: 0.35,
-    glowColor: '99,125,144',
-  },
-  {
-    src: new URL('./cutscenes/lose-shot2.png', import.meta.url).href,
-    start: 2.4,
-    end: 4.8,
-    scale0: 1.03,
-    scale1: 1.14,
-    dx0: -5,
-    dx1: 5,
-    dy0: 3,
-    dy1: -3,
-    glowX: 0.61,
-    glowY: 0.72,
-    glowColor: '168,29,28',
-  },
-  {
-    src: new URL('./cutscenes/lose-shot3.png', import.meta.url).href,
-    start: 4.8,
-    end: 7.0,
-    scale0: 1.08,
-    scale1: 1.02,
-    dx0: 0,
-    dx1: 0,
-    dy0: 2,
-    dy1: -2,
-    glowX: 0.5,
-    glowY: 0.55,
-    glowColor: '182,204,216',
-  },
-];
-
 export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
   win: {
     levelIndex: 'win',
@@ -295,7 +216,17 @@ export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
     duration: 8.5,
     skippable: false,
     particleTone: 'gold',
-    shots: WIN_SHOTS,
+    shots: [],
+    spriteSheet: {
+      src: new URL('./cutscenes/ending-win-sheet.png', import.meta.url).href,
+      frameWidth: 240,
+      frameHeight: 135,
+      cols: 8,
+      rows: 9,
+      frameCount: 68,
+      fps: 8,
+    },
+    sceneLabel: '终 · 赎契',
     lines: [
       { text: '哥？', at: 1.6, end: 2.29, channel: 'sister' },
       { text: '小棠……我在。', at: 2.6, end: 3.925, channel: 'player' },
@@ -307,7 +238,8 @@ export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
       { at: 0.05, sfx: 'thump' },
       { at: 0.9, sfx: 'stitch' },
       { at: 2.6, sfx: 'paper' },
-      { at: 4.2, sfx: 'door' },
+      { at: 3.35, sfx: 'stitch', shake: 0.16 },
+      { at: 4.2, sfx: 'door', shake: 0.22 },
       { at: 5.6, sfx: 'thump' },
       { at: 7.0, sfx: 'stitch' },
     ],
@@ -318,7 +250,17 @@ export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
     duration: 7.0,
     skippable: true,
     particleTone: 'cold',
-    shots: LOSE_SHOTS,
+    shots: [],
+    spriteSheet: {
+      src: new URL('./cutscenes/ending-lose-sheet.png', import.meta.url).href,
+      frameWidth: 240,
+      frameHeight: 135,
+      cols: 8,
+      rows: 7,
+      frameCount: 56,
+      fps: 8,
+    },
+    sceneLabel: '终 · 归档',
     lines: [
       { text: '轮到你了。', at: 1.4, end: 2.255, channel: 'enemy' },
       { text: '小棠……', at: 2.8, end: 3.78, channel: 'player' },
@@ -328,9 +270,11 @@ export const ENDING_FILMS: Readonly<Record<'win' | 'lose', PixelFilmSpec>> = {
     cues: [
       { at: 0.05, sfx: 'thump', shake: 0.32 },
       { at: 1.6, sfx: 'stitch' },
-      { at: 2.5, sfx: 'stitch', shake: 0.26 },
+      { at: 2.5, sfx: 'stitch', shake: 0.28 },
       { at: 3.8, sfx: 'paper' },
-      { at: 4.9, sfx: 'stitch' },
+      { at: 4.9, sfx: 'stitch', shake: 0.14 },
+      { at: 5.3, sfx: 'stitch', shake: 0.14 },
+      { at: 5.68, sfx: 'stitch', shake: 0.18 },
       { at: 6.0, sfx: 'spin' },
     ],
   },
@@ -506,6 +450,7 @@ export class PixelFilmPlayer {
   private readonly spec: PixelFilmSpec;
   private readonly deps: PixelFilmDeps;
   private readonly images: Array<HTMLImageElement | null>;
+  private readonly sheetImage: HTMLImageElement | null;
   private readonly compiledLines: readonly CompiledLine[];
   private readonly particles: ParticleBuckets;
 
@@ -558,6 +503,19 @@ export class PixelFilmPlayer {
     ctx.font = 'bold 11px "Noto Serif SC", "Songti SC", serif';
 
     const ImageCtor = canvas.ownerDocument.defaultView?.Image ?? globalThis.Image;
+    if (spec.spriteSheet && typeof ImageCtor === 'function') {
+      const sheetImg = new ImageCtor();
+      sheetImg.decoding = 'async';
+      sheetImg.src = spec.spriteSheet.src;
+      if (typeof sheetImg.decode === 'function') {
+        void sheetImg.decode().catch(() => {
+          /* ignore decode error */
+        });
+      }
+      this.sheetImage = sheetImg;
+    } else {
+      this.sheetImage = null;
+    }
     this.images = spec.shots.map((shot) => {
       if (typeof ImageCtor !== 'function') return null;
       const img = new ImageCtor();
@@ -730,23 +688,60 @@ export class PixelFilmPlayer {
 
     if (sx !== 0 || sy !== 0) ctx.translate(sx, sy);
 
-    // O(1) 摊还：仅推进并绘制当前活跃分镜（及切镜重叠的下一分镜）
-    const shots = this.spec.shots;
-    while (this.shotCursor < shots.length - 1 && t > shots[this.shotCursor]!.end + CUT_FADE) {
-      this.shotCursor += 1;
-    }
-    const maxShot = this.shotCursor + 1 < shots.length ? this.shotCursor + 1 : this.shotCursor;
-    for (let i = this.shotCursor; i <= maxShot; i += 1) {
-      const shot = shots[i]!;
-      if (t < shot.start - 0.02 || t > shot.end + CUT_FADE) continue;
-      let alpha = 1;
-      if (t < shot.start + CUT_FADE) alpha = clamp01((t - shot.start) / CUT_FADE);
-      else if (t > shot.end - CUT_FADE) alpha = clamp01((shot.end - t) / CUT_FADE);
-      this.drawShot(shot, this.images[i] ?? null, t, alpha);
-    }
+    const sheet = this.spec.spriteSheet;
+    if (sheet) {
+      const img = this.sheetImage;
+      if (img && img.complete && img.naturalWidth > 0) {
+        let frameIdx = (t * sheet.fps) | 0;
+        if (frameIdx < 0) frameIdx = 0;
+        else if (frameIdx >= sheet.frameCount) frameIdx = sheet.frameCount - 1;
+        const col = frameIdx % sheet.cols;
+        const row = (frameIdx / sheet.cols) | 0;
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(
+          img,
+          col * sheet.frameWidth,
+          row * sheet.frameHeight,
+          sheet.frameWidth,
+          sheet.frameHeight,
+          0,
+          0,
+          FILM_WIDTH,
+          FILM_HEIGHT,
+        );
+      }
+      if (this.spec.sceneLabel && t >= 0.25 && t < 2.25) {
+        const la = clamp01((t - 0.25) / 0.35) * clamp01((2.25 - t) / 0.35);
+        if (la > 0) {
+          ctx.globalAlpha = Math.round(la * 5) / 5;
+          ctx.fillStyle = '#050406';
+          ctx.fillRect(21, 27, 74, 21);
+          ctx.fillStyle = '#e8dac0';
+          ctx.fillText(this.spec.sceneLabel, 24, 42);
+          ctx.fillStyle = '#a81d1c';
+          ctx.fillRect(24, 45, 42, 3);
+          ctx.globalAlpha = 1;
+        }
+      }
+    } else {
+      // O(1) 摊还：仅推进并绘制当前活跃分镜（及切镜重叠的下一分镜）
+      const shots = this.spec.shots;
+      while (this.shotCursor < shots.length - 1 && t > shots[this.shotCursor]!.end + CUT_FADE) {
+        this.shotCursor += 1;
+      }
+      const maxShot = this.shotCursor + 1 < shots.length ? this.shotCursor + 1 : this.shotCursor;
+      for (let i = this.shotCursor; i <= maxShot; i += 1) {
+        const shot = shots[i]!;
+        if (t < shot.start - 0.02 || t > shot.end + CUT_FADE) continue;
+        let alpha = 1;
+        if (t < shot.start + CUT_FADE) alpha = clamp01((t - shot.start) / CUT_FADE);
+        else if (t > shot.end - CUT_FADE) alpha = clamp01((shot.end - t) / CUT_FADE);
+        this.drawShot(shot, this.images[i] ?? null, t, alpha);
+      }
 
-    ctx.globalAlpha = 1;
-    this.drawParticles(t);
+      ctx.globalAlpha = 1;
+      this.drawParticles(t);
+    }
 
     if (sx !== 0 || sy !== 0) ctx.translate(-sx, -sy);
 
@@ -833,13 +828,11 @@ export class PixelFilmPlayer {
     if (this.skipAt !== null) {
       return clamp01((t - this.skipAt) / SKIP_FADE);
     }
-    if (t < FADE_IN) return clamp01(1 - t / FADE_IN);
-    // 胜利结局「赎契」尾段：吊灯闪烁两下后干脆熄灭收束
-    if (this.spec.levelIndex === 'win' && t >= 7.25) {
-      if (t >= 7.3 && t < 7.42) return 0.65;
-      if (t >= 7.56 && t < 7.66) return 0.82;
-      if (t >= 7.82) return clamp01((t - 7.82) / 0.45);
+    // Blender 渲染雪碧图已内置原生像素级淡入、熄灯与暗场收束，不再二次叠黑
+    if (this.spec.spriteSheet) {
+      return 0;
     }
+    if (t < FADE_IN) return clamp01(1 - t / FADE_IN);
     const outStart = this.spec.duration - FADE_OUT;
     if (t > outStart) return clamp01((t - outStart) / FADE_OUT);
     return 0;

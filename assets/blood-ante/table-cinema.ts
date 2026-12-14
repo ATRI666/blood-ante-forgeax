@@ -46,10 +46,11 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
       if(disposed)return;
       const spec=resolveSpec(mod);
       if(!spec||typeof win.Image!=='function')return;
-      for(const shot of spec.shots){
+      const urls=spec.spriteSheet?[spec.spriteSheet.src]:spec.shots.map((shot)=>shot.src);
+      for(const src of urls){
         const img=new win.Image();
         img.decoding='async';
-        img.src=shot.src;
+        img.src=src;
         if(typeof img.decode==='function')void img.decode().catch(()=>{/* ignore decode error */});
       }
     });
