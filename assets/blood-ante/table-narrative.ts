@@ -290,6 +290,7 @@ export function tableNarrative(deps: NarrativeDeps) {
     skip() {
       if (!visual.active) return;
       if (!startedGame && (mode === 'intro' || mode === 'restart')) deps.onGameStart(mode);
+      if (mode === 'intro' || mode === 'restart') deps.setShot('table', 0.65);
       running = false;
       deps.resetGrade();
       emit({ ...visual, active: false, subtitle: null, ledger: false, now: time });

@@ -1,4 +1,5 @@
 import type { developerPanel } from './dev-panel.ts';
+import { attachHoldToSkip } from './hold-skip.ts';
 import { tableAtmosphere } from './table-atmosphere.ts';
 import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
 import { tableSkin } from './table-skin.ts';
@@ -207,10 +208,13 @@ export function attachTableControls(
   };
   const nSkip = doc.createElement('button');
   nSkip.type = 'button';
-  nSkip.textContent = '跳过本段';
+  nSkip.textContent = '长按空格跳过';
   nSkip.hidden = true;
-  nSkip.style.cssText = 'position:absolute;right:1rem;bottom:4vh;pointer-events:auto;padding:.35rem .75rem;font-size:10px;letter-spacing:.3em;color:#cfc2b0;background:#0000008c;border:1px solid #ffffff1f';
   narrativeLayer.append(nBlack, nVignette, nFocus, nBarTop, nBarBottom, nLedger, nSubtitle, nEnemy, nSkip);
+  const tSkip = doc.createElement('button');
+  tSkip.type = 'button';
+  tSkip.textContent = '长按空格跳过教程';
+  tSkip.hidden = true;
 
   const settingsKey = 'blood-ante.settings.v1';
   const readSettings = (): { muted?: boolean; volume?: number; quality?: string } => {
@@ -552,8 +556,8 @@ export function attachTableControls(
       paintSubtitle();
       if (typeRaf === 0) typeRaf = doc.defaultView?.requestAnimationFrame(tickTyping) ?? 0;
     }
-    const skipHidden = visual.mode==='endingB'||!(visual.active && hasSeenNarrative(visual.mode));
-    if (nSkip.hidden !== skipHidden) nSkip.hidden = skipHidden;
+    const showNarrativeSkip = visual.active && visual.mode !== 'endingB' && !portrait;
+    narrativeHoldSkip.setVisible(showNarrativeSkip);
     if (visual.active) {
       // 导演画面已开：兜底定时器作废，改由播完时统一放行
       if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
@@ -566,17 +570,57 @@ export function attachTableControls(
         openingCluePlayed = true;
         trial.beginClue();
         narrate(openingClue);
+        syncTrialSkip();
       }
       if(visual.mode==='endingB'&&previous?.active)film.ending(true);
       flushPendingClue();
     }
     if (activeChanged && latest) render(latest);
   };
-  nSkip.addEventListener('click', () => {
-    if (!directorActive || !narrativeVisual) return;
-    markNarrativeSeen(narrativeVisual.mode);
-    postScene({ channel: sceneChannel, type: 'skipNarrative' });
-  });
+  const narrativeHoldSkip = attachHoldToSkip(
+    nSkip,
+    () => {
+      if (!directorActive || !narrativeVisual || narrativeVisual.mode === 'endingB') return;
+      markNarrativeSeen(narrativeVisual.mode);
+      postScene({ channel: sceneChannel, type: 'skipNarrative' });
+    },
+    {
+      testId: 'narrative-hold-skip',
+      ariaLabel: '长按空格或触摸跳过开场运镜',
+      position: 'absolute',
+      zIndex: 66,
+      isEnabled: () => !nSkip.hidden && directorActive && narrativeVisual?.mode !== 'endingB' && !portrait && !openingBook && !book?.visible,
+    },
+  );
+  const canSkipTrial = () =>
+    trial.active && !directorActive && !film.active && !portrait && !openingBook && !book?.visible && latest?.phase !== 'execution';
+  const trialHoldSkip = attachHoldToSkip(
+    tSkip,
+    () => {
+      if (!canSkipTrial()) return;
+      if (narrationTimer !== undefined) {
+        clearTimeout(narrationTimer);
+        narrationTimer = undefined;
+      }
+      narrationQueue = [];
+      narrativeActive = false;
+      narration.hidden = true;
+      narration.replaceChildren();
+      if (hand.visible) hand.clear();
+      trial.skip(true);
+      syncTrialSkip();
+    },
+    {
+      testId: 'trial-hold-skip',
+      ariaLabel: '长按空格或触摸跳过新手教程',
+      position: 'fixed',
+      zIndex: 106,
+      isEnabled: () => !tSkip.hidden && canSkipTrial(),
+    },
+  );
+  const syncTrialSkip = () => {
+    trialHoldSkip.setVisible(canSkipTrial());
+  };
 
   const clearNarration = () => {
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
@@ -695,6 +739,8 @@ export function attachTableControls(
     gate.style.display = portrait ? 'flex' : 'none';
     renderMobile(latest);
     panel.hidden = portrait || directorActive || film.active || trial.active;
+    narrativeHoldSkip.setVisible(!!narrativeVisual?.active && narrativeVisual.mode !== 'endingB' && !portrait);
+    syncTrialSkip();
     if (latest) tips.sync(latest, panel.hidden || narrativeActive || book?.visible === true);
   };
 
@@ -1095,7 +1141,7 @@ export function attachTableControls(
   doc.addEventListener('pointermove', onSurface, true);
   surface?.addEventListener('pointerleave', leave);
   doc.defaultView?.addEventListener('blur', leave);
-  root.append(panel, gate, mobileBar, narration, narrativeLayer, tooltip);
+  root.append(panel, gate, mobileBar, narration, narrativeLayer, tSkip, tooltip);
   port.addEventListener('message', receive);
   port.start();
   doc.defaultView?.addEventListener('keydown', onKeyDown);
@@ -1152,6 +1198,9 @@ export function attachTableControls(
     mobileBar.remove();
     narration.remove();
     dialogueStyle.remove();
+    narrativeHoldSkip.dispose();
+    trialHoldSkip.dispose();
+    tSkip.remove();
     narrativeLayer.remove();
   };
 }

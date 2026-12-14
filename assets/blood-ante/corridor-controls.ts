@@ -1,4 +1,5 @@
 import { CORRIDOR_TYPING_PACE, typingDurations } from './original/narrative/dialogue.ts';
+import { attachHoldToSkip } from './hold-skip.ts';
 import { mainMenu } from './main-menu.ts';
 import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
 import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
@@ -9,91 +10,12 @@ import type { TableAction } from './table-session.ts';
 // Keep one indicator mounted across the contract and the walk. Releasing a
 // short press drains the ring without sending a skip to the next scene.
 function holdToSkip(button: HTMLButtonElement, complete: () => void) {
-  const doc=button.ownerDocument, win=doc.defaultView!;
-  const circumference=40*Math.PI, holdMs=650, resetMs=220;
-  button.dataset.testid='corridor-hold-skip';
-  button.dataset.progress='0';
-  button.setAttribute('aria-label','长按空格或触摸跳过廊道剧情');
-  button.setAttribute('aria-keyshortcuts','Space Enter');
-  button.style.cssText+=';right:16px;bottom:4vh;z-index:10;display:flex;align-items:center;gap:8px;padding:0;cursor:pointer;touch-action:none;user-select:none;color:rgba(217,207,190,.65);font:10px Georgia,"Times New Roman",serif;letter-spacing:.24em;white-space:nowrap';
-  const ns='http://www.w3.org/2000/svg';
-  const svg=doc.createElementNS(ns,'svg');
-  svg.setAttribute('viewBox','0 0 48 48');
-  svg.setAttribute('aria-hidden','true');
-  svg.style.cssText='width:48px;height:48px;display:block';
-  const ring=(color:string,width:string)=>{
-    const c=doc.createElementNS(ns,'circle');
-    for(const [k,v] of Object.entries({cx:'24',cy:'24',r:'20',fill:'none',stroke:color,'stroke-width':width}))c.setAttribute(k,v);
-    svg.append(c);
-    return c;
-  };
-  ring('currentColor','2').setAttribute('opacity','.45');
-  const arc=ring('#d06a45','3.5');
-  arc.setAttribute('transform','rotate(-90 24 24)');
-  arc.setAttribute('stroke-linecap','round');
-  arc.style.strokeDasharray=arc.style.strokeDashoffset=String(circumference);
-  button.prepend(svg);
-
-  let frame=0, last=0, progress=0, source:string|undefined, done=false;
-  function paint(){
-    arc.style.strokeDashoffset=String(circumference*(1-progress));
-    button.dataset.progress=String(Math.round(progress*100));
-  }
-  function tick(now:number){
-    frame=0;
-    const dt=Math.max(0,now-last);
-    last=now;
-    progress=Math.max(0,Math.min(1,progress+(source?dt/holdMs:-dt/resetMs)));
-    paint();
-    if(progress===1){ done=true; complete(); return; }
-    if(source||progress>0)frame=win.requestAnimationFrame(tick);
-  }
-  function start(id:string){
-    if(done||source)return;
-    source=id;
-    last=win.performance.now();
-    if(!frame)frame=win.requestAnimationFrame(tick);
-  }
-  function end(id:string){
-    if(source!==id)return;
-    source=undefined;
-    last=win.performance.now();
-  }
-  function cancel(){
-    win.cancelAnimationFrame(frame);
-    frame=progress=0;
-    source=undefined;
-    paint();
-  }
-  const key=(e:KeyboardEvent)=>{
-    const space=e.code==='Space'||e.key===' ';
-    if(!space&&!(e.key==='Enter'&&e.target===button))return;
-    if(e.type==='keydown'&&(e.altKey||e.ctrlKey||e.metaKey))return;
-    e.preventDefault();
-    const id=space?'space':'enter';
-    if(e.type==='keyup')end(id);
-    else if(!e.repeat)start(id);
-  };
-  button.onpointerdown=e=>{
-    if(!e.isPrimary||e.button!==0)return;
-    e.preventDefault();
-    button.setPointerCapture(e.pointerId);
-    start('pointer'+e.pointerId);
-  };
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>end('pointer'+e.pointerId);
-  button.oncontextmenu=e=>e.preventDefault();
-  button.onblur=()=>end('enter');
-  win.addEventListener('keydown',key);
-  win.addEventListener('keyup',key);
-  win.addEventListener('blur',cancel);
-  doc.addEventListener('visibilitychange',cancel);
-  return ()=>{
-    cancel();
-    win.removeEventListener('keydown',key);
-    win.removeEventListener('keyup',key);
-    win.removeEventListener('blur',cancel);
-    doc.removeEventListener('visibilitychange',cancel);
-  };
+  return attachHoldToSkip(button, complete, {
+    testId: 'corridor-hold-skip',
+    ariaLabel: '长按空格或触摸跳过廊道剧情',
+    position: 'absolute',
+    zIndex: 10,
+  }).dispose;
 }
 
 export function attachCorridorControls(root: HTMLElement, port: MessagePort, sound: SoundEngine, prepare: () => Promise<void>, onEnter: (action: TableAction) => void) {
