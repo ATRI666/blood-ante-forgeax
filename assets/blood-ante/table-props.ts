@@ -198,7 +198,7 @@ export function propKit(world: World, assets: AssetRegistry) {
 }
 
 /** 兼容层 `itemSlot`：玩家栏在右前，敌方栏关于横向中线镜像到右后。 */
-function itemSlotPosition(actor: ActorId, index: number): Vector {
+export function itemSlotPosition(actor: ActorId, index: number): Vector {
   const grid = ITEM_GRID[actor];
   const column = index % ITEM_GRID.columns;
   const row = Math.floor(index / ITEM_GRID.columns);

@@ -2,6 +2,11 @@ type Vector = readonly [number, number, number];
 export const bossPosition = [0, 0.26, -3.4] as const;
 export const tableScale = [3 / 0.62, 0.98 / 0.525, 2.35 / 0.62] as const;
 
+/** Shared by the deck model, its hover lift and the lesson camera. */
+export function playerDeckPosition(aspect: number) {
+  return aspect < 1.2 ? { x: -.55, z: 1.48 } : { x: -1.28, z: 1.82 };
+}
+
 export function linearColor(hex: number): Vector {
   const linear = (channel: number) => {
     const value = channel / 255;

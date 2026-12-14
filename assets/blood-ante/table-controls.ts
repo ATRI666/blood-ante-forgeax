@@ -1,7 +1,15 @@
 import type { developerPanel } from './dev-panel.ts';
 import { tableAtmosphere } from './table-atmosphere.ts';
 import { cinema, seenKey, positionEnemy } from './table-cinema.ts';
-import type { guide } from './table-guide.ts';
+import { tableSkin } from './table-skin.ts';
+import { tableOverlays } from './table-overlays.ts';
+import { itemFlavor } from './table-copy.ts';
+import type { guide, GuidePage } from './table-guide.ts';
+import { playerVision } from './player-recovery.ts';
+import { trialDialogue } from './trial-dialogue.ts';
+import { trialRule } from './trial-rule.ts';
+import { trialStep } from './trial.ts';
+import { tableTips } from './table-tips.ts';
 import { trumpHand } from './trump-hand.ts';
 import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -20,10 +28,10 @@ export interface TableControlHost {
 }
 
 const phases: Record<Phase, string> = {
-  idle: '等待开局', reloading: '装填', dealing: '发牌', playerTurn: '你的行动',
-  bossTurn: '对手行动', resolving: '结算牌面', targeting: '选择枪口',
-  execution: '处决', roundEnd: '回合结束', levelClear: '清层',
-  supply: '门前补给', bossSupply: '对手补给', gameOver: '本层失败', victory: '三层通关',
+  idle: '待机', reloading: '装弹', dealing: '发牌', playerTurn: '你的行动',
+  bossTurn: '它在行动', resolving: '结算', targeting: '选择枪口',
+  execution: '处决', roundEnd: '回合结束', levelClear: '层已净空',
+  supply: '门前补给', bossSupply: '它在收补给', gameOver: '血契已收', victory: '赎契成功',
 };
 export function attachTableControls(
   root: HTMLElement,
@@ -34,17 +42,25 @@ export function attachTableControls(
   introPending = false,
 ) {
   const doc = root.ownerDocument;
+  // The HUD is visible before the guide module loads.
+  const style=doc.createElement('style');
+  style.textContent=tableSkin;
+  doc.head.append(style);
   const panel = doc.createElement('section');
   panel.setAttribute('aria-label','牌局');
   panel.className='ba-hud';
   const heading = doc.createElement('div');
   const player = doc.createElement('div');
   const dealer = doc.createElement('div');
-  const supply = doc.createElement('div');
+  const header = doc.createElement('header');
+  const title = doc.createElement('span'), round = doc.createElement('span');
+  header.append(title, round);
+  for (const el of [heading, player, dealer]) el.className = 'ba-live';
   const hint = doc.createElement('div');
   hint.setAttribute('aria-live', 'polite');
-  hint.style.cssText = 'color:#f0c487;min-height:1em';
+  hint.className='ba-hint';
   const notice = doc.createElement('div');
+  notice.className='ba-notice';
   notice.setAttribute('aria-live', 'polite');
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   const showNotice = (message: string) => {
@@ -56,24 +72,26 @@ export function attachTableControls(
   const flash=doc.createElement('div');
   flash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:61;opacity:0';
   root.append(flash);
-  const blackout=doc.createElement('div');
-  blackout.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:62;background:#000;opacity:0';
-  root.append(blackout);
+  const vision = playerVision(root);
   const tooltip = doc.createElement('aside');
   tooltip.hidden = true;
   tooltip.setAttribute('role', 'tooltip');
   tooltip.setAttribute('aria-label', '道具说明');
-  tooltip.style.cssText = 'position:fixed;z-index:60;box-sizing:border-box;width:min(276px,calc(100vw - 24px));padding:12px 15px 14px;border:1px solid #98704b;border-top:2px solid #d69b59;background:#150e0af5;color:#edddc7;box-shadow:0 8px 24px #0009;font:14px/1.55 system-ui;pointer-events:none';
+  tooltip.className = 'ba-item';
   const itemTitle = doc.createElement('strong');
-  itemTitle.style.cssText = 'display:block;color:#ffce89;font-size:16px;margin-bottom:4px';
+  const ownerLine = doc.createElement('small');
   const description = doc.createElement('div');
-  tooltip.append(itemTitle, description);
+  const flavor = doc.createElement('i');
+  const usage = doc.createElement('small');
+  tooltip.append(itemTitle, ownerLine, description, flavor, usage);
   const showItem = (hover: ItemHover | null) => {
     tooltip.hidden = true;
-    if (!hover || film.active || book?.visible || !inside || directorActive || portrait || latest?.paused) return;
+    if (!hover || trial.active || film.active || book?.visible || !inside || directorActive || portrait || latest?.paused) return;
     const info = ITEM_CATALOG[hover.item];
-    const owner = hover.actor === 'boss' ? '对手' : '你的道具';
-    itemTitle.textContent = info.name + ' · ' + (hover.steal ? (hover.actor === 'boss' ? '点击窃取' : '取消窃取') : owner);
+    itemTitle.textContent = info.name;
+    ownerLine.textContent = hover.actor === 'player' ? '你的道具' : hover.steal ? '对手的道具 · 手套选中' : '对手的道具';
+    flavor.textContent = itemFlavor(hover.item) ?? '';
+    usage.textContent = hover.steal ? (hover.actor === 'boss' ? '点击偷走这一件，并立即使用' : '取消窃取') : hover.actor === 'boss' ? '无法动用对手的道具' : '';
     description.textContent = info.summary;
     const rect = surface?.getBoundingClientRect();
     const w = doc.documentElement.clientWidth, h = doc.documentElement.clientHeight;
@@ -88,7 +106,8 @@ export function attachTableControls(
   const actions = doc.createElement('div');
   const tools=doc.createElement('nav');
   tools.setAttribute('aria-label','牌局工具');
-  panel.append(heading, player, dealer, supply, hint, notice, tools, actions);
+  actions.className='ba-keys';
+  panel.append(header, heading, player, dealer, hint, notice, tools, actions);
 
   // D7：旋转门禁只在粗指针 + 竖屏出现；移动条只在粗指针横屏的牌局阶段出现。
   const gate = doc.createElement('section');
@@ -109,6 +128,7 @@ export function attachTableControls(
     + '@media(prefers-reduced-motion:reduce){[aria-label="旋转设备"] div:first-child{animation:none;transform:rotate(90deg)}}';
   doc.head.append(gateStyle);
   const mobileBar = doc.createElement('div');
+  mobileBar.className='ba-mobile';
   mobileBar.setAttribute('aria-label', '触屏操作');
   mobileBar.hidden = true;
   mobileBar.style.cssText = 'position:fixed;inset-inline:0;bottom:0;z-index:30;display:flex;justify-content:center;gap:.5rem;flex-wrap:wrap;padding:.75rem;padding-bottom:max(.75rem,env(safe-area-inset-bottom,0px));pointer-events:none';
@@ -178,6 +198,11 @@ export function attachTableControls(
     const x=.5+anchor.offsetX*view.innerHeight/view.innerWidth;
     const visible=anchor.visible && x>.04 && x<.94 && anchor.y>.06 && anchor.y<.9;
     const box=nEnemy.hidden?narration:nEnemy;
+    // Keep the same bubble beside the close-up while the speaker is off camera.
+    if (box === narration && trial.active && !visible) {
+      positionEnemy(box, view.innerWidth - box.offsetWidth - 104, view.innerHeight * .42, true);
+      return;
+    }
     positionEnemy(box,x*view.innerWidth,anchor.y*view.innerHeight,visible,latest?.levelIndex===2);
   };
   const nSkip = doc.createElement('button');
@@ -206,35 +231,33 @@ export function attachTableControls(
 
   let quality = settings.quality ?? 'auto';
   const atmosphere=tableAtmosphere(root,quality);
+  const tips = tableTips(root);
   type GuideHandle = ReturnType<typeof guide>;
   let book: GuideHandle | undefined;
-  let bookLoading: Promise<GuideHandle> | undefined;
-  const ensureBook = () => (bookLoading ??= import('./table-guide.ts').then((mod) => {
-    const inst = mod.guide(root,(level,mode)=>{
-      if(volume!==level)muted=false;
-      volume=level;
-      quality=mode;
-      audio.setMasterVolume(muted ? 0 : volume);
-      writeSettings({muted, volume});
-      reflectSound();atmosphere.apply(mode);
-    });
-    if (!active) { inst.dispose(); return inst; }
-    book = inst;
-    return inst;
-  }));
-  const showGuide=(page:string)=>{
-    if(!latest || book?.visible) return;
+  let openingBook = false;
+  let guidePause = false;
+  const showGuide = async (page: GuidePage) => {
+    if (!latest || openingBook || book?.visible) return;
+    openingBook = true;
     const snap = latest;
-    const resume=!snap.paused && snap.started && !['victory','gameOver'].includes(snap.phase);
-    if(resume) send({type:'pause'});
+    guidePause = !snap.paused && snap.started && !['victory','gameOver'].includes(snap.phase);
+    if (guidePause) send({type:'pause'});
     showItem(null);
-    void ensureBook().then((inst)=>{
-      if(!active || inst.visible) return;
-      inst.open((latest ?? snap).log,volume,quality,page,()=>{
-        if(resume) send({type:'resume'});
-        tools.querySelector<HTMLButtonElement>('[data-page='+page+']')?.focus({preventScroll:true});
-      });
-    });
+    const done = () => {
+      openingBook = false;
+      if (active && guidePause) send({type:'resume'});
+      guidePause = false;
+    };
+    try {
+      const module = await import('./table-guide.ts');
+      if (!active) return;
+      book ??= module.guide(root, tips.reset);
+      book.open(latest ?? snap, page, done);
+      openingBook = false;
+    } catch {
+      done();
+      showNotice('手册加载失败，请重试。');
+    }
   };
   const send = (action: TableAction) => {
     port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
@@ -273,15 +296,21 @@ export function attachTableControls(
     button.addEventListener('click', action);
     actions.append(button);
   };
-  for(const page of ['规则','记录','设置']){
-    const b=doc.createElement('button');b.type='button';b.textContent=page;
-    b.dataset.page=page;b.onclick=()=>showGuide(page);tools.append(b);
+  for (const page of ['道具图鉴','战报'] as const) {
+    const b = doc.createElement('button');
+    b.className = 'corner-chip';
+    b.type = 'button';
+    b.textContent = page === '战报' ? page : '规则 / 图鉴';
+    b.onclick = () => void showGuide(page);
+    tools.append(b);
   }
   const mute=doc.createElement('button');
   const slider=doc.createElement('input');
-  slider.type='range';slider.min='0';slider.max='100';slider.step='1';slider.setAttribute('aria-label','主音量');
+  mute.className='corner-chip';
+  slider.className='volume-slider';
+  slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.setAttribute('aria-label','主音量');
   function reflectSound(){
-    mute.textContent=muted?'取消静音':'静音';
+    mute.textContent=muted?'音量 关':'音量 开';
     mute.setAttribute('aria-pressed',String(muted));
     slider.value=String(Math.round(volume*100));
     audio.setMasterVolume(muted?0:volume);
@@ -295,11 +324,36 @@ export function attachTableControls(
   let latest: GameSnapshot | null = null;
   const hand = trumpHand(root,(index,id)=>{
     if (latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked &&
-        latest.player.trumps[index]===id && !directorActive) send({type:'trump',index});
-  });
+        latest.player.trumps[index]===id && !directorActive) {
+      if (latest.trial) trial.pick({type:'trump',index});
+      else send({type:'trump',index});
+    }
+  }, { ready: () => trial.input === 'trump', dismiss: () => trial.dismissHand() });
   const openHand=()=>{
-    if (!book?.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps);
+    if (latest?.trial && trialStep(latest) !== 'trump') return;
+    if (!book?.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps, false, !!latest.trial);
   };
+  const rules = trialRule(root);
+  const trial = trialDialogue({
+    send, rule: rules.show, onAdvance: rules.onAdvance,
+    snap: id => postScene({ channel:sceneChannel, type:'trialSnap', id }),
+    say(channel, text) {
+      if (text && audio.isReady) audio.playTypeTick();
+      showLine(channel, text);
+      if (text && hand.player) narration.style.zIndex = '102';
+    },
+    move: (shot, id) => postScene({ channel:sceneChannel, type:'trialMove', shot, id }),
+    effect(name) {
+      switch (name) {
+        case 'hand': openHand(); break;
+        case 'arm': postScene({channel:sceneChannel, type:'armTarget'}); break;
+        case 'reward': postScene({channel:sceneChannel, type:'trialReward'}); break;
+        case 'flicker': postScene({channel:sceneChannel, type:'trialFlicker'}); break;
+        case 'black': rules.black(true); break;
+        case 'clear': rules.black(false); break;
+      }
+    },
+  });
   /** 场景闸门是否已放行枪口选择（引擎 `targetAwaitingGun` 不进快照） */
   let pickReady = false;
   /** 场景私有态：点枪后才允许点血袋；手套窃取独占拾取。 */
@@ -309,12 +363,23 @@ export function attachTableControls(
   let touchMode = false;
   let portrait = false;
   interface NarrationLine { readonly text: string; readonly ms: number; readonly channel: 'player' | 'enemy' | 'sister' }
+  const openingClue: NarrationLine[] = [
+    { text: '想知道你妹妹的下落，就得坐下来玩完这场游戏', ms: 1735, channel: 'enemy' },
+    { text: '她还活着？', ms: 855, channel: 'player' },
+    { text: '当然，她的账可还没还清。', ms: 1420, channel: 'enemy' },
+  ];
+  let openingCluePlayed = false;
   let narrativeActive = false;
   let narrationQueue: readonly NarrationLine[] = [];
   let narrationTimer: ReturnType<typeof setTimeout> | undefined;
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
   let heartbeatBpm = 0;
   const postScene = (message: SceneControlMessage) => port.postMessage(message);
+  let offerTrial = false;
+  const startNarrative = (mode: NarrativeMode) => {
+    offerTrial = mode === 'intro' && !tips.history.has('trial');
+    postScene({ channel: sceneChannel, type: 'beginNarrative', mode, offerTrial });
+  };
 
   // ── 叙事导演画面（兼容层 NarrativeDirector + NarrativeOverlay）──
   const narrativeSeenKey = (mode: NarrativeMode) => `blood-ante.narrativeSeen.${mode}`;
@@ -496,6 +561,12 @@ export function attachTableControls(
     } else if (activeChanged) {
       // 播完或跳过：记已读，并放行排队中的线索对白
       markNarrativeSeen(visual.mode);
+      if (visual.mode === 'intro' && previous?.active && offerTrial) {
+        offerTrial = false;
+        openingCluePlayed = true;
+        trial.beginClue();
+        narrate(openingClue);
+      }
       if(visual.mode==='endingB'&&previous?.active)film.ending(true);
       flushPendingClue();
     }
@@ -514,7 +585,15 @@ export function attachTableControls(
     narrativeActive = false;
     narration.hidden = true;
     narration.replaceChildren();
+    trial.start();
     if (latest) render(latest);
+  };
+  const showLine = (channel: NarrationLine['channel'], text: string) => {
+    narration.hidden = !text;
+    narration.style.cssText='';
+    narration.dataset.speaker=channel;
+    narration.textContent=text;
+    placeEnemy();
   };
   const advanceNarration = () => {
     const next = narrationQueue[0];
@@ -523,12 +602,12 @@ export function attachTableControls(
       return;
     }
     narrativeActive = true;
-    narration.hidden = false;
-    narration.style.cssText='';
-    narration.dataset.speaker=next.channel;
-    narration.textContent=next.text;
-    placeEnemy();
+    showLine(next.channel, next.text);
     narrationQueue = narrationQueue.slice(1);
+    if (trial.active) rules.onAdvance(() => {
+      clearTimeout(narrationTimer);
+      advanceNarration();
+    });
     narrationTimer = setTimeout(advanceNarration, next.ms);
   };
   const narrate = (lines: readonly NarrationLine[]) => {
@@ -563,12 +642,12 @@ export function attachTableControls(
     button.type = 'button';
     button.textContent = label;
     button.disabled = disabled;
-    button.style.cssText = 'pointer-events:auto;touch-action:none;min-width:4.5rem;min-height:2.75rem;padding:.4rem .8rem;color:#efe1cf;background:#1b1210ee;border:1px solid #8a6a55;border-radius:.35rem';
+    button.className = 'metal-btn' + (label.startsWith('王牌') ? ' metal-btn--ghost' : label.startsWith('射向') ? ' metal-btn--primary' : '') + (disabled ? ' is-disabled' : '');
     button.addEventListener('click', action);
     mobileBar.append(button);
   };
   const renderMobile = (state: GameSnapshot | null) => {
-    if (!touchMode || portrait || !state) {
+    if (!touchMode || portrait || !state || trial.active) {
       mobileBar.hidden = true;
       mobileBar.style.display = 'none';
       return;
@@ -605,13 +684,18 @@ export function attachTableControls(
   const vertical = doc.defaultView?.matchMedia('(orientation: portrait)');
   const syncLayout = () => {
     touchMode = coarse?.matches === true || host.controlMode?.read() === 'touch';
+    panel.classList.toggle('is-touch', touchMode);
     const size = host.drawingBufferSize?.();
     portrait = touchMode && (vertical?.matches ?? (!!size && size.height > size.width));
     placeEnemy();
-    if (portrait && hand.visible) hand.clear();
+    if (portrait && hand.visible) {
+      hand.clear();
+      trial.dismissHand();
+    }
     gate.style.display = portrait ? 'flex' : 'none';
     renderMobile(latest);
-    panel.hidden = portrait || directorActive || film.active;
+    panel.hidden = portrait || directorActive || film.active || trial.active;
+    if (latest) tips.sync(latest, panel.hidden || narrativeActive || book?.visible === true);
   };
 
   const begin = async (action: TableAction) => {
@@ -632,7 +716,7 @@ export function attachTableControls(
   };
   /**
    * 开播叙事段落（入场 / 重开）：先解锁音频，再让场景导演接管。
-   * 引擎开局动作由导演的 `startGame` 分镜下发，界面不直接 `start` / `restart`。
+   * 入场结束后由界面接管试局选择，重开仍走导演原有流程。
    */
   const beginScene = async (mode: NarrativeMode) => {
     if (starting) return;
@@ -645,21 +729,41 @@ export function attachTableControls(
     } finally {
       starting = false;
       if (active) {
-        postScene({ channel: sceneChannel, type: 'beginNarrative', mode });
+        startNarrative(mode);
         if (audio.isReady) audio.startAmbient();
       }
     }
   };
+  const overlays = tableOverlays(panel, {
+    resume: () => send({ type: 'resume' }),
+    restart: () => {
+      if (starting) return;
+      if (latest?.paused) send({ type: 'resume' });
+      void beginScene('restart');
+    },
+    rules: () => void showGuide('规则'),
+    retry: () => send({ type: 'retry' }),
+    quality: () => quality,
+    setQuality(mode) {
+      quality = mode;
+      writeSettings({ muted, volume });
+      atmosphere.apply(quality);
+    },
+  });
   let lastShadeLevel = -1;
   let lastTitle = '';
   let lastRound = '';
   let lastHeading = '';
   let lastPlayerText = '';
   let lastDealerText = '';
-  let lastSupplyText = '';
   let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
+    if (trial.sync(state, targetArmed)) {
+      tips.history.mark('trial');
+      showNotice('');
+      showItem(null);
+    }
     dev.sync(state);
     if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncHeartbeat(state);
@@ -677,9 +781,9 @@ export function attachTableControls(
     const nextHint = sceneHint ?? '';
     if (nextHint !== lastHintText) { lastHintText = nextHint; hint.textContent = nextHint; }
     const nextTitle = 'BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
-    if (nextTitle !== lastTitle) { lastTitle = nextTitle; panel.dataset.title = nextTitle; }
+    if (nextTitle !== lastTitle) { lastTitle = nextTitle; title.textContent = nextTitle; }
     const nextRound = '回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
-    if (nextRound !== lastRound) { lastRound = nextRound; panel.dataset.round = nextRound; }
+    if (nextRound !== lastRound) { lastRound = nextRound; round.textContent = nextRound; }
     const nextHeading = state.level.name + ' · 回合 ' + state.round + ' · ' + phases[state.phase];
     if (nextHeading !== lastHeading) { lastHeading = nextHeading; heading.textContent = nextHeading; }
     const nextPlayer = '你的牌 ' + state.player.hand.cards.map(formatCard).join(' ')
@@ -688,30 +792,27 @@ export function attachTableControls(
     const nextDealer = '对手的牌 ' + state.boss.visibleHand.visible.map((card) => card ? formatCard(card) : '暗牌').join(' ')
       + ' · 血袋 ' + state.boss.hp;
     if (nextDealer !== lastDealerText) { lastDealerText = nextDealer; dealer.textContent = nextDealer; }
-    const offer = state.phase === 'bossSupply' ? state.bossSupplyOptions : state.supplyOptions;
-    const nextSupply = offer.map((item) => ITEM_CATALOG[item].name).join('、');
-    if (nextSupply !== lastSupplyText) { lastSupplyText = nextSupply; supply.textContent = nextSupply; }
-    const rest=state.paused||state.phase==='victory'||state.phase==='gameOver';
-    panel.dataset.rest=String(rest);
-    actions.setAttribute('aria-label',state.paused?'牌局暂停':phases[state.phase]);
+    const rest = state.paused || state.phase === 'victory' || state.phase === 'gameOver';
+    header.hidden = !state.started;
+    if (!trial.active && !directorActive && !film.active) overlays.sync(state, guidePause);
+    if (rest) showItem(null);
+    actions.className = state.started ? 'ba-keys' : 'ba-start';
+    actions.setAttribute('aria-label', phases[state.phase]);
     actions.replaceChildren();
     // 导演画面占满期间不挂任何桌面动作（兼容层 `tableActionsAllowed` / `mobileControlsVisible` 都含 `!narrativeActive`）
     tools.hidden=directorActive||film.active||!state.started;
-    if (directorActive || film.active) return;
+    if (directorActive || film.active || trial.active) return;
     if (!state.started) {
       addButton('开始对局', () => void beginScene('intro'));
       const checkpoint = readCheckpoint(doc.defaultView);
       if (checkpoint) addButton('继续第 ' + (checkpoint.levelIndex + 1) + ' 层', () => begin({
-        type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver,
+        type: 'checkpoint', ...checkpoint,
       }));
       return;
     }
 
-    if (rest) addButton('返回走廊',()=>doc.defaultView?.location.reload());
-    if (state.paused) {
-      addButton('继续', () => send({ type: 'resume' }));
-      return;
-    }
+    if (rest) return;
+    // Desktop interaction stays on the table. Keyboard users can tab into the same actions.
     if (state.phase === 'playerTurn' && !state.inputLocked) {
       if (!state.player.hand.busted) addButton('要牌', () => send({ type: 'hit' }));
       addButton('停牌', () => send({ type: 'stand' }));
@@ -763,13 +864,7 @@ export function attachTableControls(
         }
       }
     }
-    if (state.phase === 'gameOver') addButton('重试本层', () => send({ type: 'retry' }));
-    if (state.phase === 'gameOver' || state.phase === 'victory') {
-      // 兼容层：结算屏「重新开始」先播 ~4.2s 迷你入场（restart 分镜），引擎重开动作由导演下发
-      addButton('重新开始', () => void beginScene('restart'));
-    } else {
-      addButton('暂停', () => send({ type: 'pause' }));
-    }
+    addButton('暂停', () => send({ type: 'pause' }));
     renderMobile(state);
   };
 
@@ -779,13 +874,14 @@ export function attachTableControls(
       let changed = false;
       switch (data.type) {
         case 'shotTrace': console.info('BA_TRACE ' + data.line); return;
+        case 'trialArrived': trial.arrived(data.id); return;
+        case 'trialPick': trial.pick(data.pick); return;
         case 'dialogueAnchor':
           anchor=data;
           placeEnemy();
           return;
         case 'recovery':
-          blackout.style.opacity=String(data.opacity);
-          blackout.style.backdropFilter=data.opacity>0?'blur('+data.opacity*7+'px)':'none';
+          if (!motion?.matches) vision.seek(data.elapsedMs);
           break;
         case 'targetPickReady':
           changed = pickReady !== data.ready;
@@ -823,6 +919,7 @@ export function attachTableControls(
     }
     if (!isTableMessage(data) || !('event' in data)) return;
     const event = data.event;
+    if (!trial.active) tips.event(event);
     switch (event.type) {
       case 'state': render(event.snapshot); break;
       case 'notice': showNotice(event.message); break;
@@ -839,14 +936,16 @@ export function attachTableControls(
       case 'reload': break;
       // 兼容层 cueSupplyTrayRise:7012-7014：托盘音在玩家托盘载着道具升回桌面那一帧由场景发 `audioCue`，
       // Boss 托盘在镜头外不发声；引擎事件当帧不再抢跑。
+      case 'lootUnlocked': if (!trial.active) overlays.unlock(event.level, event.items); break;
       case 'supplyOffer': break;
       case 'bossSupply': break;
       case 'shot':
         if(event.chamber==='live'){
-          flash.style.background=event.target==='player'
+          flash.style.background=event.target==='player' && !motion?.matches
             ?'radial-gradient(circle 30vmin at 24% 20%,#680000ee,transparent 72%),radial-gradient(circle 24vmin at 76% 68%,#4e0000dd,transparent 76%),radial-gradient(ellipse,transparent 35%,#470000e0)'
             :'radial-gradient(ellipse 78% 70%,transparent 38%,#7a08086b 72%,#3a0000db)';
-          flash.animate([{opacity:1},{opacity:0}],{duration:850,easing:'ease-out'});
+          if (motion?.matches) flash.animate([{opacity:.42},{opacity:.42}], {duration:900});
+          else flash.animate([{opacity:1},{opacity:0}],{duration:850,easing:'ease-out'});
         }
         if (!audio.isReady) break;
         if (event.chamber === 'live') audio.playGunshot({ selfShot: event.target === 'player' });
@@ -855,11 +954,10 @@ export function attachTableControls(
       case 'roundStart':
         showNotice('');
         // 兼容层 `App.tsx:1014-1017`：ch1 首回合线索句，入场没播完就排队
-        if (event.level === 1 && event.round === 1) queueClue([
-          { text: '想知道你妹妹的下落，就得坐下来玩完这场游戏', ms: 1735, channel: 'enemy' },
-          { text: '她还活着？', ms: 855, channel: 'player' },
-          { text: '当然，她的账可还没还清。', ms: 1420, channel: 'enemy' },
-        ]);
+        if (event.level === 1 && event.round === 1 && !trial.active) {
+          if (!openingCluePlayed) queueClue(openingClue);
+          openingCluePlayed = false;
+        }
         // 兼容层 `App.tsx:1024`：ch3 首回合线索句延 3000ms，让场景的刻痕扫镜先落
         if (event.level === 3 && event.round === 1) {
           if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
@@ -875,14 +973,16 @@ export function attachTableControls(
         break;
       case 'bossBark':
         // 兼容层 `App.tsx:992`：叙事占用期间不插话
-        if (!directorActive && !narrativeActive) {
+        if (!directorActive && !narrativeActive && !trial.active) {
           narrate([{ text: event.action === 'hit' ? '再来一张' : '我不要了', ms: event.action === 'hit' ? 1100 : 1400, channel: 'enemy' }]);
         }
         break;
       case 'checkpoint':
-        if(event.levelIndex===0){
-          try{doc.defaultView?.localStorage.removeItem(seenKey)}catch{/* optional */}
-        }else film.chapter(event.levelIndex);
+        if (!event.resumed) {
+          if (event.levelIndex === 0) {
+            try { doc.defaultView?.localStorage.removeItem(seenKey); } catch { /* optional */ }
+          } else film.chapter(event.levelIndex);
+        }
         writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, runRounds: event.runRounds });
         break;
       case 'gameOver':
@@ -899,7 +999,7 @@ export function attachTableControls(
    * 未暂停时 1.6 秒内连按 4 次 E 打开原版开发者面板。
    */
   const onKeyDown = (event: KeyboardEvent) => {
-    if (portrait || book?.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (portrait || openingBook || book?.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (film.key(event)) return;
     if(event.target===slider&&event.key==='Escape')slider.blur();
     if (hand.visible) {
@@ -909,11 +1009,21 @@ export function attachTableControls(
     const target = event.target;
     if (
       target instanceof HTMLElement &&
-      (target.isContentEditable || (target.tagName === 'INPUT' && event.key!=='Escape') || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      (target.isContentEditable || (target.tagName === 'INPUT' && event.key!=='Escape') || target.tagName === 'TEXTAREA' || (target.tagName === 'SELECT' && event.key !== 'Escape'))
     ) {
       return;
     }
     const state = latest;
+    if (trial.active) {
+      if (state?.trial) {
+        const step = trialStep(state);
+        const key = event.key.toLowerCase();
+        if (key === 'h' && step === 'hit') trial.pick({ type: 'hit' });
+        if (key === 's' && (step === 'hit' || step === 'stand' || step === 'confirm')) trial.pick({ type: 'stand' });
+      }
+      if (event.key === 'Escape' && state?.phase !== 'execution') trial.skip();
+      return;
+    }
     // 兼容层 Esc（App.tsx:671）与其它键（:689）都只让位导演 / 2D 过场，线索对白期间照常响应
     if (state && event.key.toLowerCase() === 'e') {
       dev.press(state, event.timeStamp);
@@ -996,16 +1106,24 @@ export function attachTableControls(
   const motion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   const location = doc.defaultView?.location;
   const trace = location?.origin === 'http://127.0.0.1:4174' && new URLSearchParams(location.search).has('shotTrace');
-  const syncMotion = () => postScene({ channel: sceneChannel, type: 'motionSettings', reduced: !!motion?.matches, trace });
+  const syncMotion = () => {
+    if (motion?.matches) vision.clear();
+    postScene({ channel: sceneChannel, type: 'motionSettings', reduced: !!motion?.matches, trace });
+  };
   motion?.addEventListener('change', syncMotion);
   syncMotion();
   send({ type: 'sync' });
+  if (introPending) startNarrative('intro');
   return () => {
     motion?.removeEventListener('change', syncMotion);
     active = false;
     film.dispose();
     dev.dispose();
+    overlays.dispose();
     book?.dispose();
+    trial.dispose();
+    rules.dispose();
+    tips.dispose();
     atmosphere.dispose();
     hand.dispose();
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
@@ -1025,9 +1143,10 @@ export function attachTableControls(
     doc.removeEventListener('pointermove', onSurface, true);
     surface?.removeEventListener('pointerleave', leave);
     doc.defaultView?.removeEventListener('blur', leave);
-    flash.remove();blackout.remove();
+    flash.remove();vision.clear();
     tooltip.remove();
     panel.remove();
+    style.remove();
     gate.remove();
     gateStyle.remove();
     mobileBar.remove();

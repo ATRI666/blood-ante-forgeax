@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import trial from './trial.mjs';
+
+export default async function tableUI(play) {
+  const result = await trial(play);
+  const read = 'blood-ante.compatibility';
+  const page = play.page;
+  const control = name => page.getByRole('button', {name,exact:true});
+  const dialog = page.locator('dialog.ba-guide[open]');
+  const visible = locator => locator.waitFor({state:'visible',timeout:12000});
+  const shot = name => play.screenshot('table-' + name);
+  await play.advance(2, {read});
+  assert.equal(await page.locator('.ba-hud>nav>button').count(),3);
+  assert.ok(await page.locator('.ba-keys').evaluate(el => getComputedStyle(el).clipPath !== 'none'));
+  await shot('hud');
+  await page.keyboard.press('Escape');
+  await visible(control('继续'));
+  await shot('pause');
+  await page.locator('.ba-rest select').selectOption('balanced');
+  await control('查看血契').click();
+  await visible(dialog);
+  await shot('rules');
+  await page.keyboard.press('Escape');
+  await visible(control('继续'));
+  await control('继续').click();
+  await control('规则 / 图鉴').click();
+  await visible(dialog);
+  assert.equal(await dialog.locator('article').count(),8);
+  await shot('items');
+  await control('王牌图鉴').click();
+  assert.equal(await dialog.locator('article').count(),14);
+  await shot('trumps');
+  await control('关闭 ESC').click();
+  await control('战报').click();
+  await visible(dialog);
+  assert.ok(await dialog.locator('p').count()>0);
+  await shot('history');
+  await page.keyboard.press('Escape');
+  await play.advance(.75,{read});
+  const before = await play.state(read);
+  await page.keyboard.press('h');
+  await play.waitFor(s => s.total !== before.total, {read, timeoutMs:15000});
+  await shot('hit');
+  return {...result,table:true};
+}

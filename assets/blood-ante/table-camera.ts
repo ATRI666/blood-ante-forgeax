@@ -304,6 +304,12 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
       blend = 0;
       cancelExecution(seconds);
     },
+    // Resolve the current target verbatim, including an ad hoc table framing.
+    finishBlend() {
+      base = to;
+      blend = 1;
+      write(0);
+    },
     /** 立即落位，不做混合：走廊进牌桌这类硬切用。 */
     snap(next: CameraShot): boolean {
       const framing = shotFraming(next, focus);

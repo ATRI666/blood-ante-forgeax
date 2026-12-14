@@ -1,9 +1,100 @@
 import { CORRIDOR_TYPING_PACE, typingDurations } from './original/narrative/dialogue.ts';
+import { mainMenu } from './main-menu.ts';
 import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
 import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import script from './original/data/corridor.json' with { type: 'json' };
 import type { TableAction } from './table-session.ts';
+
+// Keep one indicator mounted across the contract and the walk. Releasing a
+// short press drains the ring without sending a skip to the next scene.
+function holdToSkip(button: HTMLButtonElement, complete: () => void) {
+  const doc=button.ownerDocument, win=doc.defaultView!;
+  const circumference=40*Math.PI, holdMs=650, resetMs=220;
+  button.dataset.testid='corridor-hold-skip';
+  button.dataset.progress='0';
+  button.setAttribute('aria-label','长按空格或触摸跳过廊道剧情');
+  button.setAttribute('aria-keyshortcuts','Space Enter');
+  button.style.cssText+=';right:16px;bottom:4vh;z-index:10;display:flex;align-items:center;gap:8px;padding:0;cursor:pointer;touch-action:none;user-select:none;color:rgba(217,207,190,.65);font:10px Georgia,"Times New Roman",serif;letter-spacing:.24em;white-space:nowrap';
+  const ns='http://www.w3.org/2000/svg';
+  const svg=doc.createElementNS(ns,'svg');
+  svg.setAttribute('viewBox','0 0 48 48');
+  svg.setAttribute('aria-hidden','true');
+  svg.style.cssText='width:48px;height:48px;display:block';
+  const ring=(color:string,width:string)=>{
+    const c=doc.createElementNS(ns,'circle');
+    for(const [k,v] of Object.entries({cx:'24',cy:'24',r:'20',fill:'none',stroke:color,'stroke-width':width}))c.setAttribute(k,v);
+    svg.append(c);
+    return c;
+  };
+  ring('currentColor','2').setAttribute('opacity','.45');
+  const arc=ring('#d06a45','3.5');
+  arc.setAttribute('transform','rotate(-90 24 24)');
+  arc.setAttribute('stroke-linecap','round');
+  arc.style.strokeDasharray=arc.style.strokeDashoffset=String(circumference);
+  button.prepend(svg);
+
+  let frame=0, last=0, progress=0, source:string|undefined, done=false;
+  function paint(){
+    arc.style.strokeDashoffset=String(circumference*(1-progress));
+    button.dataset.progress=String(Math.round(progress*100));
+  }
+  function tick(now:number){
+    frame=0;
+    const dt=Math.max(0,now-last);
+    last=now;
+    progress=Math.max(0,Math.min(1,progress+(source?dt/holdMs:-dt/resetMs)));
+    paint();
+    if(progress===1){ done=true; complete(); return; }
+    if(source||progress>0)frame=win.requestAnimationFrame(tick);
+  }
+  function start(id:string){
+    if(done||source)return;
+    source=id;
+    last=win.performance.now();
+    if(!frame)frame=win.requestAnimationFrame(tick);
+  }
+  function end(id:string){
+    if(source!==id)return;
+    source=undefined;
+    last=win.performance.now();
+  }
+  function cancel(){
+    win.cancelAnimationFrame(frame);
+    frame=progress=0;
+    source=undefined;
+    paint();
+  }
+  const key=(e:KeyboardEvent)=>{
+    const space=e.code==='Space'||e.key===' ';
+    if(!space&&!(e.key==='Enter'&&e.target===button))return;
+    if(e.type==='keydown'&&(e.altKey||e.ctrlKey||e.metaKey))return;
+    e.preventDefault();
+    const id=space?'space':'enter';
+    if(e.type==='keyup')end(id);
+    else if(!e.repeat)start(id);
+  };
+  button.onpointerdown=e=>{
+    if(!e.isPrimary||e.button!==0)return;
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    start('pointer'+e.pointerId);
+  };
+  button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>end('pointer'+e.pointerId);
+  button.oncontextmenu=e=>e.preventDefault();
+  button.onblur=()=>end('enter');
+  win.addEventListener('keydown',key);
+  win.addEventListener('keyup',key);
+  win.addEventListener('blur',cancel);
+  doc.addEventListener('visibilitychange',cancel);
+  return ()=>{
+    cancel();
+    win.removeEventListener('keydown',key);
+    win.removeEventListener('keyup',key);
+    win.removeEventListener('blur',cancel);
+    doc.removeEventListener('visibilitychange',cancel);
+  };
+}
 
 export function attachCorridorControls(root: HTMLElement, port: MessagePort, sound: SoundEngine, prepare: () => Promise<void>, onEnter: (action: TableAction) => void) {
   const doc = root.ownerDocument;
@@ -52,9 +143,8 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   let active = true;
   let starting = false;
   let rushCovered = false;
-  let skipTimer: number | undefined;
+  let removeSkip: (()=>void) | undefined;
   subtitle.textContent='正在载入走廊…';
-  let hold: Animation | undefined;
   const retry=()=>{
     if(!active||overlay.dataset.phase) return;
     controls.replaceChildren();
@@ -68,11 +158,6 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     window?.clearTimeout(timeout);
     window?.removeEventListener('error',retry);
     window?.removeEventListener('unhandledrejection',retry);
-  };
-  const resetHold = () => {
-    hold?.cancel();hold=undefined;
-    if (skipTimer !== undefined) window?.clearTimeout(skipTimer);
-    skipTimer = undefined;
   };
   const button = (label: string, action: () => void, styling: string) => {
     const element = doc.createElement('button');
@@ -88,24 +173,35 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     try { return window?.sessionStorage.getItem(seenKey) !== '1'; } catch { return false; }
   };
   const reducedMotion = () => window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
-  const walk = async () => {
+  let menu: ReturnType<typeof mainMenu> | undefined;
+  let directResume = false;
+  const walk = async (resume: boolean) => {
     if (starting) return;
     starting = true;
+    directResume = resume && !!checkpoint;
+    const fade = menu?.fade(directResume);
     try {
       await sound.unlock();
+      if (active && sound.isReady) sound.startCorridorDrone();
       await prepare();
     } catch (error) {
       subtitle.textContent = '音频准备失败：' + String(error);
     }
+    await fade;
     if (!active) return;
-    if (sound.isReady) sound.startCorridorDrone();
-    send({ type: 'walk', reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
+    if (directResume) {
+      send({type:'resume'});
+      return;
+    }
+    send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
     clearLoading();
     active = false;
+    menu?.dispose();
+    menu = undefined;
     stopLine();
-    resetHold();
+    removeSkip?.();
     port.removeEventListener('message', receive);
     overlay.remove();
   };
@@ -119,6 +215,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       try { window?.sessionStorage.setItem(seenKey, '1'); } catch { /* The visual remains once per visit. */ }
     }
     if (event.type === 'audio' && sound.isReady) {
+      if (event.cue === 'rustle') sound.playCardSlide();
       if (event.cue === 'plate') sound.playPlateDrop();
       if (event.cue === 'door') {
         sound.playIntroDoor();
@@ -136,32 +233,41 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     if(!overlay.dataset.phase){clearLoading();subtitle.textContent="";}
     if(event.phase!=='walk') stopLine();
     overlay.dataset.phase = event.phase;
-    resetHold();
+    const skippable=event.phase==='walk'||event.phase==='contract';
+    if(skippable&&removeSkip)return;
+    if(event.phase==='ready' && menu)return;
+    menu?.dispose();
+    menu = undefined;
+    removeSkip?.();
+    removeSkip=undefined;
     controls.replaceChildren();
     if (event.phase === 'ready') {
-      button(script.cta, () => void walk(), 'inset:0;padding-top:70vh;text-shadow:0 2px 4px #000');
+      menu = mainMenu(controls, sound, checkpoint ? checkpoint.levelIndex + 1 : null, resume => void walk(resume));
     }
-    if (event.phase === 'walk') {
-      const skip = button('长按跳过行走', () => {}, 'right:2rem;bottom:2rem');
-      const startHold = () => {
-        resetHold();
-        hold=skip.animate([{boxShadow:'inset 0 -3px #edc688'},{boxShadow:'inset 0 -42px #edc68866'}],{duration:650,fill:'forwards'});
-        skipTimer = window?.setTimeout(() => send({ type: 'skip' }), 650); };
-      skip.addEventListener('pointerdown', startHold);
-      for (const eventName of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) {
-        skip.addEventListener(eventName, resetHold);
-      }
-      skip.addEventListener('keydown', (event) => {
-        if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) startHold();
-      });
+    if (skippable) {
+      removeSkip=holdToSkip(button('长按跳过',()=>{},''),()=>send({type:'skip'}));
     }
     if (event.phase === 'choose') {
-      const half = 'top:0;bottom:0;width:50%;padding-top:62vh;text-shadow:0 2px 4px #000;';
-      button(script.doorHints.hoverLeft, () => send({ type: 'door', side: 'L' }), half + 'left:0');
+      const door=(side:'L'|'R',label:string,enabled=true)=>{
+        const zone=button('',()=>send({type:'door',side}),
+          'top:0;bottom:0;width:50%;'+(side==='L'?'left':'right')+':0;cursor:'+(enabled?'pointer':'default'));
+        zone.setAttribute('aria-label',label);
+        zone.disabled=!enabled;
+      };
+      door('L',script.doorHints.hoverLeft);
       const right = checkpoint
         ? script.doorHints.hoverRightResume.replace('{n}', String(checkpoint.levelIndex + 1))
         : script.doorHints.hoverRightSealed;
-      button(right, () => send({ type: 'door', side: 'R' }), half + 'right:0').disabled = !checkpoint;
+      door('R',right,!!checkpoint);
+      const hint=doc.createElement('div');
+      hint.dataset.doorPrompt='';
+      hint.textContent='点击门进入';
+      hint.style.cssText='position:absolute;top:18%;inset-inline:0;text-align:center;pointer-events:none;color:#f1dfbf;font:clamp(16px,2.4vh,28px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.34em;text-indent:.34em;text-shadow:0 1px 5px #0e0704,0 0 14px #120604,0 0 24px #421501';
+      controls.append(hint);
+      if(!reducedMotion())hint.animate([
+        {opacity:0,offset:0},{opacity:1,offset:.21},{opacity:1,offset:.59},
+        {opacity:0,offset:.87},{opacity:0,offset:1}
+      ],{duration:4800,iterations:Infinity,easing:'ease-in-out'});
     }
     if (event.phase === 'black') {
       const covered=()=>{
@@ -178,7 +284,14 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     if (event.phase === 'done') {
       if (sound.isReady) sound.stopCorridorDrone();
       if (event.side === 'R' && checkpoint) {
-        onEnter({ type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver });
+        onEnter({ type: 'checkpoint', ...checkpoint });
+        if (directResume && !reducedMotion()) {
+          const curtain = doc.createElement('div');
+          curtain.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:120;background:#000';
+          root.append(curtain);
+          const reveal = curtain.animate([{opacity:1},{opacity:1,offset:.18},{opacity:0}],{duration:620,easing:'ease-out'});
+          reveal.onfinish = reveal.oncancel = () => curtain.remove();
+        }
       } else {
         writeCheckpoint(window, null);
         onEnter({ type: 'start' });

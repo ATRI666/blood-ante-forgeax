@@ -21,12 +21,12 @@ describe('原生牌局呈现',()=>{
   it('按存活玩家恢复节拍依次起身、回桌、转血袋',()=>{
     const {cut,calls}=recovery();cut.play('player',1,1);
     for(const dt of [0,.2,2.05,1.8,1.7])cut.update(dt);
-    expect(calls).toEqual(['dark','grip','playerDown','playerSitUp','rise','table','reset','bloodPlayer']);
+    expect(calls).toEqual(['impact','grip','playerDown','playerSitUp','rise','table','reset','bloodPlayer']);
   });
   it('暂停不推进，切镜中断后复位',()=>{
     const {cut,calls}=recovery();cut.play('player',1,1);
     cut.update(0);cut.update(0);cut.beforeShot('death');cut.update(5);
-    expect(calls).toEqual(['dark','reset']);expect(cut.active).toBe(false);
+    expect(calls).toEqual(['impact','reset']);expect(cut.active).toBe(false);
   });
   it('过场只对应第二、三层，胜利不提供普通跳过',()=>{
     expect(cutsceneFor(0)).toBeNull();

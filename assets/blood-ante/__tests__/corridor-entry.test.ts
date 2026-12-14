@@ -75,6 +75,30 @@ describe('走廊等待时的吊灯',()=>{
 });
 
 describe('走廊向房间移交镜头',()=>{
+  it('黑影经过时吊灯缓暗，门开后才出现背光，切回房间后关闭',()=>{
+    const {motion,send,phase}=readyFixture(false);
+    send({type:'walk',reducedMotion:false,showSilhouette:true});
+    motion.update(8.99);
+    expect(motion.shadow).toBe('walk');
+    expect(motion.lampScale).toBeCloseTo(.53);
+    expect(motion.doorwayGlow).toBe(0);
+    motion.update(.52);
+    expect(motion.shadow).toBe('walk');
+    motion.update(1.51);
+    expect(phase()).toBe('choose');
+    expect(motion.lampScale).toBe(1);
+    send({type:'door',side:'L'});
+    motion.update(.73);
+    expect(motion.doorwayGlow).toBe(0);
+    motion.update(1.42);
+    expect(motion.shadow).toBe('door');
+    expect(motion.doorwayGlow).toBeGreaterThan(.6);
+    expect(motion.lampScale).toBeLessThan(.25);
+    motion.update(.8);
+    expect(phase()).toBe('black');
+    expect(motion.doorwayGlow).toBe(0);
+    motion.dispose();
+  });
   for(const reduced of [false,true]){
     it('完全遮住后预渲染，移交后不再写走廊镜头，减少动态='+reduced,()=>{
       const {motion,send,phase,enter,cameraWrite}=corridorFixture('L',reduced);
@@ -105,6 +129,23 @@ describe('走廊向房间移交镜头',()=>{
     expect(motion.update(.01)).toBe(true);
     expect(motion.update(.01)).toBe(false);
     expect(enter).toHaveBeenCalledOnce();
+    motion.dispose();
+  });
+  it('主菜单续档只接管一次，且必须先有有效层首存档',()=>{
+    const {motion,send,phase,enter,cameraWrite}=readyFixture(false);
+    send({type:'sync',resumeLevel:null,reducedMotion:false});
+    send({type:'resume'});
+    expect(phase()).toBe('ready');
+    expect(enter).not.toHaveBeenCalled();
+    send({type:'sync',resumeLevel:2,reducedMotion:false});
+    send({type:'resume'});
+    send({type:'resume'});
+    send({type:'walk',readPaper:true,reducedMotion:false,showSilhouette:true});
+    expect(phase()).toBe('done');
+    expect(enter).toHaveBeenCalledWith('R');
+    expect(enter).toHaveBeenCalledOnce();
+    expect(motion.update(.016)).toBe(false);
+    expect(cameraWrite).not.toHaveBeenCalled();
     motion.dispose();
   });
   it('右门不等左门黑场，直接续档',()=>{

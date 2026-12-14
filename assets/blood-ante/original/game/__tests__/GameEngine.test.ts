@@ -981,34 +981,48 @@ describe('层间补给', () => {
   })
 })
 
-describe('对手王牌选择：缺牌情形（负责人 QA 记录的已知缺陷）', () => {
-  // `chooseBossTrump` 里的 `indexOf(id) !== null` 判定有误：`indexOf` 未命中返回 -1 而不是 null，
-  // 所以「手里没有这张王牌」时守卫恒真，函数返回 -1，交给 `useTrumpInternal` 后被拒为「没有这张王牌。」。
-  // 修法是把这些守卫改成 `>= 0`。这属于对手决策，按 COLLABORATION「不擅改原版对手决策和随机序列」本批不改，
-  // 这里只把缺牌情形钉成回归测试：有人改动这些守卫时测试会提示。
-  it('对手爆牌且手里没有割牌时返回 -1，被拒为「没有这张王牌。」', () => {
+describe('对手王牌选择：缺牌情形', () => {
+  it('爆牌时没有割牌，继续检查实际持有的王牌，下标 0 也有效', () => {
     const { probe } = newEngine()
-    probe.roundTarget = 21
-    probe.boss.hand = hand(10, 12)
+    probe.boss.hand = hand(10, 11, 3)
     probe.boss.trumps = ['happiness']
     probe.player.hand = hand(10, 9)
-    expect(probe.boss.hand.busted).toBe(true)
-    const index = probe.chooseBossTrump()
-    expect(index).toBe(-1)
-    expect(probe.useTrumpInternal(probe.boss, index)).toBe(false)
-    expect(probe.boss.trumps).toEqual(['happiness'])
+    expect(probe.chooseBossTrump()).toBe(0)
   })
 
-  it('目标 24 且对手手里没有血注·廿四时返回 -1', () => {
+  it('目标 24 且缺少血注和交换时，仍能找到后面的索牌', () => {
     const { probe } = newEngine()
     probe.roundTarget = 24
     probe.boss.hand = hand(5, 7)
     probe.player.hand = hand(10, 10)
-    probe.boss.trumps = ['happiness']
-    expect(probe.boss.hand.busted).toBe(false)
-    const index = probe.chooseBossTrump()
-    expect(index).toBe(-1)
-    expect(probe.useTrumpInternal(probe.boss, index)).toBe(false)
+    probe.boss.trumps = ['remove','card4']
+    expect(probe.chooseBossTrump()).toBe(1)
+  })
+
+  it('空手或没有可用王牌时不尝试使用无效下标', () => {
+    const { probe } = newEngine()
+    probe.player.hand = hand(9, 10)
+    for (const target of [21,24,27]) {
+      probe.roundTarget = target
+      for (const total of [hand(5, 7), hand(10, 11, 9)]) {
+        probe.boss.hand = total
+        for (const held of [[], ['remove']]) {
+          probe.boss.trumps = held
+          expect(probe.chooseBossTrump()).toBeNull()
+        }
+      }
+    }
+  })
+
+  it('延迟到达的无效点击不会弹出缺牌提示或消耗另一张牌', () => {
+    const { engine, probe } = newEngine()
+    const notices: string[] = []
+    engine.subscribe(event => { if (event.type === 'notice') notices.push(event.message) })
+    probe.phase = 'playerTurn'
+    probe.player.trumps = ['love']
+    expect(engine.useTrump(0, 'card5')).toBe(false)
+    expect(probe.player.trumps).toEqual(['love'])
+    expect(notices).toEqual([])
   })
 
   it('对手手里确实有对应王牌时返回有效下标（对照组）', () => {

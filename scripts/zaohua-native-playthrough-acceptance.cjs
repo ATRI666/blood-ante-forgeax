@@ -490,9 +490,10 @@ async function enterCorridor(doorName = '左门 · 血色底注', checkpointResu
   await cta.click({ timeout: 180000 });
   report.diagnostics.ctaPointerResult = await waitCorridorAfterPointer();
   save();
-  const skipOrDoor = await waitForButton(['长按跳过行走', doorName], 35000, 'walk-stuck');
+  const skipLabel = '长按空格或触摸跳过廊道剧情';
+  const skipOrDoor = await waitForButton([skipLabel, doorName], 35000, 'walk-stuck');
   let door = skipOrDoor;
-  if (await skipOrDoor.textContent() === '长按跳过行走') {
+  if (await skipOrDoor.getAttribute('aria-label') === skipLabel) {
     door = await holdSkip(skipOrDoor, doorName);
   }
   await screenshot(checkpointResume ? 'checkpoint-door-choice' : 'door-choice');

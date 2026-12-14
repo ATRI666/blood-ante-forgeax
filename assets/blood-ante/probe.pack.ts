@@ -15,9 +15,11 @@ import sources from './probe-scenes.json' with { type: 'json' };
 import { bossPosition, lightDirection, linearColor, tableScale } from './table-layout.ts';
 import { tableBloodRack } from './table-blood-rack.ts';
 import { tableBloodCloseup } from './table-blood-closeup.ts';
+import { recoveryFill, visionEndMs } from './player-recovery.ts';
 import { tableHitFeedback } from './table-hit-feedback.ts';
 import { tableCamera, type CameraFocus, type CameraShot } from './table-camera.ts';
-import { propKit, tableBulletTray, tableItemGrid, subtreeBounds } from './table-props.ts';
+import { propKit, tableBulletTray, tableItemGrid, subtreeBounds, itemSlotPosition } from './table-props.ts';
+import { trialCamera } from './trial-camera.ts';
 import { tableItemActions } from './item-actions.ts';
 import { itemActionCamera } from './item-action-config.ts';
 import { bossArms } from './boss-arms.ts';
@@ -29,10 +31,12 @@ import { tableIntroHands } from './table-hands.ts';
 import { tableTrumpDecks } from './table-trump-deck.ts';
 import { tableSupplyTrays } from './table-supply-tray.ts';
 import { createTableSession, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
+import { trialRewardCue, trialStep } from './trial.ts';
 import { tableNarrative, type NarrativeGrade, type NarrativeMode } from './table-narrative.ts';
 import type { GameSnapshot, ItemId } from './original/game/GameEngine.ts';
 import { ITEM_IDS } from './original/game/GameEngine.ts';
 import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
+import { corridorProps } from './corridor-props.ts';
 import { attachCorridorMotion } from './corridor-motion.ts';
 import cards from './card-meshes.json' with { type: 'json' };
 import { tableTrumps } from "./table-trumps.ts";
@@ -126,6 +130,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         bossHeadFocus: () => null,
       };
       const cameraRig = tableCamera(world, camera, cameraFocus);
+      const guideCamera = trialCamera(cameraRig, itemSlotPosition('player', 0));
       /**
        * D8：真实视口宽高比。
        *
@@ -195,6 +200,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
         world.set(fog, Fog, { color: tableColor, density: 0.042 }).unwrap();
       });
       yield corridor.dispose;
+      const openingProps=corridorProps(world,assets,corridorRoot);
+      yield openingProps.dispose;
 
       // The voxel pendant (Opal.001) shares its imported material with the wall sconce (Opal).
       // Imported GLB materials live in another asset scope, so create a plugin-owned material instead of assets.copy().
@@ -442,7 +449,27 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const seam=world.spawn({component:Transform,data:{pos:[0,1.87,-2.96]}},
         {component:PointLight,data:{color:linearColor(0xffbf77),range:2.4,intensity:0}},tableParent).unwrap();
       yield ()=>world.despawn(seam).unwrap();
-      let glow=0,snap=0,dark=0,recoveryLight=1;
+      let glow=0,snap=0;
+      const floorLight = world.spawn(
+        { component: Transform, data: { pos: [-1.35, 0.48, 3.05] } },
+        { component: PointLight, data: { color: linearColor(0xffa860), intensity: 0, range: 3.2 } },
+        tableParent,
+      ).unwrap();
+      yield () => world.despawn(floorLight).unwrap();
+      let lastVisionMs = visionEndMs;
+      let lastFill = 0;
+      const showRecovery = (ms: number) => {
+        const elapsedMs = Math.min(ms, visionEndMs);
+        if (elapsedMs !== lastVisionMs) {
+          postScene({ channel: sceneChannel, type: 'recovery', elapsedMs });
+          lastVisionMs = elapsedMs;
+        }
+        const intensity = recoveryFill(ms);
+        if (intensity !== lastFill) {
+          world.set(floorLight, PointLight, { intensity }).unwrap();
+          lastFill = intensity;
+        }
+      };
       const hitFeedback = tableHitFeedback(world, assets, tableRoot, boss, cameraRig.billboard);
       yield hitFeedback.dispose;
 
@@ -493,12 +520,12 @@ export const probe: Plugin.Object<ProbeConfig> = {
         pose,
         racks: bloodRacks,
         recovery(step){
-          if(step==='dark'){dark=1.7;recoveryLight=.24}
+          if(step==='impact')showRecovery(0);
           if(step==='grip')introHands.grip();
           if(step==='rise')introHands.rest(1.9);
           if(step==='reset'){
-            introHands.reset();dark=0;recoveryLight=1;
-            postScene({channel:sceneChannel,type:'recovery',opacity:0});
+            introHands.reset();
+            showRecovery(Infinity);
           }
         },
         snapshot: () => latestState,
@@ -507,7 +534,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield closeup.dispose;
       /** 兼容层 `setShot`：非特写机位会打断在途的血袋特写。 */
       const setShot = (shot: CameraShot, seconds?: number) => {
-        closeup.beforeShot(shot);
+        if (!closeup.beforeShot(shot)) return false;
         return cameraRig.setShot(shot, seconds);
       };
 
@@ -656,10 +683,17 @@ export const probe: Plugin.Object<ProbeConfig> = {
       type Grant = import('./original/game/GameEngine.ts').ItemGrant;
       let reloadGrant: Grant | undefined;
       let grantGeneration=0;
+      let rewardCue: ReturnType<typeof trialRewardCue> | undefined;
+      let trialFlicker = 0;
       const presentGrant = async (grant:Grant) => {
         const token=++grantGeneration;
         if(grant.reason!=='reload') for(const g of grant.grants) itemGrid.hideGrant(g.actor,g.items);
         const focus=grant.reason==='perfect'?grant.grants[0]?.actor:undefined;
+        if (focus && latestState?.trial) {
+          // The dealer finishes announcing the score before the reward tray moves.
+          await rewardCue?.ready;
+          if (token !== grantGeneration) return;
+        }
         if(focus) setShot(focus==='player'?'supply':'supplyBoss',.65);
         await supplyTrays.grant(grant,itemGrid.landGrant);
         if(token===grantGeneration && focus && (cameraRig.shot==='supply'||cameraRig.shot==='supplyBoss')) setShot('table',.65);
@@ -688,7 +722,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const refreshPickState = () => {
         const state = latestState;
-        const active = !!state && state.phase === 'targeting' && state.pendingShot === 'player'
+        const active = !!state && (!state.trial || trialStep(state) === 'result') && state.phase === 'targeting' && state.pendingShot === 'player'
           && !state.paused && !state.inputLocked && sceneSettled();
         if (!active) {
           disarmTarget();
@@ -789,7 +823,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动
           const flicker = Math.sin(lampClock * 7.1) * 0.028 + Math.sin(lampClock * 17.3) * 0.018;
           const fade = 0.94 + flicker * gradeFlicker;
-          world.set(lampSpot, SpotLight, { intensity: lampBase.intensity * fade * gradeLamp * recoveryLight }).unwrap();
+          trialFlicker = Math.max(0, trialFlicker - delta);
+          world.set(lampSpot, SpotLight, { intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) }).unwrap();
           world.set(lampSpot, Transform, {
             pos: [
               Math.sin(lampClock * 0.42) * 0.035,
@@ -804,6 +839,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       let sessionRef: ReturnType<typeof createTableSession> | null = null;
       /** 导演自己为 t2 / t3 挂起了引擎（兼容层 `narrativePauseRef`） */
       let narrativePausedEngine = false;
+      let offerTrial = false;
 
 
       const narrative = tableNarrative({
@@ -819,6 +855,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           channel: sceneChannel, type: 'narrative', visual, vignette: gradeVignetteTarget,
         } satisfies SceneMessage),
         onGameStart: (mode) => {
+          if (mode === 'intro' && offerTrial) return;
           sessionRef?.dispatch({ type: mode === 'intro' ? 'start' : 'restart' });
         },
         onFinish: () => {
@@ -882,6 +919,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
           introHands.reset();pose.reset(); arms.reset();
           affliction.reset();
           grantGeneration++;
+          rewardCue?.release();
+          rewardCue = state.trial ? trialRewardCue() : undefined;
+          guideCamera.reset();
+          if (!state.trial && latestState?.trial) cameraRig.resetShot(.65);
           reloadGrant=undefined;
           supplyTrays.resetGrant();
           itemGrid.reset();
@@ -1006,6 +1047,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       // 先放行所有挂起的闸门再销毁会话：引擎 `await gate()` 不会吊住已销毁的实例。
       yield () => {
         grantGeneration++;
+        rewardCue?.release();
+        rewardCue = undefined;
         for (const entry of [...readyWaiters]) releaseWaiter(entry);
       };
       if (session) yield () => session.dispose();
@@ -1024,7 +1067,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const onSceneControl = ({ data }: MessageEvent<unknown>) => {
         if (!isSceneControlMessage(data)) return;
-        if (data.type === 'motionSettings') {
+        if (data.type === 'trialMove') {
+          guideCamera.move(data.shot, data.id, viewportAspect(), reducedMotion);
+        } else if (data.type === 'trialSnap') {
+          guideCamera.finish(data.id);
+        } else if (data.type === 'trialReward') {
+          if (latestState?.trial && latestState.phase === 'resolving') rewardCue?.release();
+        } else if (data.type === 'trialFlicker') {
+          if (!reducedMotion) trialFlicker = .15;
+        } else if (data.type === 'motionSettings') {
           reducedMotion = data.reduced;
           traceEnabled = data.trace;
           if (reducedMotion) cameraRig.cancelExecution(0);
@@ -1036,7 +1087,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
         else if (data.type === 'enterSteal') {
           if (canSteal()) setSteal(true);
         } else if (data.type === 'cancelSteal') setSteal(false);
-        else if (data.type === 'beginNarrative') beginNarrative(data.mode);
+        else if (data.type === 'beginNarrative' && !narrative.active) {
+          offerTrial = data.mode === 'intro' && data.offerTrial === true;
+          beginNarrative(data.mode);
+        }
         else if (data.type === 'skipNarrative') narrative.skip();
       };
       port?.addEventListener('message', onSceneControl);
@@ -1062,17 +1116,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
         fn: () => {
           const delta = world.getResource(Time).delta;
           if (corridor.update(delta)) {
+            openingProps.update(corridor.opening,corridor.doorwayGlow);
             updateCorridorLamp(corridor.lampScale);
             corridorActive = true;
             return;
           }
           corridorActive = false;
           if(latestState?.paused&&!narrativePausedEngine)return;
-          if(dark>0){
-            dark=Math.max(0,dark-delta);
-            postScene({channel:sceneChannel,type:'recovery',opacity:Math.min(1,dark/1.5)});
-          }
-          if(cameraRig.shot==='playerSitUp')recoveryLight=Math.min(1,recoveryLight+delta*.76/1.6);
           if(glow){
             glow=Math.min(1,glow+delta/2);
             world.set(seam,PointLight,{intensity:glow*3.6}).unwrap();
@@ -1104,7 +1154,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if (supplyTrays.takeRiseCue()) {
             postScene({ channel: sceneChannel, type: 'audioCue', cue: 'supplyTrayRise' } satisfies SceneMessage);
           }
-          trumpDecks.layout(viewportAspect());
+          const aspect = viewportAspect();
+          trumpDecks.layout(aspect);
           if (pendingReload && !closeup.active) {
             const { live, blank } = pendingReload;
             pendingReload = null;
@@ -1140,7 +1191,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
           // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
           closeup.update(delta);
+          if (closeup.playerElapsedMs !== null) showRecovery(closeup.playerElapsedMs);
           cameraRig.update(delta);
+          const arrived = guideCamera.update(aspect, reducedMotion);
+          if (arrived !== undefined) postScene({channel:sceneChannel, type:'trialArrived', id:arrived});
           projectDialogue();
           gunMotion.update(delta);
           refreshPickState();
@@ -1257,14 +1311,19 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if (!size || size.width <= 0 || size.height <= 0) return;
           const input = world.getResource<InputSnapshot>(INPUT_SNAPSHOT_RESOURCE_KEY);
           const canPlay = latestState.phase==='playerTurn' && !latestState.paused && !latestState.inputLocked &&
-            !targetArmed && !stealTargeting && cameraRig.shot==='table' && cameraRig.settled && !closeup.active;
+            !targetArmed && !stealTargeting && cameraRig.shot==='table' &&
+            cameraRig.settled && !closeup.active;
           const busted=latestState.player.hand.busted;
+          const lesson = trialStep(latestState);
+          const suggested = lesson === 'trump' ? 'deck' : lesson === 'hit' ? 'hit'
+            : lesson === 'stand' || lesson === 'confirm' ? 'stand' : undefined;
           const pickKey=(x:number,y:number): TablePick | undefined => {
             if (!canPlay) return;
             const pointer=viewportToWorld(world,camera,x,y,size.width,size.height);
             if (!pointer) return;
-            if (trumpDecks.pick(pointer)) return 'deck';
+            if (trumpDecks.pick(pointer)) return !lesson || suggested === 'deck' ? 'deck' : undefined;
             const action=buttons.pick(pointer);
+            if (lesson && action !== suggested && !(lesson === 'hit' && action === 'stand')) return;
             return busted && action==='hit' ? undefined : action;
           };
           let click: { readonly x: number; readonly y: number; readonly pick: TablePick | undefined } | null = null;
@@ -1289,10 +1348,12 @@ export const probe: Plugin.Object<ProbeConfig> = {
           // 无按键的鼠标移动不进 pointerEvents，位置由引擎快照提供。静止时只在快照或机位切换后重新拾取。
           const mouse = input.mouse.position;
           const over = mouseInside && mouse ? pickKey(mouse.x,mouse.y) : undefined;
-          buttons.update(dt,canPlay,busted,over,pointerDowns.values().next().value?.pick);
-          trumpDecks.hover(dt,over==='deck');
+          buttons.update(dt,canPlay,busted,over ?? suggested,pointerDowns.values().next().value?.pick);
+          trumpDecks.hover(dt,over==='deck' || suggested==='deck');
+          if (lesson === 'heal') itemGrid.setHover({ actor: 'player', index: 0 });
           if (click?.pick && click.pick===pickKey(click.x,click.y)) {
-            if (click.pick==='deck') postScene({channel:sceneChannel,type:'openTrump'});
+            if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:{type:click.pick}});
+            else if (click.pick==='deck') postScene({channel:sceneChannel,type:'openTrump'});
             else session.dispatch({type:click.pick});
             return;
           }
@@ -1344,13 +1405,17 @@ export const probe: Plugin.Object<ProbeConfig> = {
                 : hitsSubtree(targetRay, bloodRacks.boss.pickEntity) ? 'boss' : null;
               if (rackActor) {
                 const action: TableAction = { type: 'target', actor: rackActor };
-                session.dispatch(action);
-                disarmTarget();
+                if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:action});
+                else {
+                  session.dispatch(action);
+                  disarmTarget();
+                }
               }
               return;
             }
             if (!stealTargeting && (hitsSubtree(targetRay, gunPick) || hitsSubtree(targetRay, weaponRoot))) {
-              armTarget();
+              if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:{type:'arm'}});
+              else armTarget();
               return;
             }
           }
@@ -1363,7 +1428,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
             if (canSteal()) setSteal(true);
             else postHint('它身上没有可以偷取的道具。');
           } else if (slot.actor === 'player') {
-            session.dispatch({ type: 'item', item });
+            if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:{type:'item'}});
+            else session.dispatch({ type: 'item', item });
           }
         },
       }).unwrap();
@@ -1377,7 +1443,16 @@ export const probe: Plugin.Object<ProbeConfig> = {
         description: 'Original rig pieces and input-triggered original character pose',
         read: () => ({
           heads: heads.length, headPitch: pose.sample().headPitch,
+          trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
+          lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,
+          playerHp: latestState?.player.hp ?? 0, total: latestState?.player.hand.total ?? 0,
+          goal: latestState?.roundTarget ?? 21, round: latestState?.round ?? 0,
+          contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
+          gripClosed: corridor.opening?.paper?.close===1,
+          ratAtHole: corridor.opening?.rat?.duck===1,
+          corridorShadow: corridor.shadow,
           corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
+          shot: cameraRig.shot, cameraY: cameraRig.position[1], recoveryMs: closeup.playerElapsedMs,
         }),
       });
       if (unregister) yield unregister;

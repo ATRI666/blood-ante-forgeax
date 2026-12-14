@@ -2,6 +2,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import { reliefPlane } from './table-voxel.ts';
 import { rim } from './trump-voxel.ts';
+import { playerDeckPosition } from './table-layout.ts';
 import { Materials, MeshRenderer } from '@forgeax/engine/render';
 import { flatRotation, intersects, paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
@@ -132,9 +133,7 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
     layout(aspect: number) {
       if (aspect === laidOutAspect) return;
       laidOutAspect = aspect;
-      const narrow = aspect < 1.2;
-      const x = narrow ? -0.55 : -1.28;
-      const z = narrow ? 1.48 : 1.82;
+      const { x, z } = playerDeckPosition(aspect);
       for (const actor of ['player', 'boss'] as const) {
         world.set(decks[actor].root, Transform, {
           pos: [x, BASE_Y, actor === 'player' ? z : -z],
@@ -148,8 +147,8 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
       const to = over ? 1 : 0;
       if (Math.abs(to-lift)<.0001 || !Number.isFinite(laidOutAspect)) return;
       lift+=(to-lift)*Math.min(1,dt*14);
-      const scale = SCALE+.04*lift, narrow = laidOutAspect<1.2;
-      world.set(decks.player.root,Transform,{pos:[narrow?-.55:-1.28,BASE_Y+.035*lift,narrow?1.48:1.82],scale:[scale,scale,scale]}).unwrap();
+      const scale = SCALE+.04*lift, { x, z } = playerDeckPosition(laidOutAspect);
+      world.set(decks.player.root,Transform,{pos:[x,BASE_Y+.035*lift,z],scale:[scale,scale,scale]}).unwrap();
     },
     dispose() {
       kit.dispose();

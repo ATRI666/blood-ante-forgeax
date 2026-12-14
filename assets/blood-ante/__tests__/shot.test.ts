@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { tableCamera } from '../table-camera.ts';
 import { tableBloodCloseup } from '../table-blood-closeup.ts';
+import { recoveryFill, visionEndMs } from '../player-recovery.ts';
 import { BossPoseController } from '../BossPose.ts';
 import type { GameSnapshot } from '../original/game/GameEngine.ts';
 
@@ -30,6 +31,64 @@ function setup(levelIndex = 0) {
 }
 
 describe('execution camera and recovery gates', () => {
+  it('keeps the first-person camera low until focus returns, then rises before draining', () => {
+    const {camera,cut,advance,empty}=setup();
+    camera.snap('execute');
+    expect(cut.play('player',1,1)).toBe(true);
+    cut.update(0);
+    advance(10);
+    expect(cut.playerElapsedMs).toBe(100);
+    expect(camera.shot).toBe('execute');
+    expect(cut.beforeShot('table')).toBe(false);
+    advance(10);
+    expect(camera.shot).toBe('playerDown');
+    advance(40);
+    expect(camera.position).toEqual([.18,.52,3.62]);
+    expect(recoveryFill(cut.playerElapsedMs!)).toBeCloseTo(3.8);
+    cut.update(0);
+    expect(cut.playerElapsedMs).toBe(600);
+    advance(150);
+    expect(cut.playerElapsedMs).toBe(visionEndMs);
+    expect(camera.shot).toBe('playerDown');
+    expect(cut.beforeShot('bulletTray')).toBe(false);
+    advance(15);
+    expect(camera.shot).toBe('playerSitUp');
+    advance(80);
+    expect(camera.position[1]).toBeGreaterThan(.90);
+    expect(camera.position[1]).toBeLessThan(.96);
+    expect(recoveryFill(cut.playerElapsedMs!)).toBeCloseTo(1.9);
+    advance(80);
+    expect(camera.position[1]).toBeCloseTo(1.34);
+    expect(recoveryFill(cut.playerElapsedMs!)).toBe(0);
+    advance(20);
+    expect(camera.shot).toBe('table');
+    advance(170);
+    expect(camera.shot).toBe('bloodPlayer');
+    expect(cut.playerElapsedMs).toBeNull();
+    advance(74);
+    expect(cut.draining).toBe(false);
+    advance(1);
+    expect(cut.draining).toBe(true);
+    empty(); advance(26);
+    expect(cut.active).toBe(false);
+    expect(camera.shot).toBe('table');
+  });
+
+  it('does not accumulate first-cut delay or let a pending result jump ahead of the rise',()=>{
+    const {cut,camera,empty,advance}=setup();
+    expect(cut.play('player',2,0)).toBe(false);
+    expect(cut.play('player',1,1,true)).toBe(false);
+    expect(cut.playerElapsedMs).toBeNull();
+    cut.play('player',0,1); cut.update(0);
+    cut.update(.29);
+    expect(camera.shot).toBe('playerDown');
+    cut.setResolutionShot('death',1.6);
+    advance(196);
+    expect(camera.shot).toBe('playerSitUp');
+    empty(); advance(450);
+    expect(camera.shot).toBe('death');
+    expect(cut.active).toBe(false);
+  });
   it('uses active delta for delay, cubic push, cancellation and return', () => {
     const {camera:c}=setup();
     c.playExecution(false,false);

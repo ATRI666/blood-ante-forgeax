@@ -185,6 +185,13 @@ export class SoundEngine {
     }
   }
 
+  playMenuRustle(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return
+    const t = this.ctx.currentTime + .004
+    this.noiseHit(t, .09, 1750, .84, .055, 'bandpass')
+    this.noiseHit(t + .028, .105, 3100, .65, .028, 'bandpass')
+  }
+
   /** Friction of a card dragged across a coarse table, with a soft landing tap. */
   playCardSlide(): void {
     const ctx = this.ensureContext()

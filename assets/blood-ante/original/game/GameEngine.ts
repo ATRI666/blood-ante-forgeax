@@ -166,6 +166,8 @@ export interface CylinderView {
 }
 
 export interface GameSnapshot {
+  /** Only set by the disposable opening lesson. */
+  readonly trial?: 'lesson' | 'confirm'
   readonly phase: Phase
   readonly started: boolean
   readonly levelIndex: number
@@ -254,6 +256,7 @@ export type GameEvent =
   | { readonly type: 'itemsGranted'; readonly grant: ItemGrant }
   | {
       readonly type: 'checkpoint'
+      readonly resumed?: boolean
       readonly levelIndex: number
       readonly carryOver: readonly ItemId[]
       readonly runRounds: number
@@ -265,6 +268,7 @@ export type GameEventListener = (event: GameEvent, snapshot: GameSnapshot) => vo
 export type RandomSource = () => number
 
 export interface GameEngineOptions {
+  readonly trial?: boolean
   readonly rng?: RandomSource
   readonly levels?: readonly LevelConfig[]
   readonly dealDelayMs?: number
@@ -532,6 +536,7 @@ function actorLabel(id: ActorId): string {
  * No DOM, Three.js or audio dependencies: the host wires sounds off `GameEvent`s.
  */
 export class GameEngine {
+  private readonly trial: boolean
   private readonly rng: RandomSource
   private readonly levelList: readonly LevelConfig[]
   private readonly dealDelay: number
@@ -588,6 +593,7 @@ export class GameEngine {
   private logLines: string[] = []
 
   constructor(options: GameEngineOptions = {}) {
+    this.trial = options.trial === true
     this.rng = options.rng ?? Math.random
     this.levelList = options.levels && options.levels.length > 0 ? [...options.levels] : LEVELS
     this.dealDelay = Math.max(0, options.dealDelayMs ?? 240)
@@ -610,13 +616,13 @@ export class GameEngine {
   }
 
   /** 从层首检查点继续：血袋与补给重置，不保留局内手牌 */
-  startAtLevel(levelIndex: number, carryOver: readonly ItemId[] = []): void {
+  startAtLevel(levelIndex: number, carryOver: readonly ItemId[] = [], runRounds?: number): void {
     if (this.destroyed) return
     const index = Math.max(0, Math.min(this.levelList.length - 1, Math.floor(levelIndex)))
     if (this.started) this.cancelTimers()
     this.generation += 1
     this.started = true
-    this.runRounds = 0
+    this.runRounds = typeof runRounds === 'number' && Number.isSafeInteger(runRounds) && runRounds > 0 ? runRounds : 0
     this.paused = false
     this.carryOver = [...carryOver]
     this.carryOverBoss = []
@@ -624,7 +630,7 @@ export class GameEngine {
     this.bossSupplyPick = null
     this.logLines = []
     this.log('你从门缝里退回上一层，血袋重新注满。')
-    void this.beginLevel(index, this.generation)
+    void this.beginLevel(index, this.generation, runRounds !== undefined)
   }
 
   /** 死亡后从本层重来；不保留旧手牌与旧补给 */
@@ -825,6 +831,7 @@ export class GameEngine {
     return {
       phase: this.phase,
       started: this.started,
+      trial: this.trial ? (this.roundTarget === 24 && !this.standPassDirty ? 'confirm' : 'lesson') : undefined,
       levelIndex: this.levelIndex,
       level: this.currentLevel(),
       round: this.round,
@@ -843,7 +850,7 @@ export class GameEngine {
           : this.phase === 'bossTurn'
             ? 'boss'
             : null,
-      pendingShot: this.phase === 'targeting' ? this.pendingShot : null,
+      pendingShot: this.phase === 'targeting' || (this.trial && this.phase === 'roundEnd' && this.pendingShot === 'boss') ? this.pendingShot : null,
       roundTarget: this.roundTarget,
       lastPerfectWin: this.lastPerfectWin,
       tableTrumps: {
@@ -872,7 +879,7 @@ export class GameEngine {
     this.listeners.clear()
   }
 
-  private async beginLevel(index: number, token: number): Promise<void> {
+  private async beginLevel(index: number, token: number, resumed = false): Promise<void> {
     if (!this.alive(token)) return
     this.levelIndex = index
     this.phase = 'reloading'
@@ -891,6 +898,7 @@ export class GameEngine {
     this.bossSupplyPick = null
     const level = this.currentLevel()
     this.player = new ActorRuntime('player', level.playerHp)
+    if (this.trial) this.player.hp = 1
     this.boss = new ActorRuntime('boss', level.hp)
     if (this.carryOver.length > 0) {
       const carried = this.carryOver
@@ -915,11 +923,17 @@ export class GameEngine {
       )
     }
     const chambers = this.reloadCylinder()
+    // Keep the rehearsal harmless without consuming an extra random draw.
+    if (this.trial && this.cylinder.current === 'live') {
+      this.cylinder.flip()
+      chambers[0] = 'blank'
+    }
     this.log(`—— 第 ${index + 1} 层 · ${level.title} ——`)
     this.log(`「${level.name}」把一枚生锈的转轮推到你面前。`)
     // 进入新层即是一个可继续的检查点：血袋与补给已按本层重置
     this.dispatch({
       type: 'checkpoint',
+      ...(resumed ? { resumed: true } : {}),
       levelIndex: index,
       carryOver: [...this.player.items],
       runRounds: this.runRounds,
@@ -969,6 +983,13 @@ export class GameEngine {
     this.ensureCylinder()
     // 所有层每个回合都重新洗牌，Boss 只能根据本回合剩余牌靴算牌
     this.deck = shuffle(createDeck(), this.rng)
+    if (this.trial) {
+      // Alternating deal, drawn from the end. Keep the normal shared, unique deck.
+      const ranks = [8, 10, 9, 11, 7]
+      this.deck = [...this.deck.filter(card => !ranks.includes(card.rank)),
+        ...ranks.reverse().map(rank => this.deck.find(card => card.rank === rank)!)]
+      this.trumpPool = ['return', 'go24']
+    }
     this.drawTrump(this.player)
     this.drawTrump(this.player)
     this.drawTrump(this.boss)
@@ -1031,7 +1052,7 @@ export class GameEngine {
       const trumpIndex = this.chooseBossTrump()
       if (trumpIndex === null) break
       const trumpCount = this.boss.trumps.length
-      this.useTrumpInternal(this.boss, trumpIndex)
+      if (!this.useTrumpInternal(this.boss, trumpIndex)) break
       if (this.boss.trumps.length === trumpCount) break
       if (this.resolveDeaths()) return
       if (this.itemPresentationGate) await this.itemPresentationGate()
@@ -1041,7 +1062,7 @@ export class GameEngine {
     }
 
     const target = this.bossTarget(profile, profile.personality)
-    const wantHit = !this.boss.hand.busted && this.boss.hand.total < target
+    const wantHit = !this.trial && !this.boss.hand.busted && this.boss.hand.total < target
     if (wantHit) {
       this.dispatch({ type: 'bossBark', action: 'hit', hand: true })
       await this.wait(150)
@@ -1343,6 +1364,13 @@ export class GameEngine {
     this.publish()
     await this.wait(1500)
     if (!this.alive(token)) return
+    if (this.trial) {
+      // Stop after the regular animation. No AI reply or next practice round.
+      this.pendingShot = selfShot ? 'player' : 'boss'
+      this.phase = 'roundEnd'
+      this.publish()
+      return
+    }
     if (this.resolveDeaths()) return
 
     if (chamber === 'blank' && !selfShot) {
@@ -1497,7 +1525,8 @@ export class GameEngine {
     // UI 延迟后下标可能因回合结算/裁牌而漂移，优先按 id 匹配
     const trumpIndex = trumpId ? actor.trumps.indexOf(trumpId) : index
     const trump = actor.trumps[trumpIndex]
-    if (!trump) return this.reject('没有这张王牌。')
+    // A stale selection must not spend another card or interrupt the current hand.
+    if (!trump) return false
     const foe = actor.id === 'player' ? this.boss : this.player
     let detail: string | null = null
 
@@ -1586,7 +1615,9 @@ export class GameEngine {
     actor.trumps.splice(trumpIndex, 1)
     this.log(`${actorLabel(actor.id)}使用了【${TRUMP_CATALOG[trump].name}】。${detail}`)
     this.dispatch({ type: 'trumpPlayed', actor: actor.id, trump, detail })
-    this.publish()
+    // The guided hand publishes the locked snapshot immediately in useTrump.
+    // Avoid announcing the next cue before the card animation has even begun.
+    if (!(this.trial && actor === this.player && this.itemPresentationGate)) this.publish()
     return true
   }
 
@@ -1647,7 +1678,11 @@ export class GameEngine {
   }
 
   private chooseBossTrump(): number | null {
-    const indexOf = (id: TrumpId) => this.boss.trumps.indexOf(id)
+    // The decision loop uses null for a missing card. Index zero is a valid play.
+    const indexOf = (id: TrumpId): number | null => {
+      const index = this.boss.trumps.indexOf(id)
+      return index < 0 ? null : index
+    }
     if (this.boss.hand.busted) {
       const index = indexOf('return')
       if (index !== null) {
@@ -1698,7 +1733,8 @@ export class GameEngine {
     if (used) this.dispatch(used)
     if (success) {
       this.deferredItemEvents.push(...events.filter((event) => event !== used))
-      this.publish()
+      // useItem publishes again with the presentation lock applied.
+      if (!(this.trial && actor === this.player && this.itemPresentationGate)) this.publish()
     } else {
       for (const event of events) this.dispatch(event)
     }
@@ -2025,7 +2061,7 @@ export class GameEngine {
 
   private giveOne(actor: ActorRuntime): ItemId | null {
     const pool = this.availableTypes(actor)
-    const item = pool[Math.floor(this.rng() * pool.length)] ?? null
+    const item = this.trial ? 'sedative' : pool[Math.floor(this.rng() * pool.length)] ?? null
     if (item === null) return null
     actor.items.push(item)
     this.dispatch({ type: 'itemDrawn', actor: actor.id, item })
