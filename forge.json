@@ -7,6 +7,7 @@
   ],
   "assetLibraries": [],
   "roots": {
+    "build": "4d75890c-958f-5403-ad65-d405c1f5cf6c",
     "engine": "e0988a43-75cb-55f7-9ae6-952a211b44ae",
     "frontend": "6a39c4bf-06d6-5c3f-b816-7438b2f85fb1"
   }

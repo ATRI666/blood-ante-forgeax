@@ -6,7 +6,7 @@ import { SoundEngine } from './original/audio/SoundEngine.ts';
 import { attachTableControls } from './table-controls.ts';
 import { connectRecordedAudio } from './recorded-audio.ts';
 import { attachCorridorControls } from './corridor-controls.ts';
-import { sceneChannel, tableChannel, type SceneControlMessage, type TableMessage } from './table-session.ts';
+import { tableChannel, type TableMessage } from './table-session.ts';
 
 export const frontend: Plugin = {
   name: 'blood-ante/compatibility-frontend',
@@ -37,12 +37,9 @@ export const frontend: Plugin = {
       }
       let removeTable: (() => void) | undefined;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
-        removeTable = attachTableControls(root, port, audio, recordings.prepare, host);
+        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
         if (audio.isReady) audio.startAmbient();
-        if (action.type === 'start') {
-          // 新开一局：先播入场叙事，引擎 `start` 由导演的 startGame 分镜（34s）下发
-          port.postMessage({ channel: sceneChannel, type: 'beginNarrative', mode: 'intro' } satisfies SceneControlMessage);
-        } else {
+        if (action.type !== 'start') {
           // 续档：直接进对应层，不重播入场
           port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
         }

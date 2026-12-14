@@ -1,6 +1,7 @@
 import type { BossPoseState } from './BossPose.ts';
 import type { ActorId, GameSnapshot } from './original/game/GameEngine.ts';
 import type { CameraShot } from './table-camera.ts';
+import { downMs, sitUpMs, sitUpSeconds } from './player-recovery.ts';
 
 /**
  * 原生血袋特写时序。
@@ -19,8 +20,7 @@ import type { CameraShot } from './table-camera.ts';
  *
  * 与兼容层的已知差异：
  * - 兼容层用 `setTimeout` 轮询（墙钟），原生改为 Update 逐帧推进；标签页挂起时序列随之冻结；
- * - 兼容层 `while` 等待（机位落定 / 排空完成）没有超时，原生统一加 8 秒兜底，避免取景不可用时卡死；
- * - `reducedMotion` 分支未移植（原生没有该开关）。
+ * - 镜头和排空直接检查渲染状态，暂停时不消耗等待时间。
  */
 
 export interface BloodCloseupCamera {
@@ -49,7 +49,7 @@ export interface BloodCloseupHost {
   readonly camera: BloodCloseupCamera;
   readonly pose: BloodCloseupPose;
   readonly racks: Readonly<Record<ActorId, BloodCloseupRack>>;
-  recovery?(step:'dark'|'grip'|'rise'|'reset'):void;
+  recovery?(step:'impact'|'grip'|'rise'|'reset'):void;
   snapshot(): GameSnapshot | null;
   /** 当前关卡序号（兼容层 `currentLevelIndex`，0 起） */
   levelIndex(): number;
@@ -57,10 +57,10 @@ export interface BloodCloseupHost {
 
 type Wait =
   | { readonly kind: 'ms'; readonly ms: number }
-  | { readonly kind: 'until'; readonly test: () => boolean; readonly timeoutMs: number };
+  | { readonly kind: 'until'; readonly test: () => boolean; readonly timeoutMs?: number };
 
 const CLOSEUP_SHOTS: readonly CameraShot[] = ['bloodPlayer', 'bloodBoss', 'bossHead'];
-/** 兼容层 `waitBossCollapsed` 的 8 秒兜底；其余 `while` 等待原生沿用同一上限 */
+/** 兼容层 `waitBossCollapsed` 的 8 秒兜底 */
 const SAFETY_TIMEOUT_MS = 8000;
 /** 兼容层 `runBloodCloseup` 等 Boss 回到 `idle` 的 5 秒上限 */
 const IDLE_TIMEOUT_MS = 5000;
@@ -78,6 +78,7 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
   let run: Generator<Wait, void, void> | null = null;
   let wait: Wait | null = null;
   let waitStartedAt = 0;
+  let impactAt: number | null = null;
   let lastPoseState: BossPoseState = host.pose.state();
   let poseStateStartedAt = 0;
 
@@ -96,15 +97,17 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
     return host.racks[id].drained(state[id].hp);
   };
 
+  let hitStarted = false;
   const bossCollapsed = () => {
     const state = host.pose.state();
-    if (state === 'brace' || state === 'plant' || state === 'still' || state === 'deadProne' || state === 'idle') {
+    if (state === 'brace' || state === 'plant' || state === 'still' || state === 'deadProne' || (hitStarted && state === 'idle')) {
       return true;
     }
     return state === 'prone' && clock - poseStateStartedAt >= PRONE_ENOUGH_MS;
   };
 
   const cancel = () => {
+    impactAt = null;
     if(actor==='player')host.recovery?.('reset');
     const shouldSync = actor !== null;
     run = null;
@@ -137,40 +140,47 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
       yield { kind: 'until', test: bossCollapsed, timeoutMs: SAFETY_TIMEOUT_MS };
       bossPoseHold = true;
     } else {
-      host.recovery?.('dark');
-      yield {kind:'ms',ms:200};
+      const riseAt = clock + sitUpMs;
+      impactAt = clock;
+      host.recovery?.('impact');
+      yield {kind:'ms',ms:downMs};
       host.recovery?.('grip');
       host.camera.setShot('playerDown',.35);
-      yield {kind:'ms',ms:2050};
-      host.camera.setShot('playerSitUp',1.6);
+      // Measure from impact so a slow frame at the first cut does not delay the rise.
+      yield {kind:'until',test:()=>clock >= riseAt};
+      host.camera.setShot('playerSitUp',sitUpSeconds);
       host.recovery?.('rise');
       yield {kind:'ms',ms:1800};
       host.camera.setShot('table',1.5);
       yield {kind:'ms',ms:1700};
+      impactAt = null;
       host.recovery?.('reset');
     }
-    host.camera.setShot(shot, 0.55);
+    if (!host.camera.setShot(shot, 0.55)) {
+      cancel();
+      host.camera.setShot('table', 1.1);
+      return;
+    }
     yield { kind: 'ms', ms: 750 };
     drain = true;
     const state = host.snapshot();
     if (state) syncBlood(state);
-    yield { kind: 'until', test: () => drainSettled(target), timeoutMs: SAFETY_TIMEOUT_MS };
+    yield { kind: 'until', test: () => drainSettled(target) };
     yield { kind: 'ms', ms: 250 };
     if (suspendedHit) {
       host.camera.setShot('table', 0.7);
       yield {
         kind: 'until',
         test: () => host.camera.shot === 'table' && host.camera.settled,
-        timeoutMs: SAFETY_TIMEOUT_MS,
       };
       host.camera.setShot('bossHead', 0.55);
-      yield { kind: 'until', test: () => host.camera.settled, timeoutMs: SAFETY_TIMEOUT_MS };
+      yield { kind: 'until', test: () => host.camera.settled };
       yield { kind: 'ms', ms: 220 };
       host.pose.releaseStillHold();
       bossPoseHold = false;
       yield { kind: 'until', test: () => host.pose.state() === 'idle', timeoutMs: IDLE_TIMEOUT_MS };
       host.camera.setShot('table', 0.7);
-      yield { kind: 'until', test: () => host.camera.settled, timeoutMs: SAFETY_TIMEOUT_MS };
+      yield { kind: 'until', test: () => host.camera.settled };
       bossPoseCameraHold = false;
     } else if (holdPlantForCamera) {
       bossPoseCameraHold = true;
@@ -178,7 +188,6 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
       yield {
         kind: 'until',
         test: () => host.camera.shot === 'table' && host.camera.settled,
-        timeoutMs: SAFETY_TIMEOUT_MS,
       };
       bossPoseCameraHold = false;
       bossPoseHold = false;
@@ -206,11 +215,12 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
       poseStateStartedAt = now;
     }
     if (!run) return;
+    if (actor === 'boss' && poseState !== 'idle') hitStarted = true;
     if (wait) {
       const pending = wait;
       if (pending.kind === 'ms') {
         if (now - waitStartedAt < pending.ms) return;
-      } else if (!pending.test() && now - waitStartedAt < pending.timeoutMs) {
+      } else if (!pending.test() && (pending.timeoutMs === undefined || now - waitStartedAt < pending.timeoutMs)) {
         return;
       }
       wait = null;
@@ -239,14 +249,18 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
     get active() {
       return actor !== null;
     },
+    get bossPoseHold() { return bossPoseHold; },
+    get playerElapsedMs() { return impactAt === null ? null : clock - impactAt; },
+    get draining() { return drain; },
+    cancel,
     syncBlood,
     /**
      * 兼容层 `playBloodCloseup`：返回 false 表示不播特写，调用方按兼容层走 `resetShot(1.1)`。
-     * `reducedMotion` 未移植，因此只判 `damage <= 0`。
      */
-    play(target: ActorId, hpAfter: number, damage: number): boolean {
-      if (damage <= 0) return false;
+    play(target: ActorId, hpAfter: number, damage: number, reducedMotion = false): boolean {
+      if (damage <= 0 || reducedMotion) return false;
       cancel();
+      hitStarted = target === 'boss' && host.pose.state() !== 'idle';
       actor = target;
       run = sequence(target, hpAfter);
       wait = null;
@@ -254,8 +268,11 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
     },
     /** 兼容层 `setShot` 的取消规则：非特写机位会打断在途特写。 */
     beforeShot(shot: CameraShot) {
-      if (CLOSEUP_SHOTS.includes(shot) || bossPoseCameraHold) return;
+      // Only the recovery sequence owns the camera until the blood close-up ends.
+      if (actor === 'player' && shot !== 'death' && shot !== 'victory') return false;
+      if (CLOSEUP_SHOTS.includes(shot) || bossPoseCameraHold) return true;
       cancel();
+      return true;
     },
     /** 兼容层 `setResolutionShot`：特写期间挂起，序列结束后兑现。 */
     setResolutionShot(shot: 'death' | 'victory', seconds: number) {
@@ -268,6 +285,7 @@ export function tableBloodCloseup(host: BloodCloseupHost) {
     update,
     /** 场景销毁：只清状态，不再补同步（兼容层 `dispose` 2702-2707）。 */
     dispose() {
+      impactAt = null;
       run = null;
       wait = null;
       actor = null;

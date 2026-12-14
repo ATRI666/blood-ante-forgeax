@@ -185,6 +185,22 @@ export class SoundEngine {
     }
   }
 
+  playPageTurn(): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t = this.ctx.currentTime + .005
+    this.noiseHit(t, .12, 2100, .85, .048, 'bandpass')
+    this.noiseHit(t + .048, .28, 1150, .7, .065, 'bandpass')
+    this.noiseHit(t + .15, .18, 2670, .78, .032, 'bandpass')
+    this.noiseHit(t + .33, .14, 480, .72, .048, 'lowpass')
+  }
+
+  playMenuRustle(): void {
+    if (!this.ctx || this.ctx.state !== 'running') return
+    const t = this.ctx.currentTime + .004
+    this.noiseHit(t, .09, 1750, .84, .055, 'bandpass')
+    this.noiseHit(t + .028, .105, 3100, .65, .028, 'bandpass')
+  }
+
   /** Friction of a card dragged across a coarse table, with a soft landing tap. */
   playCardSlide(): void {
     const ctx = this.ensureContext()

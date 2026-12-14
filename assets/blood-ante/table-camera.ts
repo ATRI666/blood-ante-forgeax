@@ -11,7 +11,7 @@ import type { ActorId } from './original/game/GameEngine.ts';
  * - `shotFraming`（1721-1878）：每个机位只有 position / lookAt / fov，没有 up / roll；
  * - `setShot`（1393-1423）：默认 0.9s，无 delay，打断时从当前混合基座重新起步；
  * - `updateCamera`（3539-3592）：easeInOutCubic，position / lookAt / fov 同权重线性插值；
- * - 特写机位（bloodPlayer / bloodBoss / bossHead）用墙钟推进混合，其余用帧 delta。
+ * - 切镜和推镜共用可暂停的场景帧 delta。
  *
  * fov 在表里是「度」（与 three.js 一致），写回引擎时换算成弧度。
  */
@@ -141,7 +141,7 @@ export function shotFraming(shot: CameraShot, focus: CameraFocus): ShotFraming |
   }
 }
 
-const now = () => (typeof performance !== 'undefined' ? performance.now() : null);
+const EXECUTION_PUSH = { delay: 0.7, duration: 2.1, distance: 0.24 };
 
 export function tableCamera(world: World, camera: EntityHandle, focus: CameraFocus) {
   const isCloseup = (shot: CameraShot) => CLOSEUP_SHOTS.includes(shot);
@@ -153,8 +153,14 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
   let base: ShotFraming = fallback;
   let blend = 1;
   let duration = 0.001;
-  let realtime = false;
-  let startedAt: number | null = null;
+  let push = 0;
+  let zoomTime: number | null = null;
+  let travel: { from: number; to: number; time: number; seconds: number } | null = null;
+  const cancelExecution = (seconds: number) => {
+    zoomTime = null;
+    travel = push && seconds > 0 ? { from: push, to: 0, time: 0, seconds } : null;
+    if (!travel) push = 0;
+  };
   let magnifyLeft = 0;
   let writtenFov = Number.NaN;
   /** 场景时钟：呼吸 / 漂移 / 视线摆动都用它（兼容层 `this.elapsed`） */
@@ -164,6 +170,7 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
   let shakeTime = 0;
   /** 上一次实际写入相机的位置（含漂移与抖动） */
   let written: Vector = fallback.position;
+  const billboard = { right: [1,0,0], up: [0,1,0], tanHalfFov: 1 };
   /** 叙事头部失衡幅度（兼容层 `narrativeSway`，由场景调色层逐帧平滑后写入） */
   let sway = 0;
 
@@ -200,12 +207,17 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
         base.lookAt[1] + Math.sin(clock * 0.33) * (0.012 + sway * 0.055),
         base.lookAt[2],
       ];
-    written = position;
+    const dx = look[0] - position[0], dy = look[1] - position[1], dz = look[2] - position[2];
+    const scale = push / (Math.hypot(dx, dy, dz) || 1);
+    written = [position[0] + dx * scale, position[1] + dy * scale, position[2] + dz * scale];
     const view = quat.fromLookAt(quat.create(), position, look, [0, 1, 0]);
     const x = view[0] ?? 0;
     const y = view[1] ?? 0;
     const z = view[2] ?? 0;
     const w = view[3] ?? 1;
+    billboard.right = [1-2*(y*y+z*z), 2*(x*y+z*w), 2*(x*z-y*w)];
+    billboard.up = [2*(x*y-z*w), 1-2*(x*x+z*z), 2*(y*z+x*w)];
+    billboard.tanHalfFov = Math.tan(base.fov * Math.PI / 360);
     let rotation: readonly number[] = [x, y, z, w];
     if (!closeup && sway > 0.001) {
       // 兼容层 `camera.rotateZ(...)`：绕相机自身 Z 轴滚转（后乘 z 轴四元数）
@@ -215,7 +227,7 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
       rotation = [x * bw + y * bz, y * bw - x * bz, w * bz + z * bw, w * bw - z * bz];
     }
     world.set(camera, Transform, {
-      pos: [position[0], position[1], position[2]],
+      pos: [written[0], written[1], written[2]],
       quat: [rotation[0] ?? 0, rotation[1] ?? 0, rotation[2] ?? 0, rotation[3] ?? 1],
     }).unwrap();
     if (!(Math.abs(writtenFov - base.fov) <= 0.01)) {
@@ -227,18 +239,27 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
   const begin = (next: CameraShot, seconds: number): boolean => {
     const framing = shotFraming(next, focus);
     if (framing === null) return false;
-    realtime = isCloseup(next) || (next === 'table' && isCloseup(shot));
+    cancelExecution(seconds);
     shot = next;
     from = base;
     to = framing;
     duration = Math.max(0.001, seconds);
     blend = 0;
-    startedAt = now();
     magnifyLeft = next === 'magnify' ? MAGNIFY_HOLD_SECONDS : 0;
     return true;
   };
 
   return {
+    billboard,
+    get cameraBlend() { return blend; },
+    get pushDistance() { return push; },
+    cancelExecution,
+    playExecution(playerHit: boolean, reduced: boolean) {
+      begin('execute', 0.85);
+      if (playerHit || reduced) cancelExecution(0);
+      else travel = { from: push, to: EXECUTION_PUSH.distance, time: -EXECUTION_PUSH.delay, seconds: EXECUTION_PUSH.duration };
+      if (playerHit) zoomTime = -0.9;
+    },
     get shot() {
       return shot;
     },
@@ -272,6 +293,23 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
     resetShot(seconds = 0.9): boolean {
       return begin('table', seconds);
     },
+    /**
+     * 兼容层 `setCameraFraming`（SceneManager.ts:2519-2530）：绕过机位表直接落一段一次性取景，
+     * 收尾由 `setShot('table')` 回位。道具特写用。
+     */
+    frame(target: { readonly position: Vector; readonly lookAt: Vector; readonly fov: number }, seconds: number) {
+      from = base;
+      to = target;
+      duration = Math.max(0.001, seconds);
+      blend = 0;
+      cancelExecution(seconds);
+    },
+    // Resolve the current target verbatim, including an ad hoc table framing.
+    finishBlend() {
+      base = to;
+      blend = 1;
+      write(0);
+    },
     /** 立即落位，不做混合：走廊进牌桌这类硬切用。 */
     snap(next: CameraShot): boolean {
       const framing = shotFraming(next, focus);
@@ -281,26 +319,31 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
       to = framing;
       base = framing;
       blend = 1;
-      realtime = false;
-      startedAt = null;
+      cancelExecution(0);
       magnifyLeft = next === 'magnify' ? MAGNIFY_HOLD_SECONDS : 0;
       write(0);
       return true;
     },
     update(delta: number) {
       if (blend < 1) {
-        const started = startedAt;
-        const wall = started === null ? null : now();
-        const progress = realtime && started !== null && wall !== null
-          ? (wall - started) / 1000 / duration
-          : blend + delta / duration;
-        blend = Math.min(1, progress);
+        blend = Math.min(1, blend + delta / duration);
         const eased = easeInOutCubic(clamp01(blend));
         base = {
           position: mix(from.position, to.position, eased),
           lookAt: mix(from.lookAt, to.lookAt, eased),
           fov: lerp(from.fov, to.fov, eased),
         };
+      }
+      if (travel) {
+        travel.time += delta;
+        const t = clamp01(travel.time / travel.seconds);
+        push = lerp(travel.from, travel.to, easeInOutCubic(t));
+        if (t >= 1) travel = null;
+      }
+      if (zoomTime !== null) {
+        zoomTime += delta;
+        if (zoomTime >= 0) base = { ...base, fov: 42 - 6 * easeInOutCubic(clamp01(zoomTime / 0.9)) };
+        if (zoomTime >= 0.9) zoomTime = null;
       }
       if (magnifyLeft > 0) {
         magnifyLeft -= delta;

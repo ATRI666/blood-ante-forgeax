@@ -1,12 +1,14 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from '@forgeax/engine/geometry';
+import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from './table-voxel.ts';
 import { box3, quat, ray } from '@forgeax/engine/math';
 import { Materials, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
-import { GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
+import { GlobalTransform, Transform } from '@forgeax/engine/scene';
 import type { ActorId } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
-import { propKit, subtreeBounds } from './table-props.ts';
+import { bossKeyFrame } from './boss-chapters.ts';
+import { tablePlayerHand } from './player-hand.ts';
+import { propKit } from './table-props.ts';
 
 type Action = 'hit' | 'stand';
 export type TablePick = Action | 'deck';
@@ -46,12 +48,12 @@ function label(assets: AssetRegistry, action: Action) {
     ctx.textBaseline = 'middle'
     // 去掉页面压暗层后按键字会被桌面灯顶到接近全白：字色比原先压暗两档，
     // 只留低强度自发光保证暗处可读
-    ctx.fillStyle = '#c2ab84'
-    ctx.font = 'bold 92px "Microsoft YaHei", sans-serif'
-    ctx.fillText(action === 'hit' ? '要牌' : '停牌', 256, 131)
-    ctx.font = '30px Georgia, serif'
-    ctx.fillStyle = '#8f7351'
-    ctx.fillText(action === 'hit' ? 'H  ·  HIT' : 'S  ·  STAND', 256, 237)
+    ctx.fillStyle = '#e0c89e'
+    ctx.font = 'bold 104px "Microsoft YaHei", sans-serif'
+    ctx.fillText(action === 'hit' ? '要牌' : '停牌', 256, 122)
+    ctx.font = 'bold 40px Arial, sans-serif'
+    ctx.fillStyle = '#c5a578'
+    ctx.fillText(action === 'hit' ? 'H  ·  HIT' : 'S  ·  STAND', 256, 239)
   });
 }
 
@@ -62,16 +64,14 @@ export function intersects(world: World, entity: EntityHandle, pointer: ray.Ray,
   return ray.rayAabbIntersects(pointer, box3.transformBox3(box3.create(), local, t.value.world)).hit;
 }
 
-export function tableButtons(world: World, assets: AssetRegistry, parent: EntityHandle, spawnHand: (parent: EntityHandle)=>EntityHandle) {
+export function tableButtons(world: World, assets: AssetRegistry, parent: EntityHandle) {
   const kit = propKit(world, assets);
   const box = (x: number, y: number, z: number) => kit.mesh(createBoxGeometry(x,y,z).unwrap());
   const metal = (rgb: number, metallic: number, roughness: number) =>
     kit.material(Materials.standard({ baseColor: [...linearColor(rgb),1], metallic, roughness }));
   const player = kit.group(parent,{},true);
-  const model = spawnHand(player);
-  const bounds = subtreeBounds(world,assets,model);
-  if (!bounds) throw new Error('Missing hand bounds');
-  const size = .22*1.15/Math.max(1e-6,bounds[3]!-bounds[0]!,bounds[4]!-bounds[1]!,bounds[5]!-bounds[2]!);
+  tablePlayerHand(kit)(player);
+  const size = 1.15;
   const boss = kit.group(parent,{scale:[1.25,1.25,1.25]},true);
   const skin = metal(0x604438,0,.86), nail = metal(0x171311,0,.9);
   const sphere = kit.mesh(createSphereGeometry(1,16,12).unwrap());
@@ -118,7 +118,20 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
       return {root,actor,action,cap,face,lamp,labels,mode:0,y:.044,remaining:0};
     });
   });
+  let airWeight=0;
   return {
+    setSuspension(weight:number){
+      if(airWeight===weight)return;
+      airWeight=weight;
+      if(weight>0 && presses.boss){
+        delete presses.boss;
+        world.set(boss,Visibility,{state:VisibilityStateValue.hidden}).unwrap();
+      }
+      for(const b of buttons)if(b.actor==='boss'){
+        const {pos,pitch,yaw}=bossKeyFrame(b.action,weight);
+        world.set(b.root,Transform,{pos,quat:flatRotation(pitch,yaw)}).unwrap();
+      }
+    },
     /** 键帽当前高度：对手真臂 IK 按兼容层 `button.cap` 的实时位置求解，不再写死按下高度 */
     capHeight(actor: ActorId, action: Action) {
       return buttons.find(b => b.actor === actor && b.action === action)!.y;
@@ -173,7 +186,7 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
           b.y+=(target-b.y)*Math.min(1,dt*28);
           world.set(b.cap,Transform,{pos:[0,b.y,0]}).unwrap();
         }
-        const mode = b.actor==='boss' ? (active?5:4) : active?3:over?2:ok?1:0;
+        const mode = b.actor==='boss' ? (active?5:airWeight>.5?1:4) : active?3:over?2:ok?1:0;
         if (mode===b.mode) continue;
         world.set(b.face,MeshRenderer,{materials:[b.labels[mode]!]}).unwrap();
         world.set(b.lamp,MeshRenderer,{materials:[lights[mode]!]}).unwrap();
@@ -181,7 +194,6 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
       }
     },
     dispose() {
-      worldDespawnScene(world,model).unwrap();
       kit.dispose();
       for (const t of Object.values(textures)) assets.release(t).unwrap();
     },

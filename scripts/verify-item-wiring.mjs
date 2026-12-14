@@ -108,6 +108,7 @@ const READ = `(() => {
     corridorPhase: corridor ? corridor.dataset.phase ?? null : null,
     corridorButtons: corridor ? [...corridor.querySelectorAll('button')].map((b) => b.textContent) : [],
     narrativeHidden: narrative ? narrative.hidden : null,
+    offeredTrial: !!q('[data-trial-rule].visible')?.textContent.includes('点击「要牌」'),
     panelHidden: panel ? panel.hidden : null,
     tip: tip && !tip.hidden ? { title: tip.firstElementChild.textContent, text: tip.lastElementChild.textContent, ...tip.getBoundingClientRect().toJSON() } : null,
     heading: child(0),
@@ -329,6 +330,11 @@ try {
     await click('[aria-label="走廊"] button', 0);
     await waitFor((s) => s.narrativeHidden === false, 'narrative visible', 180000);
     await record('narrative-running');
+    const opening = await waitFor(s => s.offeredTrial || (s.narrativeHidden && !s.panelHidden), 'trial choice', 400000);
+    if (opening.offeredTrial) {
+      await send('Input.dispatchKeyEvent', {type:'keyDown', key:'s', code:'KeyS'});
+      await send('Input.dispatchKeyEvent', {type:'keyUp', key:'s', code:'KeyS'});
+    }
   }
   await waitFor((s) => s.narrativeHidden === true && s.panelHidden === false, 'intro finished', 400000);
   const afterIntro = await record('after-intro');

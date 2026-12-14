@@ -1,12 +1,15 @@
 import { ITEM_ACTION_SPECS } from './item-action-config.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
+// `table-voxel.ts` 只提供体素化的盒 / 柱 / 球 / 环面工厂，没有 `create2dRingGeometry`；
+// 手套偷取提示红环仍用引擎几何（与 `item-action-geometry.ts` 同源）。
+import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
   createBoxGeometry,
   createCylinderGeometry,
   createSphereGeometry,
   createTorusGeometry,
-} from '@forgeax/engine/geometry';
+} from './table-voxel.ts';
 import { box3, mat4, quat, ray } from '@forgeax/engine/math';
 import {
   Materials,
@@ -18,7 +21,7 @@ import {
 } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import type { AssetHandle } from '@forgeax/engine/types';
-import type { ActorId, GameSnapshot, ItemId } from './original/game/GameEngine.ts';
+import type { ActorId, Chamber, GameSnapshot, ItemId } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
 
 /**
@@ -195,7 +198,7 @@ export function propKit(world: World, assets: AssetRegistry) {
 }
 
 /** 兼容层 `itemSlot`：玩家栏在右前，敌方栏关于横向中线镜像到右后。 */
-function itemSlotPosition(actor: ActorId, index: number): Vector {
+export function itemSlotPosition(actor: ActorId, index: number): Vector {
   const grid = ITEM_GRID[actor];
   const column = index % ITEM_GRID.columns;
   const row = Math.floor(index / ITEM_GRID.columns);
@@ -269,6 +272,8 @@ export type ItemModelInstantiate = (item: ItemId, parent: EntityHandle) => Entit
 export interface ItemModel {
   /** 姿态层（兼容层 `group`）：只负责槽位位置、朝向与落格缩放。 */
   readonly group: EntityHandle;
+  /** 把姿态层从父节点摘下，交给别处接管（道具演出）；调用方负责最终销毁。 */
+  detach(): void;
   dispose(): void;
 }
 
@@ -346,6 +351,9 @@ export function spawnItemModel(
 
   return {
     group,
+    detach() {
+      world.set(group, ChildOf, { parent: null }).unwrap();
+    },
     dispose() {
       worldDespawnScene(world, model).unwrap();
       world.despawn(content).unwrap();
@@ -408,6 +416,7 @@ export function tableItemGrid(
   parent: EntityHandle,
   instantiate?: ItemModelInstantiate,
   handMotion?:(item:ItemId,pos:Vector,t:number,tilt:number)=>void,
+  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number)=>void,
 ) {
   const kit = propKit(world, assets);
   type Slot = { readonly actor: ActorId; readonly index: number };
@@ -453,6 +462,19 @@ export function tableItemGrid(
   const actions:{entry:GridEntry;actor:ActorId;time:number;target?:Vector}[]=[];
   const waiters:(()=>void)[]=[];
   const held=new Set<GridEntry>();
+  /** 外部动作模块的空闲判定（道具演出进行中返回 false） */
+  let externalIdle: (() => boolean) | null = null;
+  /**
+   * 手套选目标脉冲（兼容层 SceneManager.ts:4461-4470）：对手可偷的道具发红光。
+   * 兼容层是逐实例给道具材质加红色自发光；原生导入材质全实例共享，不能逐实例改，
+   * 所以改在可偷道具脚下铺一圈加色红环，节奏与兼容层一致（5 rad/s）。
+   */
+  let stealHint = false;
+  let hintClock = 0;
+  const hintRings = new Map<string, EntityHandle>();
+  const hintMesh = kit.mesh(create2dRingGeometry({ kind: 'circle', radius: 0.17 }, 0.028, 40).unwrap());
+  const hintMaterial = kit.material(Materials.unlit([...linearColor(0x6f2010), 1], { blendMode: 'additive' }));
+  const hintQuat = asQuat(quat.fromEuler(quat.create(), -Math.PI / 2, 0, 0, 'XYZ'));
   function clearActions(){
     for(const action of actions.splice(0)) action.entry.model.dispose();
     for(const done of waiters.splice(0)) done();
@@ -474,6 +496,14 @@ export function tableItemGrid(
     setHover(slot: Slot | null) {
       hovered = slot ? [...entries.values()].find(e => e.actor === slot.actor && e.index === slot.index) : undefined;
     },
+    /** 手套选目标：对手可偷道具脚下的脉冲红环开关 */
+    setStealHint(active: boolean) {
+      stealHint = active;
+    },
+    /**
+     * 兼容层 `playItemUse`（SceneManager.ts:2475-2499）：把槽位里的道具交出去播特写。
+     * 动作本体在 `item-actions.ts`（兼容层 `ItemActions`），这里只负责腾出槽位。
+     */
     use(actor: ActorId, item: ItemId, state:GameSnapshot) {
       const take=(owner:ActorId,id:ItemId)=>{
         const entry=[...entries.values()].find(e=>e.actor===owner && e.item===id);
@@ -487,12 +517,30 @@ export function tableItemGrid(
       const other=actor==='player'?'boss':'player';
       const stolen=item==='gloves' ? removedItem([...entries.values()].filter(e=>e.actor===other).map(e=>e.item),state[other].items) : undefined;
       const victim=stolen ? take(other,stolen) : undefined;
-      if(source) actions.push({entry:source,actor,time:0,target:victim?.base});
+      // 手套偷走的那件跟着飞向使用方（兼容层 `ItemActions` 只演手套本体）
       if(victim) actions.push({entry:victim,actor,time:-ITEM_ACTION_SPECS.gloves.timings.contact});
+      if(source){
+        const from=source.base;
+        source.model.detach();
+        onUse?.(actor,item,source.model.group,from,state.round,state.levelIndex);
+      }
     },
+    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
+    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
     waitForAction() {
-      if(!actions.length) return new Promise<void>(resolve=>setTimeout(resolve,460));
-      return new Promise<void>(resolve=>waiters.push(resolve));
+      const pending = !actions.length
+        ? new Promise<void>(resolve=>setTimeout(resolve,460))
+        : new Promise<void>(resolve=>waiters.push(resolve));
+      if(!externalIdle) return pending;
+      // 兼容层 `whenReady()`：动作播完才放行，轮询到空闲为止
+      return pending.then(()=>new Promise<void>(resolve=>{
+        const poll=()=>{ if(externalIdle?.()) resolve(); else setTimeout(poll,16); };
+        poll();
+      }));
+    },
+    /** 外部动作模块的空闲判定；未接时闸门只等被偷道具。 */
+    setExternalIdle(check: (() => boolean) | null) {
+      externalIdle = check;
     },
     hideGrant(actor:ActorId,ids:readonly ItemId[]) {
       const group=[...entries.values()].filter(e=>e.actor===actor);
@@ -617,6 +665,37 @@ export function tableItemGrid(
         write(entry);
         if (!entry.spawning && moveT >= 1) entry.settled = true;
       }
+      // 手套选目标脉冲：按当前条目对齐红环（对手的非手套道具），并按兼容层的节奏脉动
+      hintClock += delta;
+      if (stealHint || hintRings.size) {
+        const wanted = new Set<string>();
+        if (stealHint) {
+          for (const entry of entries.values()) {
+            if (entry.actor !== 'boss' || entry.item === 'gloves' || held.has(entry)) continue;
+            wanted.add(entry.key);
+            let ring = hintRings.get(entry.key);
+            if (ring === undefined) {
+              ring = world.spawn(
+                { component: ChildOf, data: { parent: itemRoot } },
+                { component: Transform, data: { pos: [entry.base[0], entry.base[1] + 0.008, entry.base[2]], quat: hintQuat } },
+                { component: MeshFilter, data: { assetHandle: hintMesh } },
+                { component: MeshRenderer, data: { materials: [hintMaterial] } },
+              ).unwrap();
+              hintRings.set(entry.key, ring);
+            }
+            world.set(ring, Transform, { pos: [entry.base[0], entry.base[1] + 0.008, entry.base[2]] }).unwrap();
+          }
+        }
+        for (const [key, ring] of [...hintRings]) {
+          if (!wanted.has(key)) {
+            world.despawn(ring).unwrap();
+            hintRings.delete(key);
+          }
+        }
+        assets.update(hintMaterial, {
+          values: { baseColor: [...linearColor(0x6f2010), 0.5 + Math.sin(hintClock * 5) * 0.22] },
+        }).unwrap();
+      }
     },
     /** 全场 pick 可能首先命中包住相机的房间网格。只比较道具子网格和槽底的距离。 */
     pickSlot(pointerRay: ray.Ray): Slot | null {
@@ -650,6 +729,8 @@ export function tableItemGrid(
         entry.model.dispose();
       }
       clearActions();
+      for (const ring of hintRings.values()) world.despawn(ring).unwrap();
+      hintRings.clear();
       hovered = undefined;
       bases.clear();
       entries.clear();
@@ -667,7 +748,7 @@ interface Bullet {
 }
 
 /** 子弹托盘：重装时下沉、弹壳逐颗升起、升回桌面打亮、停留后收盘。 */
-export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle) {
+export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle, camera: EntityHandle) {
   const kit = propKit(world, assets);
   const root = kit.group(parent, {
     pos: [BULLET_TRAY.centerX, TABLE_TOP + 0.002, BULLET_TRAY.centerZ],
@@ -726,6 +807,23 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
   kit.spawn(lift, plateMesh, plateMat, { pos: [0, 0.012, 0] });
 
   const ringQuat = asQuat(quat.fromEuler(quat.create(), Math.PI / 2, 0, 0, 'YXZ'));
+  // Mount the reading in front of the camera so the table cannot occlude it.
+  // The lens and tray share the same shell geometry and red/blue convention.
+  const lens = kit.group(camera, { pos: [0, 0, -.86] }, true);
+  kit.spawn(lens, kit.mesh(createCylinderGeometry(.139, .139, .012, 32).unwrap()),
+    panelMat, { quat: ringQuat });
+  kit.spawn(lens, kit.mesh(createTorusGeometry(.138, .007, 8, 32).unwrap()), rimMat, {});
+  const sample = kit.group(lens, { pos: [-.022, -.084, .061],
+    quat: asQuat(quat.fromEuler(quat.create(), .12, 0, -.26, 'YXZ')) });
+  const reading = (color: number) => kit.material(Materials.standard({
+    baseColor: [...linearColor(color), 1], metallic: .35, roughness: .42,
+    emissive: linearColor(color), emissiveIntensity: .85,
+  }));
+  const red = reading(0xe03a28), blue = reading(0x348ddb);
+  const sampleShell = kit.spawn(sample, bodyMesh, red, { pos: [0, .075, 0] });
+  const sampleTip = kit.spawn(sample, tipMesh, red, { pos: [0, .147, 0], scale: [1, .65, 1] });
+  kit.spawn(sample, baseMesh, rimMat, { pos: [0, .012, 0] });
+  let displayed: Chamber | null = null;
   const bullets: Bullet[] = [];
   for (let index = 0; index < BULLET_TRAY.columns * BULLET_TRAY.rows; index += 1) {
     const column = index % BULLET_TRAY.columns;
@@ -771,6 +869,16 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
 
   return {
     holdSeconds,
+    showReading(chamber: Chamber | null) {
+      if (displayed === chamber) return;
+      displayed = chamber;
+      if (chamber) {
+        const mat = chamber === 'live' ? red : blue;
+        world.set(sampleShell, MeshRenderer, { materials: [mat] }).unwrap();
+        world.set(sampleTip, MeshRenderer, { materials: [mat] }).unwrap();
+      }
+      world.set(lens, Visibility, { state: chamber ? VisibilityStateValue.inherited : VisibilityStateValue.hidden }).unwrap();
+    },
     get active() {
       return active;
     },

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  BOSS_TRUMP_INTERVAL_MS,
   GameEngine,
   ITEM_IDS,
   LEVELS,
@@ -252,8 +253,14 @@ describe('严格交替回合', () => {
     probe.player.trumps = []
     probe.trumpPool = ['remove']
     void probe.runBossTurn(probe.generation)
-    await settleUntil(() => played.length >= 2)
-    expect(played.slice(0, 2)).toEqual(['return', 'happiness'])
+    await vi.advanceTimersByTimeAsync(BOSS_TRUMP_INTERVAL_MS - 1)
+    expect(played).toEqual(['return'])
+    engine.pause()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(played).toEqual(['return'])
+    engine.resume()
+    await vi.advanceTimersByTimeAsync(1)
+    expect(played).toEqual(['return', 'happiness'])
   })
 
   it('玩家先按要牌键再发牌，等待期间拒绝重复输入', async () => {
@@ -978,5 +985,60 @@ describe('层间补给', () => {
     expect(engine.getSnapshot().levelIndex).toBe(1)
     expect(engine.getSnapshot().player.items).toEqual(doorItems)
     expect(engine.getSnapshot().boss.items).toHaveLength(2)
+  })
+})
+
+describe('对手王牌选择：缺牌情形', () => {
+  it('爆牌时没有割牌，继续检查实际持有的王牌，下标 0 也有效', () => {
+    const { probe } = newEngine()
+    probe.boss.hand = hand(10, 11, 3)
+    probe.boss.trumps = ['happiness']
+    probe.player.hand = hand(10, 9)
+    expect(probe.chooseBossTrump()).toBe(0)
+  })
+
+  it('目标 24 且缺少血注和交换时，仍能找到后面的索牌', () => {
+    const { probe } = newEngine()
+    probe.roundTarget = 24
+    probe.boss.hand = hand(5, 7)
+    probe.player.hand = hand(10, 10)
+    probe.boss.trumps = ['remove','card4']
+    expect(probe.chooseBossTrump()).toBe(1)
+  })
+
+  it('空手或没有可用王牌时不尝试使用无效下标', () => {
+    const { probe } = newEngine()
+    probe.player.hand = hand(9, 10)
+    for (const target of [21,24,27]) {
+      probe.roundTarget = target
+      for (const total of [hand(5, 7), hand(10, 11, 9)]) {
+        probe.boss.hand = total
+        for (const held of [[], ['remove']]) {
+          probe.boss.trumps = held
+          expect(probe.chooseBossTrump()).toBeNull()
+        }
+      }
+    }
+  })
+
+  it('延迟到达的无效点击不会弹出缺牌提示或消耗另一张牌', () => {
+    const { engine, probe } = newEngine()
+    const notices: string[] = []
+    engine.subscribe(event => { if (event.type === 'notice') notices.push(event.message) })
+    probe.phase = 'playerTurn'
+    probe.player.trumps = ['love']
+    expect(engine.useTrump(0, 'card5')).toBe(false)
+    expect(probe.player.trumps).toEqual(['love'])
+    expect(notices).toEqual([])
+  })
+
+  it('对手手里确实有对应王牌时返回有效下标（对照组）', () => {
+    const { probe } = newEngine()
+    probe.roundTarget = 21
+    probe.boss.hand = hand(10, 12)
+    probe.boss.trumps = ['happiness', 'return']
+    probe.player.hand = hand(10, 9)
+    const index = probe.chooseBossTrump()
+    expect(index).toBe(1)
   })
 })

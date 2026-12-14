@@ -184,7 +184,25 @@ const record = async (name, extra = {}) => {
 };
   await waitFor((s) => s.corridorButtons.length > 0, 'corridor ready');
   await screenshot('start.png');await click('[aria-label="走廊"] button', 0);
-  await sleep(2500);
+  if(process.env.BLOOD_ANTE_HUD_CHECK==='1'){
+    report.walk=[];
+    const start=Date.now();
+    let captured=false;
+    while(Date.now()-start<16000){
+      const sample=await evaluate(`(() => {
+        const el=document.querySelector('[data-corridor-line]');
+        return {text:el?.textContent,phase:document.querySelector('[aria-label="走廊"]')?.dataset.phase};
+      })()`);
+      if(report.walk.at(-1)?.text!==sample.text) report.walk.push({...sample,ms:Date.now()-start});
+      if(!captured && sample.text?.startsWith('我的') && sample.text.length>=5){
+        captured=true;
+        await screenshot('typing.png');
+      }
+      if(sample.phase==='choose')break;
+      await sleep(65);
+    }
+    if(report.walk.filter(s=>s.text).length<5)throw Error('Not enough typing samples');
+  }else await sleep(2500);
   await screenshot('corridor.png');const skipWalk = await evaluate(`(() => {
     const b = [...document.querySelectorAll('[aria-label="走廊"] button')].find((x) => x.textContent.includes('跳过'));
     if (!b) return null;
@@ -207,13 +225,38 @@ const record = async (name, extra = {}) => {
     await click('[aria-label="走廊"] button', 0);
     await waitFor((s) => s.narrativeHidden === false, 'narrative visible', 180000);
     await record('narrative-running');await sleep(6500);await screenshot('intro.png');
+    if(process.env.BLOOD_ANTE_HUD_CHECK==='1'){
+      report.dialogues=[];
+      const start=Date.now();
+      const seen=new Set();
+      while(Date.now()-start<55000){
+        const line=await evaluate(`(() => {
+          const el=[...document.querySelectorAll('[data-dialogue="director"]')].find(e=>e.getClientRects().length && e.textContent);
+          if(!el)return null;
+          return {speaker:el.dataset.speaker,text:el.textContent,visibility:getComputedStyle(el).visibility,rect:el.getBoundingClientRect().toJSON()};
+        })()`);
+        if(line?.text.length>=4){
+          report.dialogues.push({...line,ms:Date.now()-start});
+          const label=line.speaker+'-'+line.text.slice(0,3);
+          if(line.visibility==='visible' && !seen.has(label)){
+            seen.add(label);
+            await screenshot('speech-'+line.speaker+'-'+seen.size+'.png');
+          }
+        }
+        if((await read()).narrativeHidden)break;
+        await sleep(170);
+      }
+    }
   }
   await waitFor((s) => s.narrativeHidden === true && s.panelHidden === false, 'intro finished', 400000);
   const afterIntro = await record('after-intro');
   await screenshot('00-after-intro.png');
 
 await waitFor(s=>s.buttons.some(t=>t.includes('要牌')),'turn',40000);await sleep(1300);await record('table');await screenshot('table.png');
-for(let key of ['h','s']){await send('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Key'+key.toUpperCase()});await send('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Key'+key.toUpperCase()});report.actions.push(key);await sleep(350);await record(key+'-early');await screenshot(key+'-early.png');await sleep(3100);await record(key);await screenshot(key+'.png')}
+if (process.env.BLOOD_ANTE_HUD_CHECK === '1') {
+  const {checkHud} = await import('../../../design/owner/desktop/check-hud.mjs');
+  await checkHud({send,evaluate,report,record,screenshot,sleep,read});
+} else for(let key of ['h','s']){await send('Input.dispatchKeyEvent',{type:'keyDown',key,code:'Key'+key.toUpperCase()});await send('Input.dispatchKeyEvent',{type:'keyUp',key,code:'Key'+key.toUpperCase()});report.actions.push(key);await sleep(350);await record(key+'-early');await screenshot(key+'-early.png');await sleep(3100);await record(key);await screenshot(key+'.png')}
 } catch (error) {
   report.error = String(error?.stack ?? error);
   log('ERROR', report.error);

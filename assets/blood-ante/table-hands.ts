@@ -2,18 +2,17 @@ import { ITEM_ACTION_SPECS } from './item-action-config.ts';
 import type { ItemId } from './original/game/GameEngine.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { MeshFilter, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
-import { Name, Transform, worldDespawnScene } from '@forgeax/engine/scene';
+import { Visibility, VisibilityStateValue } from '@forgeax/engine/render';
+import { Transform } from '@forgeax/engine/scene';
 import { flatRotation } from './table-buttons.ts';
-import { propKit, subtreeBounds } from './table-props.ts';
+import { tablePlayerHand } from './player-hand.ts';
+import { propKit } from './table-props.ts';
 
 type Vector = readonly [number, number, number];
 type Mutable = [number, number, number];
 
 /** 兼容层 SceneManager.ts:293 的 TABLE_TOP；移植侧牌桌顶面同高 */
 const TABLE_TOP = 0.98;
-/** 兼容层 buildIntroHands:3021：按整手包围盒最长边归一化到真实手长 */
-const HAND_LENGTH = 0.218;
 /** 兼容层 buildIntroHands:3023 / resetIntroHandsPose:3087 的静止位 */
 const REST_X = 0.43;
 const REST_Y = TABLE_TOP + 0.022;
@@ -60,10 +59,9 @@ export function tableIntroHands(
   world: World,
   assets: AssetRegistry,
   parent: EntityHandle,
-  spawnHand: (parent: EntityHandle) => EntityHandle,
 ) {
   const kit = propKit(world, assets);
-  const models: EntityHandle[] = [];
+  const spawnHand = tablePlayerHand(kit);
   const hands: {
     entity: EntityHandle;
     side: number;
@@ -76,10 +74,6 @@ export function tableIntroHands(
   let visible = true;
   let reach=0;
 
-  /**
-   * 引擎 `set` 不会新增组件：导入的 GLB 节点与未隐藏的 group 都没有 `Visibility`，
-   * 缺组件时先补上再写状态（与 corridor-motion.ts 同一做法）。
-   */
   const setHidden = (entity: EntityHandle, hidden: boolean) => {
     const state = hidden ? VisibilityStateValue.hidden : VisibilityStateValue.inherited;
     if (!world.get(entity, Visibility).ok) {
@@ -97,20 +91,7 @@ export function tableIntroHands(
 
   for (const side of [-1, 1] as const) {
     const entity = kit.group(parent, {});
-    const model = spawnHand(entity);
-    models.push(model);
-    const bounds = subtreeBounds(world, assets, model);
-    if (!bounds) throw new Error('Missing intro hand bounds');
-    const longest = Math.max(1e-6, bounds[3]! - bounds[0]!, bounds[4]! - bounds[1]!, bounds[5]! - bounds[2]!);
-    const fit = HAND_LENGTH / longest;
-    // 兼容层 buildIntroHands:3029：桌沿远景不需要掌纹 / 静脉曲线，只保留皮肤与 5 枚指甲
-    for (const child of world.iterDescendants(model)) {
-      const name = world.get(child, Name);
-      if (!name.ok || !/^SM_PlayerHand_(Crease|PalmLine|Vein)/.test(name.value.value)) continue;
-      // 兼容层只隐藏网格节点（`child instanceof THREE.Mesh`），这里同样只认带 MeshFilter 的节点
-      if (!world.get(child, MeshFilter).ok) continue;
-      setHidden(child, true);
-    }
+    spawnHand(entity);
     const rest = introHandRest(side);
     hands.push({
       entity,
@@ -118,7 +99,7 @@ export function tableIntroHands(
       pos: [rest[0], rest[1], rest[2]],
       // 兼容层 buildIntroHands:3024
       quat: flatRotation(0, side * 0.08),
-      scale: [fit * side, fit, fit],
+      scale: [side, 1, 1],
     });
   }
   write();
@@ -144,17 +125,31 @@ export function tableIntroHands(
         from: hands.map((hand) => [hand.pos[0], hand.pos[1], hand.pos[2]] as Vector),
       };
     },
-    handleItem(item:ItemId,pos:Vector,t:number,tilt:number){
+    /**
+     * 兼容层 `ItemActions.pose` 的双手跟随：右手握在道具的 `grip.offset` 上，
+     * 左手托在 `support.offset` 上；`reach` 是 0→1 的到位进度（起手 × 未收尾）。
+     * 位置是世界坐标（动作根已抬到桌面），双手仍挂在牌桌根下。
+     */
+    handleItem(item:ItemId,grip:Vector,support:Vector,reach:number){
       const spec=ITEM_ACTION_SPECS[item];
-      const grip=easeOutCubic(Math.min(1,t*7,(1-t)*6));
+      if(reach<=0){
+        // 动作未起手或已收尾：双手回到静止位，不打断在途滑回
+        for(const hand of hands){
+          const rest=introHandRest(hand.side);
+          hand.pos=[rest[0],rest[1],rest[2]];
+          hand.quat=flatRotation(0,hand.side*.08);
+          world.set(hand.entity,Transform,{pos:hand.pos,quat:hand.quat,scale:hand.scale}).unwrap();
+        }
+        return;
+      }
       for(const hand of hands){
         const right=hand.side>0;
-        const offset=right?spec.grip.offset:spec.support.offset;
+        const point=right?grip:support;
         const rot=right?spec.rightRotation:spec.leftRotation;
         const rest=introHandRest(hand.side);
-        const point=rest.map((v,i)=>v+(pos[i]!+offset[i]!-v)*grip) as Mutable;
-        world.set(hand.entity,Transform,{pos:point,
-          quat:flatRotation((rot[0]+tilt)*grip,hand.side*.08*(1-grip)+rot[1]*grip)}).unwrap();
+        const at=rest.map((v,i)=>v+(point[i]!-v)*reach) as Mutable;
+        world.set(hand.entity,Transform,{pos:at,
+          quat:flatRotation(rot[0]*reach,hand.side*.08*(1-reach)+rot[1]*reach)}).unwrap();
       }
     },
     reach(){reach=.001},
@@ -195,7 +190,6 @@ export function tableIntroHands(
       if (t >= 1) slide = null;
     },
     dispose() {
-      for (const model of models) worldDespawnScene(world, model).unwrap();
       kit.dispose();
     },
   };

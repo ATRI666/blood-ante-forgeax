@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry } from '@forgeax/engine/geometry';
+import { createBoxGeometry, createMergedBoxesGeometry } from './table-voxel.ts';
 import { Materials, PointLight, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import type { ActorId, GameSnapshot, ItemId, ItemGrant } from './original/game/GameEngine.ts';
@@ -174,31 +174,37 @@ export function tableSupplyTrays(
   const fullX = SUPPLY_TRAY.halfX * 2;
   const fullZ = SUPPLY_TRAY.halfZ * 2;
   const rimX = fullX + SUPPLY_TRAY.rimThickness * 2;
+  const rimHalfX = SUPPLY_TRAY.halfX + SUPPLY_TRAY.rimThickness / 2;
+  const rimHalfZ = SUPPLY_TRAY.halfZ + SUPPLY_TRAY.rimThickness / 2;
+  const slotEdge = SUPPLY_TRAY.slotSize / 2 - 0.006;
+
   const panelMesh = kit.mesh(createBoxGeometry(fullX - 0.008, 0.004, fullZ - 0.008).unwrap());
-  const longWallMesh = kit.mesh(
-    createBoxGeometry(rimX, SUPPLY_TRAY.rimHeight, SUPPLY_TRAY.rimThickness).unwrap(),
-  );
-  const shortWallMesh = kit.mesh(
-    createBoxGeometry(SUPPLY_TRAY.rimThickness, SUPPLY_TRAY.rimHeight, fullZ).unwrap(),
-  );
-  const longCapMesh = kit.mesh(
-    createBoxGeometry(rimX, 0.012, SUPPLY_TRAY.rimThickness + 0.008).unwrap(),
-  );
-  const shortCapMesh = kit.mesh(
-    createBoxGeometry(SUPPLY_TRAY.rimThickness + 0.008, 0.012, fullZ).unwrap(),
-  );
+  // 静态围边与铜压条各自 4 面合批为 1 个 Mesh（单侧 8 DC -> 2 DC，双侧直减 12 DC）
+  const wallRimMesh = kit.mesh(createMergedBoxesGeometry([
+    { pos: [0, SUPPLY_TRAY.rimHeight / 2, -rimHalfZ], size: [rimX, SUPPLY_TRAY.rimHeight, SUPPLY_TRAY.rimThickness] },
+    { pos: [0, SUPPLY_TRAY.rimHeight / 2, rimHalfZ], size: [rimX, SUPPLY_TRAY.rimHeight, SUPPLY_TRAY.rimThickness] },
+    { pos: [-rimHalfX, SUPPLY_TRAY.rimHeight / 2, 0], size: [SUPPLY_TRAY.rimThickness, SUPPLY_TRAY.rimHeight, fullZ] },
+    { pos: [rimHalfX, SUPPLY_TRAY.rimHeight / 2, 0], size: [SUPPLY_TRAY.rimThickness, SUPPLY_TRAY.rimHeight, fullZ] },
+  ]).unwrap());
+  const capRimMesh = kit.mesh(createMergedBoxesGeometry([
+    { pos: [0, SUPPLY_TRAY.rimHeight + 0.004, -rimHalfZ], size: [rimX, 0.012, SUPPLY_TRAY.rimThickness + 0.008] },
+    { pos: [0, SUPPLY_TRAY.rimHeight + 0.004, rimHalfZ], size: [rimX, 0.012, SUPPLY_TRAY.rimThickness + 0.008] },
+    { pos: [-rimHalfX, SUPPLY_TRAY.rimHeight + 0.004, 0], size: [SUPPLY_TRAY.rimThickness + 0.008, 0.012, fullZ] },
+    { pos: [rimHalfX, SUPPLY_TRAY.rimHeight + 0.004, 0], size: [SUPPLY_TRAY.rimThickness + 0.008, 0.012, fullZ] },
+  ]).unwrap());
   const slabMesh = kit.mesh(
     createBoxGeometry(fullX, SUPPLY_TRAY.plateThickness, fullZ).unwrap(),
   );
   const slotBaseMesh = kit.mesh(
     createBoxGeometry(SUPPLY_TRAY.slotSize, 0.004, SUPPLY_TRAY.slotSize).unwrap(),
   );
-  const slotBarHMesh = kit.mesh(createBoxGeometry(SUPPLY_TRAY.slotSize, 0.008, 0.012).unwrap());
-  const slotBarVMesh = kit.mesh(createBoxGeometry(0.012, 0.008, SUPPLY_TRAY.slotSize).unwrap());
-
-  const rimHalfX = SUPPLY_TRAY.halfX + SUPPLY_TRAY.rimThickness / 2;
-  const rimHalfZ = SUPPLY_TRAY.halfZ + SUPPLY_TRAY.rimThickness / 2;
-  const slotEdge = SUPPLY_TRAY.slotSize / 2 - 0.006;
+  // 候选格 4 条铜边合批为 1 个 Mesh（8 格共 32 DC -> 8 DC，直减 24 DC）
+  const slotFrameMesh = kit.mesh(createMergedBoxesGeometry([
+    { pos: [0, 0.006, -slotEdge], size: [SUPPLY_TRAY.slotSize, 0.008, 0.012] },
+    { pos: [0, 0.006, slotEdge], size: [SUPPLY_TRAY.slotSize, 0.008, 0.012] },
+    { pos: [-slotEdge, 0.006, 0], size: [0.012, 0.008, SUPPLY_TRAY.slotSize] },
+    { pos: [slotEdge, 0.006, 0], size: [0.012, 0.008, SUPPLY_TRAY.slotSize] },
+  ]).unwrap());
 
   const build = (actor: ActorId): Tray => {
     const centerZ = actor === 'player' ? SUPPLY_TRAY.playerZ : SUPPLY_TRAY.bossZ;
@@ -207,15 +213,9 @@ export function tableSupplyTrays(
     // 井底：格子沉下去后露出的暗色底板
     kit.spawn(root, panelMesh, panelMat, { pos: [0, 0.002, 0] });
 
-    // 固定围边：不随格子升降，给凹陷一个明确的井口
-    for (const z of [-rimHalfZ, rimHalfZ]) {
-      kit.spawn(root, longWallMesh, wallMat, { pos: [0, SUPPLY_TRAY.rimHeight / 2, z] });
-      kit.spawn(root, longCapMesh, capMat, { pos: [0, SUPPLY_TRAY.rimHeight + 0.004, z] });
-    }
-    for (const x of [-rimHalfX, rimHalfX]) {
-      kit.spawn(root, shortWallMesh, wallMat, { pos: [x, SUPPLY_TRAY.rimHeight / 2, 0] });
-      kit.spawn(root, shortCapMesh, capMat, { pos: [x, SUPPLY_TRAY.rimHeight + 0.004, 0] });
-    }
+    // 固定围边：不随格子升降，给凹陷一个明确的井口（已合批）
+    kit.spawn(root, wallRimMesh, wallMat, {});
+    kit.spawn(root, capRimMesh, capMat, {});
 
     // 升降组：托盘板 + 四个候选格一起沉浮
     const lift = kit.group(root, {});
@@ -226,12 +226,7 @@ export function tableSupplyTrays(
     for (let index = 0; index < SLOT_COUNT; index += 1) {
       const slot = kit.group(slots, {}, true);
       kit.spawn(slot, slotBaseMesh, slotBaseMat, { pos: [0, 0.002, 0] });
-      for (const z of [-slotEdge, slotEdge]) {
-        kit.spawn(slot, slotBarHMesh, slotBarMat, { pos: [0, 0.006, z] });
-      }
-      for (const x of [-slotEdge, slotEdge]) {
-        kit.spawn(slot, slotBarVMesh, slotBarMat, { pos: [x, 0.006, 0] });
-      }
+      kit.spawn(slot, slotFrameMesh, slotBarMat, {});
       slotGroups.push(slot);
     }
 

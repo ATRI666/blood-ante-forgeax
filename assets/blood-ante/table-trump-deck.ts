@@ -1,6 +1,8 @@
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
-import { createPlaneGeometry } from '@forgeax/engine/geometry';
+import { reliefPlane } from './table-voxel.ts';
+import { rim } from './trump-voxel.ts';
+import { playerDeckPosition } from './table-layout.ts';
 import { Materials, MeshRenderer } from '@forgeax/engine/render';
 import { flatRotation, intersects, paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
@@ -53,7 +55,7 @@ interface Deck {
 export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: EntityHandle, spawnCard: TrumpCardSpawner) {
   const kit = propKit(world, assets);
   const labels = new Map<ActorId, EntityHandle>();
-  const plane = kit.mesh(createPlaneGeometry(.30*200/256,.42*126/358).unwrap());
+  const plane = kit.mesh(reliefPlane(.30*200/256,.42*126/358,200,126,rim(200,126,0,1.5)).unwrap());
   const materials = new Map<number, ReturnType<typeof kit.material>>();
   const textures: ReturnType<typeof paintedTexture>[] = [];
   const material = (count: number) => {
@@ -70,11 +72,11 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
     ctx.strokeRect(28, 116, 200, 126)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'
-    ctx.fillStyle = '#e2c27d'
-    ctx.font = '700 44px "Microsoft YaHei", sans-serif'
+    ctx.fillStyle = '#f7d899'
+    ctx.font = '700 52px "Microsoft YaHei", sans-serif'
     ctx.fillText('王牌', 128, 153)
-    ctx.font = '700 52px Georgia, serif'
-    ctx.fillText(String(count), 128, 207)
+    ctx.font = 'bold 62px Arial, sans-serif'
+    ctx.fillText(String(count), 128, 209)
     });
     textures.push(texture);
     const mat = kit.material(Materials.standard({baseColor:[1,1,1,1],baseColorTexture:texture,
@@ -131,9 +133,7 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
     layout(aspect: number) {
       if (aspect === laidOutAspect) return;
       laidOutAspect = aspect;
-      const narrow = aspect < 1.2;
-      const x = narrow ? -0.55 : -1.28;
-      const z = narrow ? 1.48 : 1.82;
+      const { x, z } = playerDeckPosition(aspect);
       for (const actor of ['player', 'boss'] as const) {
         world.set(decks[actor].root, Transform, {
           pos: [x, BASE_Y, actor === 'player' ? z : -z],
@@ -147,8 +147,8 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
       const to = over ? 1 : 0;
       if (Math.abs(to-lift)<.0001 || !Number.isFinite(laidOutAspect)) return;
       lift+=(to-lift)*Math.min(1,dt*14);
-      const scale = SCALE+.04*lift, narrow = laidOutAspect<1.2;
-      world.set(decks.player.root,Transform,{pos:[narrow?-.55:-1.28,BASE_Y+.035*lift,narrow?1.48:1.82],scale:[scale,scale,scale]}).unwrap();
+      const scale = SCALE+.04*lift, { x, z } = playerDeckPosition(laidOutAspect);
+      world.set(decks.player.root,Transform,{pos:[x,BASE_Y+.035*lift,z],scale:[scale,scale,scale]}).unwrap();
     },
     dispose() {
       kit.dispose();

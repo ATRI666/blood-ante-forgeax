@@ -2,30 +2,35 @@ import { type EntityHandle, type World } from '@forgeax/engine/ecs';
 import { quat } from '@forgeax/engine/math';
 import { Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { Name, Transform } from '@forgeax/engine/scene';
+import {entryFrame, readingSeconds, type EntryFrame} from './corridor-gaze.ts';
 import script from './original/data/corridor.json' with { type: 'json' };
 
 export const corridorChannel = 'blood-ante/corridor';
 type Side = 'L' | 'R';
-type Phase = 'ready' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'done';
+type Phase = 'ready' | 'contract' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'resuming' | 'done';
 export type CorridorAction =
-  | { readonly type: 'sync'; readonly resumeLevel: number | null }
+  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean }
+  | { readonly type: 'paperLanded' }
+  | { readonly type: 'approach'; readonly seconds: number }
+  | { readonly type: 'resume' }
+  | { readonly type: 'covered' }
   | { readonly type: 'skip' }
-  | { readonly type: 'walk'; readonly reducedMotion: boolean; readonly showSilhouette: boolean }
+  | { readonly type: 'walk'; readonly readPaper?: boolean; readonly reducedMotion: boolean; readonly showSilhouette: boolean }
   | { readonly type: 'door'; readonly side: Side };
 
 export type CorridorEvent =
   | { readonly type: 'phase'; readonly phase: Phase; readonly side: Side }
   | { readonly type: 'line'; readonly text: string | null }
-  | { readonly type: 'audio'; readonly cue: 'plate' | 'door' | 'rush' }
+  | { readonly type: 'audio'; readonly cue: 'plate' | 'door' | 'rush' | 'rustle' }
   | { readonly type: 'rushCover'; readonly opacity: number }
   | { readonly type: 'silhouette' };
 
 const walkSeconds = 11;
 const walkEndZ = -10.4;
 const openSeconds = 1.1;
-const rushRevealAt = 1.22;
-const rushDashAt = 1.56;
-const rushDuration = 1.75;
+const rushRevealAt = 1.12;
+const rushDashAt = 1.94;
+const rushDuration = 2.15;
 const cap = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (value: number) => value * value * (3 - 2 * value);
 const cubic = (t: number) => t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
@@ -37,7 +42,23 @@ const yRotation = (angle: number) => [0, Math.sin(angle / 2), 0, Math.cos(angle 
 const zRotation = (angle: number) => [0, 0, Math.sin(angle / 2), Math.cos(angle / 2)] as const;
 const xRotation = (angle: number) => [Math.sin(angle / 2), 0, 0, Math.cos(angle / 2)] as const;
 
-export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: () => void) {
+// CorridorScene.readyFlicker uses the waiting clock, independent of frame rate and gameplay RNG.
+function lampHash(n: number) {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+export function readyFlicker(seconds: number) {
+  const slot = Math.floor(seconds / 2.4);
+  if (lampHash(slot * 3.1 + 9.4) > 0.82) return 1;
+  const start = 0.2 + lampHash(slot * 7.3 + 1.9) * 0.9;
+  const t = seconds - slot * 2.4 - start;
+  if (t < 0 || t >= 0.8) return 1;
+  if (t < 0.08 || (t >= 0.17 && t < 0.22) || (t >= 0.46 && t < 0.6)) return 0.06;
+  return 0.82 + lampHash(slot + Math.floor(seconds * 40)) * 0.18;
+}
+
+export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: (side: Side) => void) {
   const named = new Map(Array.from(world.iterDescendants(root)).flatMap((entity) => {
     const name = world.get(entity, Name);
     return name.ok ? [[name.value.value, entity] as const] : [];
@@ -78,6 +99,10 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   let side: Side = 'L';
   let phaseTime = 0;
   let elapsed = 0;
+  let idleClock=0;
+  let flying=false;
+  let arrival=0;
+  let opening:EntryFrame|null=null;
   let gazeX = 0;
   let gazeY = 1.5;
   let line: string | null = null;
@@ -101,10 +126,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
     line = text;
     emit({ type: 'line', text });
   };
-  const finish = () => {
-    enterTable();
-    setPhase('done');
-  };
+  let covered=false;
+  let roomEntered=false;
   const open = () => {
     setPhase('open');
     emit({ type: 'audio', cue: 'door' });
@@ -112,8 +135,19 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   const receive = ({ data }: MessageEvent) => {
     if (data?.channel !== corridorChannel || !data.action) return;
     const action: CorridorAction = data.action;
+    if(action.type==='approach' && flying && phase==='ready' && Number.isFinite(action.seconds)){
+      arrival=Math.max(arrival,Math.min(action.seconds,3.6));
+    }
+    if (action.type === 'paperLanded' && phase === 'ready') {
+      flying = false;
+      idleClock = 0;
+    }
+    if (action.type === 'covered' && phase === 'black') covered=true;
     if (action.type === 'sync') {
       if (phase === 'ready') {
+        reducedMotion = action.reducedMotion;
+        flying = !!action.flying && !reducedMotion;
+        arrival=0;
         const level = action.resumeLevel;
         resumeIndex = level && level >= 1 && level <= resumePlates.length ? level - 1 : undefined;
         visible(rightSeal, resumeIndex === undefined);
@@ -121,11 +155,17 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       }
       announce();
     }
+    if (action.type === 'resume' && phase === 'ready' && resumeIndex !== undefined) {
+      side = 'R';
+      opening = null;
+      setPhase('resuming');
+      return;
+    }
     if (action.type === 'walk' && phase === 'ready') {
       ({ reducedMotion, showSilhouette } = action);
-      setPhase('walk');
+      setPhase(action.readPaper?'contract':'walk');
     }
-    if (action.type === 'skip' && phase === 'walk') {
+    if (action.type === 'skip' && (phase === 'walk'||phase==='contract')) {
       visible(silhouette, false);
       setLine(null);
       setPhase('choose');
@@ -137,9 +177,44 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   };
   port.addEventListener('message', receive);
   return {
+    bulb: node('Opal.001'),
+    get opening(){return opening},
+    get shadow(){
+      if(phase==='walk' && showSilhouette && phaseTime>=8.94 && phaseTime<9.60)return 'walk';
+      if(phase==='open' && side==='L' && !reducedMotion && phaseTime>=rushRevealAt && phaseTime<rushDashAt)return 'door';
+      return null;
+    },
+    get doorwayGlow(){
+      return phase==='open' && side==='L' && !reducedMotion
+        ? .68*smooth(cap((phaseTime-.86)/.52)) : 0;
+    },
+    get lampScale() {
+      if(phase==='walk' && showSilhouette && !reducedMotion){
+        return 1-.47*smooth(cap((phaseTime-8.42)/.55))*(1-smooth(cap((phaseTime-9.55)/.88)));
+      }
+      if(phase==='open' && side==='L' && !reducedMotion){
+        return 1-.79*smooth(cap((phaseTime-.21)/.96));
+      }
+      if(phase==='black' && !reducedMotion)return .21;
+      return phase === 'ready' && !reducedMotion ? readyFlicker(phaseTime) : 1;
+    },
     update(delta: number) {
       if (phase === 'done') return false;
+      if (phase === 'resuming') {
+        // Apply the room switch in the same update pass as the door routes.
+        enterTable(side);
+        setPhase('done');
+        return false;
+      }
       phaseTime += delta;
+      if(phase==='ready'||phase==='contract')idleClock+=delta;
+      if(phase==='contract'){
+        if(phaseTime>=1.88 && phaseTime-delta<1.88)emit({type:'audio',cue:'rustle'});
+        if(phaseTime>=readingSeconds){
+          const carry=phaseTime-readingSeconds;
+          setPhase('walk');phaseTime=carry;
+        }
+      }
       elapsed += delta;
       let x = 0;
       let y = 1.6 + Math.sin(elapsed * 2.1) * 0.012;
@@ -153,10 +228,14 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
         x = Math.sin(elapsed * 5.2) * 0.035 + Math.sin(elapsed * 1.1) * 0.02;
         y += Math.abs(Math.sin(elapsed * 5.2)) * 0.008;
         roll = Math.sin(elapsed * 1.1) * 0.015;
-        const amp = 1 - smooth(cap((phaseTime - (walkSeconds - 1.3)) / 1.2));
+        const amp = 1 - smooth(cap((phaseTime - 6.8) / 1.88));
         targetX = (Math.sin(elapsed * 0.55) * 0.5 + Math.sin(elapsed * 0.23 + 1.1) * 0.3) * 4 * amp;
         targetY += (Math.sin(elapsed * 0.42 + 0.7) * 0.5 + Math.sin(elapsed * 0.19) * 0.3) * 2.5 * amp;
-        const present = showSilhouette && phaseTime >= 9 && phaseTime < 9.26;
+        const weight=smooth(cap(phaseTime/1.05))*smooth(cap((walkSeconds-phaseTime)/1.1));
+        x*=weight;
+        y=1.6+(y-1.6)*weight+.006*(1-weight)*Math.sin(elapsed*2.1);
+        roll*=weight;
+        const present = this.shadow==='walk';
         visible(silhouette, present);
         if (present && !silhouetteSeen) {
           silhouetteSeen = true;
@@ -200,7 +279,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
             // artwork and the walk is over, so reuse its visible material and mesh.
             visible(silhouette, true);
             const dash = cap((phaseTime - rushDashAt) / 0.11);
-            const progress = phaseTime < rushDashAt ? 0.12 * smooth(cap((phaseTime - rushRevealAt) / 0.34)) : 0.12 + 0.62 * dash ** 2;
+            const stride=smooth(cap((phaseTime-rushRevealAt)/(rushDashAt-rushRevealAt)));
+            const progress = .15*stride + .59*dash**2;
             if (dash > .5 && !shakeUntil) shakeUntil = phaseTime + .22;
             // Use the same clock as the plane so the overlay cannot run ahead of the dash.
             const opacity = cap((dash - .6) / .4);
@@ -209,13 +289,14 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
               emit({type:'rushCover', opacity});
             }
             world.set(silhouette, Transform, {
-              pos: [-0.85 + 0.85 * progress, rushRest.pos[1], -13.96 + 3.56 * progress],
+              pos: [-.85+.22*stride+.42*dash**2, rushRest.pos[1]+.018*Math.sin(stride*Math.PI*2), -13.745+3.32*progress],
               quat: multiply(rushRest.quat, zRotation(-0.044 * Math.min(1, dash * 3))),
             }).unwrap();
           }
         }
         if (side === 'R' && phaseTime >= 1.2) {
-          finish();
+          enterTable(side);
+          setPhase('done');
           return false;
         }
         if (side === 'L' && phaseTime >= rushDuration) {
@@ -223,15 +304,31 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           setPhase('black');
         }
       }
-      if (phase === 'black' && phaseTime >= (reducedMotion ? 2.2 : 2.9)) {
-        finish();
-        return false;
+      if (phase === 'black' && covered) {
+        // Render the room under the existing blackout. Once we give up the
+        // camera, no later corridor frame may write the doorway transform.
+        if (!roomEntered) {
+          enterTable(side);
+          roomEntered=true;
+          return true;
+        }
+        if (phaseTime >= (reducedMotion ? 2.2 : 2.9)) {
+          setPhase('done');
+          return false;
+        }
+        return true;
       }
       const lookWeight = Math.min(1, delta * 1.6);
       gazeX += (targetX - gazeX) * lookWeight;
       gazeY += (targetY - gazeY) * lookWeight;
+      opening=entryFrame(phase,phaseTime,elapsed,reducedMotion,[x,y,z],[gazeX,gazeY,-14],idleClock,roll,flying?arrival:undefined);
+      if (flying && phase === 'ready' && opening) {
+        opening.paper = null;
+        opening.rat = null;
+      }
+      if(opening){[x,y,z]=opening.eye;roll=opening.roll}
       const pos = [x, y, z] as const;
-      const view = quat.fromLookAt(quat.create(), pos, [gazeX, gazeY, -14], [0, 1, 0]);
+      const view = quat.fromLookAt(quat.create(), pos, opening?.target??[gazeX, gazeY, -14], [0, 1, 0]);
       if (phase === 'open' && phaseTime < shakeUntil) {
         const decay = (shakeUntil - phaseTime) / .22;
         x += (Math.random() - .5) * .05 * decay;

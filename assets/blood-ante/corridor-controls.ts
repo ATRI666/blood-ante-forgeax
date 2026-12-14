@@ -1,8 +1,23 @@
+import { CORRIDOR_TYPING_PACE, typingDurations } from './original/narrative/dialogue.ts';
+import { attachHoldToSkip } from './hold-skip.ts';
+import { mainMenu } from './main-menu.ts';
 import { readCheckpoint, writeCheckpoint } from './checkpoint.ts';
 import { corridorChannel, type CorridorAction, type CorridorEvent } from './corridor-motion.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import script from './original/data/corridor.json' with { type: 'json' };
-import type { TableAction } from './table-session.ts';
+import { isTableMessage, type TableAction } from './table-session.ts';
+import { watchCorridorFrame } from './resume-frame.ts';
+
+// Keep one indicator mounted across the contract and the walk. Releasing a
+// short press drains the ring without sending a skip to the next scene.
+function holdToSkip(button: HTMLButtonElement, complete: () => void) {
+  return attachHoldToSkip(button, complete, {
+    testId: 'corridor-hold-skip',
+    ariaLabel: '长按空格或触摸跳过廊道剧情',
+    position: 'absolute',
+    zIndex: 10,
+  }).dispose;
+}
 
 export function attachCorridorControls(root: HTMLElement, port: MessagePort, sound: SoundEngine, prepare: () => Promise<void>, onEnter: (action: TableAction) => void) {
   const doc = root.ownerDocument;
@@ -14,16 +29,55 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const controls = doc.createElement('div');
   controls.style.cssText = 'position:absolute;inset:0';
   const subtitle = doc.createElement('div');
-  subtitle.setAttribute('aria-live', 'polite');
-  subtitle.style.cssText = 'position:absolute;z-index:1;bottom:12%;left:1rem;right:1rem;text-align:center;text-shadow:0 2px 4px #000';
-  overlay.append(controls, subtitle);
+  const live = doc.createElement('span');
+  live.setAttribute('aria-live','polite');
+  live.style.cssText='position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden';
+  subtitle.setAttribute('aria-hidden','true');
+  subtitle.dataset.corridorLine='';
+  let frame=0;
+  const stopLine=()=>{
+    if(frame) window?.cancelAnimationFrame(frame);
+    frame=0;
+    live.textContent=subtitle.textContent='';
+  };
+  const typeLine=(text:string)=>{
+    stopLine();
+    if(!window || !text)return;
+    live.textContent=text;
+    const chars=[...text], durations=typingDurations(text,CORRIDOR_TYPING_PACE);
+    const start=window.performance.now();
+    let due=0, count=0;
+    const tick=(now:number)=>{
+      const before=count;
+      while(count<chars.length && now-start>=due) due+=durations[count++]!;
+      if(count>before){
+        subtitle.textContent=chars.slice(0,count).join('');
+        if(before>0 && sound.isReady && CORRIDOR_TYPING_PACE.pauseMs(chars[count-1]!)===null) sound.playTypeTick();
+      }
+      frame=count<chars.length?window.requestAnimationFrame(tick):0;
+    };
+    frame=window.requestAnimationFrame(tick);
+  };
+  subtitle.style.cssText = 'position:absolute;z-index:1;bottom:24vh;inset-inline:0;margin:auto;width:min(36rem,100% - 3rem);font:16px/1.5 "Songti SC",SimSun,serif;letter-spacing:.18em;text-align:center;color:#e8dccbe6;text-shadow:0 2px 4px #000,0 0 12px #000';
+  const shade=doc.createElement('div');
+  shade.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 22%,rgba(3,5,4,.18) 60%,rgba(0,0,0,.64) 100%)';
+  overlay.append(shade,controls, subtitle, live);
   const send = (action: CorridorAction) => port.postMessage({ channel: corridorChannel, action });
+  const approach = (event: Event) => send({type:'approach',seconds:(event as CustomEvent<number>).detail});
+  const landed = () => {
+    doc.removeEventListener('ba-flight-approach',approach);
+    send({type:'paperLanded'});
+  };
+  const flying = doc.documentElement.hasAttribute('data-ba-flight');
+  if (flying) {
+    doc.addEventListener('ba-flight-approach',approach);
+    doc.addEventListener('ba-paper-landed',landed,{once:true});
+  }
   let active = true;
   let starting = false;
   let rushCovered = false;
-  let skipTimer: number | undefined;
+  let removeSkip: (()=>void) | undefined;
   subtitle.textContent='正在载入走廊…';
-  let hold: Animation | undefined;
   const retry=()=>{
     if(!active||overlay.dataset.phase) return;
     controls.replaceChildren();
@@ -38,11 +92,6 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     window?.removeEventListener('error',retry);
     window?.removeEventListener('unhandledrejection',retry);
   };
-  const resetHold = () => {
-    hold?.cancel();hold=undefined;
-    if (skipTimer !== undefined) window?.clearTimeout(skipTimer);
-    skipTimer = undefined;
-  };
   const button = (label: string, action: () => void, styling: string) => {
     const element = doc.createElement('button');
     element.type = 'button';
@@ -56,38 +105,86 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const silhouetteUnseen = () => {
     try { return window?.sessionStorage.getItem(seenKey) !== '1'; } catch { return false; }
   };
-  const walk = async () => {
+  const reducedMotion = () => window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false;
+  let menu: ReturnType<typeof mainMenu> | undefined;
+  let directResume = false;
+  let revealFrame = 0;
+  let sceneChanged: (() => boolean) | undefined;
+  const walk = async (resume: boolean) => {
     if (starting) return;
     starting = true;
+    directResume = resume && !!checkpoint;
+    const fade = menu?.fade(directResume);
     try {
       await sound.unlock();
+      if (active && sound.isReady) sound.startCorridorDrone();
       await prepare();
     } catch (error) {
       subtitle.textContent = '音频准备失败：' + String(error);
     }
+    await fade;
     if (!active) return;
-    if (sound.isReady) sound.startCorridorDrone();
-    send({ type: 'walk', reducedMotion: window?.matchMedia('(prefers-reduced-motion: reduce)').matches ?? false, showSilhouette: silhouetteUnseen() });
+    if (directResume) {
+      sceneChanged = watchCorridorFrame(doc.querySelector('canvas'));
+      send({type:'resume'});
+      return;
+    }
+    send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
+    doc.removeEventListener('ba-flight-approach',approach);
+    doc.removeEventListener('ba-paper-landed', landed);
+    window?.cancelAnimationFrame(revealFrame);
     clearLoading();
     active = false;
-    resetHold();
+    menu?.dispose();
+    menu = undefined;
+    stopLine();
+    removeSkip?.();
     port.removeEventListener('message', receive);
     overlay.remove();
   };
+  const revealTable = () => {
+    revealFrame = 0;
+    sceneChanged = undefined;
+    if (!window || reducedMotion()) return detach();
+    const reveal = overlay.animate([{opacity:1},{opacity:0}],{duration:420,easing:'ease-in-out',fill:'forwards'});
+    void reveal.finished.then(detach,detach);
+  };
   const receive = ({ data }: MessageEvent) => {
+    if (directResume && overlay.dataset.phase === 'done' && isTableMessage(data) && 'event' in data) {
+      if (!window || !active) return;
+      const event = data.event;
+      if (event.type === 'checkpoint' && event.resumed && !revealFrame) {
+        const start = window.performance.now();
+        let next = start;
+        const check = (now: number) => {
+          // Keep the opaque layer up until the browser actually replaces the
+          // corridor. A suspended or unreadable canvas must not trap the player.
+          if (now >= next) {
+            if (sceneChanged?.() || now - start >= 5000) return revealTable();
+            next = now + 80;
+          }
+          revealFrame = window.requestAnimationFrame(check);
+        };
+        revealFrame = window.requestAnimationFrame(check);
+      }
+      if (event.type === 'state' && event.snapshot.phase === 'playerTurn' && revealFrame) {
+        window.cancelAnimationFrame(revealFrame);
+        revealTable();
+      }
+      return;
+    }
     if (data?.channel !== corridorChannel || !data.event) return;
     const event: CorridorEvent = data.event;
     if (event.type === 'line') {
-      subtitle.textContent = event.text ?? '';
-      // 对齐兼容层 `NarrativeOverlay` / `CorridorIntro` 的逐字提示音入口。
-      if (sound.isReady) sound.playTypeTick();
+      typeLine(event.text ?? '');
     }
     if (event.type === 'silhouette') {
       try { window?.sessionStorage.setItem(seenKey, '1'); } catch { /* The visual remains once per visit. */ }
     }
     if (event.type === 'audio' && sound.isReady) {
+      if (event.cue === 'rustle') sound.playCardSlide();
       if (event.cue === 'plate') sound.playPlateDrop();
       if (event.cue === 'door') {
         sound.playIntroDoor();
@@ -97,57 +194,81 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       if (event.cue === 'rush') sound.playRushScare();
     }
     if (event.type === 'rushCover') {
-      rushCovered = true;
+      rushCovered = event.opacity>=1;
       overlay.style.backgroundColor = `rgba(0,0,0,${event.opacity})`;
       return;
     }
     if (event.type !== 'phase') return;
     if(!overlay.dataset.phase){clearLoading();subtitle.textContent="";}
+    if(event.phase!=='walk') stopLine();
     overlay.dataset.phase = event.phase;
-    resetHold();
+    const skippable=event.phase==='walk'||event.phase==='contract';
+    if(skippable&&removeSkip)return;
+    if(event.phase==='ready' && menu)return;
+    menu?.dispose();
+    menu = undefined;
+    removeSkip?.();
+    removeSkip=undefined;
     controls.replaceChildren();
     if (event.phase === 'ready') {
-      button(script.cta, () => void walk(), 'inset:0;padding-top:70vh;text-shadow:0 2px 4px #000');
+      menu = mainMenu(controls, sound, checkpoint ? checkpoint.levelIndex + 1 : null, resume => void walk(resume));
     }
-    if (event.phase === 'walk') {
-      const skip = button('长按跳过行走', () => {}, 'right:2rem;bottom:2rem');
-      const startHold = () => {
-        resetHold();
-        hold=skip.animate([{boxShadow:'inset 0 -3px #edc688'},{boxShadow:'inset 0 -42px #edc68866'}],{duration:650,fill:'forwards'});
-        skipTimer = window?.setTimeout(() => send({ type: 'skip' }), 650); };
-      skip.addEventListener('pointerdown', startHold);
-      for (const eventName of ['pointerup', 'pointerleave', 'pointercancel', 'keyup', 'blur']) {
-        skip.addEventListener(eventName, resetHold);
-      }
-      skip.addEventListener('keydown', (event) => {
-        if ((event.key === 'Enter' || event.key === ' ') && !event.repeat) startHold();
-      });
+    if (skippable) {
+      removeSkip=holdToSkip(button('长按跳过',()=>{},''),()=>send({type:'skip'}));
     }
     if (event.phase === 'choose') {
-      const half = 'top:0;bottom:0;width:50%;padding-top:62vh;text-shadow:0 2px 4px #000;';
-      button(script.doorHints.hoverLeft, () => send({ type: 'door', side: 'L' }), half + 'left:0');
+      const door=(side:'L'|'R',label:string,enabled=true)=>{
+        const zone=button('',()=>send({type:'door',side}),
+          'top:0;bottom:0;width:50%;'+(side==='L'?'left':'right')+':0;cursor:'+(enabled?'pointer':'default'));
+        zone.setAttribute('aria-label',label);
+        zone.disabled=!enabled;
+      };
+      door('L',script.doorHints.hoverLeft);
       const right = checkpoint
         ? script.doorHints.hoverRightResume.replace('{n}', String(checkpoint.levelIndex + 1))
         : script.doorHints.hoverRightSealed;
-      button(right, () => send({ type: 'door', side: 'R' }), half + 'right:0').disabled = !checkpoint;
+      door('R',right,!!checkpoint);
+      const hint=doc.createElement('div');
+      hint.dataset.doorPrompt='';
+      hint.textContent='点击门进入';
+      hint.style.cssText='position:absolute;top:18%;inset-inline:0;text-align:center;pointer-events:none;color:#f1dfbf;font:clamp(16px,2.4vh,28px)/1.6 "Songti SC",SimSun,serif;letter-spacing:.34em;text-indent:.34em;text-shadow:0 1px 5px #0e0704,0 0 14px #120604,0 0 24px #421501';
+      controls.append(hint);
+      if(!reducedMotion())hint.animate([
+        {opacity:0,offset:0},{opacity:1,offset:.21},{opacity:1,offset:.59},
+        {opacity:0,offset:.87},{opacity:0,offset:1}
+      ],{duration:4800,iterations:Infinity,easing:'ease-in-out'});
     }
-    if (event.phase === 'black' && !rushCovered) {
-      overlay.animate([{ backgroundColor: '#0000' }, { backgroundColor: '#000' }], { duration: 500, fill: 'forwards' });
+    if (event.phase === 'black') {
+      const covered=()=>{
+        if (!active || overlay.dataset.phase!=='black') return;
+        overlay.style.backgroundColor='#000';
+        send({type:'covered'});
+      };
+      if(rushCovered) covered();
+      else {
+        const fade=overlay.animate([{ backgroundColor: overlay.style.backgroundColor || '#0000' }, { backgroundColor: '#000' }], { duration: 500, fill: 'forwards' });
+        void fade.finished.then(covered,covered);
+      }
     }
     if (event.phase === 'done') {
       if (sound.isReady) sound.stopCorridorDrone();
-      detach();
       if (event.side === 'R' && checkpoint) {
-        onEnter({ type: 'checkpoint', levelIndex: checkpoint.levelIndex, carryOver: checkpoint.carryOver });
+        if (directResume) {
+          overlay.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:120;background:#000';
+        }
+        onEnter({ type: 'checkpoint', ...checkpoint });
+        if (directResume) return;
       } else {
         writeCheckpoint(window, null);
         onEnter({ type: 'start' });
       }
+      // The next overlay is mounted synchronously before this one is removed.
+      detach();
     }
   };
   port.addEventListener('message', receive);
   root.append(overlay);
   port.start();
-  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null });
+  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion(), flying });
   return detach;
 }

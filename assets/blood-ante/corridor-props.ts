@@ -1,0 +1,143 @@
+import { paintContract } from './contract-paper.ts';
+import { contractMesh } from './table-voxel.ts';
+import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
+import type { EntityHandle, World } from '@forgeax/engine/ecs';
+import { Materials, PointLight, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
+import { Transform } from '@forgeax/engine/scene';
+import { createPlaneGeometry } from '@forgeax/engine/geometry';
+import { paintedTexture } from './table-buttons.ts';
+import { propKit } from './table-props.ts';
+import { playerBlocks, playerHand, rotation } from './player-hand.ts';
+import { burrows, type EntryFrame } from './corridor-gaze.ts';
+import { entrance } from './corridor-entrance.ts';
+
+type V = [number, number, number];
+export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHandle){
+  const kit=propKit(world,assets);
+  const block=playerBlocks(kit);
+  function show(h:EntityHandle,on:boolean){
+    world.set(h,Visibility,{state:on?VisibilityStateValue.inherited:VisibilityStateValue.hidden}).unwrap();
+  }
+  const sheet=kit.group(parent,{},true);
+  const porch=kit.group(parent,{},true);
+  const releaseEntrance=entrance(kit,assets,porch,block);
+  const porchLight=kit.light(porch,[-.28,2.35,3.14],0xffb461,0,3.5);
+  const hallLight=kit.light(porch,[.1,2.31,1.32],0xff983e,0,3.25);
+  let atEntrance=false;
+  const hand=kit.group(sheet,{},true);
+  const arm=kit.group(parent,{},true);
+  const light=kit.light(parent,[.68,1.93,-.62],0xffcc92,1.08,1.86);
+  const floorPool=kit.light(parent,[.39,.97,-3.22],0xffb875,1.35,2.1);
+  const edges:Array<[number,number]>=[];
+  const map=paintedTexture(assets,512,384,c=>{
+    c.save();c.beginPath();c.rect(0,0,256,384);c.clip();
+    paintContract(c,false,false,edges);
+    c.restore();c.translate(256,0);
+    c.beginPath();c.rect(0,0,256,384);c.clip();
+    paintContract(c,true,false,[]);
+  });
+  const ink=kit.material(Materials.standard({baseColor:[.76,.72,.66,1],baseColorTexture:map,
+    metallic:0,roughness:1,emissive:[1,.95,.89],emissiveTexture:map,emissiveIntensity:.53}));
+  kit.spawn(sheet,kit.mesh(contractMesh(edges).unwrap()),ink,{});
+  const thumb=playerHand(kit,block,hand);
+  block(arm,0x573021,[0,0,.5],[.126,.129,1]);
+  block(arm,0x80472b,[0,.05,.52],[.115,.034,.93]);
+  block(arm,0x3c2119,[0,0,.068],[.14,.137,.14]);
+  block(arm,0x996243,[0,.058,.103],[.126,.028,.034]);
+  // The missing pieces are cut directly out of both Dado meshes in the GLB.
+  // Keep the occluder behind the board; only splinters lie on the floor.
+  for(const z of [burrows.menu,burrows.walk])for(const side of [-1,1]){
+    const sign=z===burrows.menu?side:-side;
+    block(parent,0x040201,[side*(burrows.back+.021),.118,z],[.042,.236,.48]);
+    block(parent,0x0b0603,[side*1.257,.003,z],[.14,.005,.318]);
+    block(parent,0x915c35,[side*1.166,.011,z-.15*sign],[.071,.013,.017],rotation(0,sign*.55));
+    block(parent,0x724324,[side*1.108,.008,z+.117*sign],[.041,.009,.022],rotation(0,-sign*.42));
+    block(parent,0x774627,[side*1.215,.127,z+.14*sign],[.032,.037,.011],rotation(.24*sign));
+  }
+  // A soft pool of dusty light just inside the open doorway, behind the figure.
+  const haze=paintedTexture(assets,192,384,c=>{
+    const g=c.createRadialGradient(94,149,9,94,149,224);
+    g.addColorStop(0,'#e2b78a');g.addColorStop(.38,'#a57754');
+    g.addColorStop(.74,'#4e3428');g.addColorStop(1,'#0c0907');
+    c.fillStyle=g;c.fillRect(0,0,192,384);
+    for(let i=0;i<24;i++){
+      c.fillStyle='rgba(22,12,9,'+(.03+.09*Math.sin(i*4.77)**2)+')';
+      c.fillRect(i*8,0,8,384);
+    }
+  });
+  const afterglow=kit.material(Materials.standard({baseColor:[.33,.29,.26,1],baseColorTexture:haze,
+    metallic:0,roughness:1,emissive:[1,.94,.87],emissiveTexture:haze,emissiveIntensity:.48}));
+  const doorway=kit.group(parent,{pos:[-.85,1.08,-13.81]},true);
+  kit.spawn(doorway,kit.mesh(createPlaneGeometry(.94,2.16).unwrap()),afterglow,{});
+  let lastGlow=0;
+  const rat=kit.group(parent,{},true);
+  const fur=0x917463, ear=0xc28272;
+  const torso=kit.group(rat,{});
+  block(torso,fur,[0,.081,0],[.215,.105,.112]);
+  block(torso,0xae9076,[-.025,.138,0],[.139,.035,.096]);
+  block(torso,0x705543,[-.108,.066,0],[.058,.064,.082]);
+  const head=kit.group(torso,{pos:[.117,.089,0]});
+  block(head,0xa88973,[0,0,0],[.093,.082,.086]);
+  block(head,0xae8674,[.065,-.013,0],[.058,.048,.057]);
+  block(head,0x241e1b,[.101,-.008,0],[.019,.02,.021]);
+  const legs:EntityHandle[]=[];
+  for(const s of [-1,1]){
+    block(head,ear,[-.014,.042,.036*s],[.041,.051,.022]);
+    block(head,0x0d0a08,[.033,.011,s*.044],[.019,.019,.012]);
+    block(head,0xffdca2,[.038,.016,s*.051],[.007,.007,.004]);
+    for(const k of [-1,1]){
+      const foot=kit.group(rat,{pos:[k*.08,.05,s*.041]});legs.push(foot);
+      block(foot,fur,[0,-.021,0],[.024,.047,.022]);
+      block(foot,ear,[.013,-.04,0],[.055,.016,.02]);
+    }
+  }
+  const tail:EntityHandle[]=[];
+  for(let j=0;j<10;j++){
+    const seg=kit.group(tail.at(-1)??rat,{pos:j?[-.03,0,0]:[-.118,.038,0]});tail.push(seg);
+    block(seg,ear,[-.015,0,0],[.032,.018-j*.0013,.018-j*.0013]);
+  }
+  block(rat,0x100b08,[0,.004,0],[.283,.003,.121]);
+  let asleep=false;
+  return {
+    update(f:EntryFrame|null,glow:number){
+      if(glow!==lastGlow){
+        show(doorway,glow>0);
+        assets.update(afterglow,{values:{emissiveIntensity:.05+glow*.78}}).unwrap();
+        lastGlow=glow;
+      }
+      if(!f&&asleep)return;
+      asleep=!f;
+      if(atEntrance!==!!f?.approaching){
+        atEntrance=!!f?.approaching;
+        show(porch,atEntrance);
+        world.set(porchLight,PointLight,{intensity:atEntrance?5.6:0}).unwrap();
+      }
+      world.set(hallLight,PointLight,{intensity:f?.entryLight??0}).unwrap();
+      show(sheet,!!f?.paper);show(hand,!!f?.hand);show(arm,!!f?.hand);show(rat,!!f?.rat);
+      world.set(floorPool,PointLight,{intensity:1.35*(f?.warmth??0)}).unwrap();
+      world.set(light,PointLight,{intensity:1.08*(f?.warmth??0)}).unwrap();
+      if(!f)return;
+      if(f.paper){
+        const {center,pitch,yaw,roll,grip,wrist,close}=f.paper;
+        world.set(sheet,Transform,{pos:center,quat:rotation(pitch,yaw,roll)}).unwrap();
+        if(f.hand){
+          world.set(hand,Transform,{pos:grip}).unwrap();
+          world.set(thumb,Transform,{quat:rotation(.32*(1-close),-.44*(1-close),.16*(1-close))}).unwrap();
+          const elbow:V=[f.eye[0]-.21,f.eye[1]-.54,f.eye[2]+.041];
+          const dx=elbow[0]-wrist[0],dy=elbow[1]-wrist[1],dz=elbow[2]-wrist[2];
+          const length=Math.hypot(dx,dy,dz);
+          world.set(arm,Transform,{pos:wrist,scale:[1,1,length],quat:rotation(-Math.asin(dy/length),Math.atan2(dx,dz))}).unwrap();
+        }
+      }
+      if(f.rat){
+        const {pos,cycle,move,dir,duck}=f.rat;
+        world.set(rat,Transform,{pos,quat:rotation(0,dir>0?0:Math.PI),scale:[1.15,1.15-.25*duck,1.15]}).unwrap();
+        world.set(torso,Transform,{pos:[0,.015*move*Math.abs(Math.sin(cycle)),0],quat:rotation(0,0,.09*move*Math.cos(cycle))}).unwrap();
+        world.set(head,Transform,{quat:rotation(0,.27*Math.sin(cycle*.61)*(1-duck),.09*Math.sin(cycle)-.17*duck)}).unwrap();
+        legs.forEach((leg,i)=>world.set(leg,Transform,{quat:rotation(0,0,(i===1||i===2?1:-1)*.84*move*Math.sin(cycle))}).unwrap());
+        tail.forEach((seg,i)=>world.set(seg,Transform,{quat:rotation(0,(.18*Math.sin(cycle*.34-i*.53)+.045)*(1-duck),i===0?.37:i<=4?-.092:0)}).unwrap());
+      }
+    },
+    dispose(){kit.dispose();releaseEntrance();assets.release(map).unwrap();assets.release(haze).unwrap()}
+  };
+}
