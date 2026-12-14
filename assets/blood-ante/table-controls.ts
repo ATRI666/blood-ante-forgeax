@@ -954,6 +954,8 @@ export function attachTableControls(
           // cueSupplyTrayRise），不在引擎事件当帧抢跑。
           if (audio.isReady && data.cue === 'bulletTrayReveal') audio.playBulletTrayReveal();
           else if (audio.isReady && data.cue === 'supplyTrayRise') audio.playSupplyTrayRise();
+          else if (audio.isReady && data.cue === 'bossBreath') audio.playHeartbeat(54);
+          else if (audio.isReady && data.cue === 'stitch') audio.playClickEmpty();
           break;
         // 叙事导演画面：覆盖层 / 字幕 / 跳过按钮都跟着场景时钟走（renderNarrative 内部自行重绘面板）
         case 'narrative':
