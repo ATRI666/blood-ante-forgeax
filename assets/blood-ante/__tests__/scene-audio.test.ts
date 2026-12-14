@@ -1,0 +1,106 @@
+import { expect, it, vi } from 'vitest';
+import { SoundEngine } from '../original/audio/SoundEngine.ts';
+import { readSettings, tableAudio } from '../scene-audio.ts';
+import { attachCorridorControls } from '../corridor-controls.ts';
+import { corridorChannel } from '../corridor-motion.ts';
+import { mainMenu } from '../main-menu.ts';
+
+vi.mock('../main-menu.ts', () => ({ mainMenu: vi.fn(() => ({ fade: async () => {}, dispose() {} })) }));
+
+it('只对没有有效音量记录的玩家使用 85%，保留零音量、静音和画质', () => {
+  const read = (raw: string | null) => readSettings({ localStorage: { getItem: () => raw } });
+  expect(new SoundEngine().masterVolume).toBe(.85);
+  for (const raw of [null, 'null', 'bad', '{}', '{"volume":2}', '{"volume":"0"}']) {
+    expect(read(raw).volume).toBe(.85);
+  }
+  expect(read('{"volume":0}').volume).toBe(0);
+  expect(read('{"volume":0.9,"muted":true,"quality":"low"}')).toEqual({ volume: .9, muted: true, quality: 'low' });
+});
+
+const playing = { started: true, phase: 'bossTurn', paused: false } as const;
+const paused = { ...playing, paused: true };
+function fixture() {
+  const sound = { suspend: vi.fn(), resume: vi.fn() };
+  const pause = vi.fn();
+  return { sound, pause, sync: tableAudio(sound, pause) };
+}
+
+it('快速切回时等引擎确认暂停，直到玩家继续才恢复，重复状态不会重复请求', () => {
+  const { sound, pause, sync } = fixture();
+  sync(playing, true, false);
+  sync(playing, true, false);
+  sync(playing, false, false);
+  sync(paused, false, false);
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(sound.suspend).toHaveBeenCalledTimes(1);
+  expect(sound.resume).not.toHaveBeenCalled();
+  sync(playing, false, false);
+  expect(sound.resume).toHaveBeenCalledTimes(1);
+});
+
+it('手动暂停时切回仍然无声，打开手册能翻页，关掉后保持暂停', () => {
+  const { sound, pause, sync } = fixture();
+  sync(paused, false, false);
+  sync(paused, true, false);
+  sync(paused, false, false);
+  expect(sound.resume).not.toHaveBeenCalled();
+  sync(paused, false, true);
+  expect(sound.resume).toHaveBeenCalledTimes(1);
+  sync(paused, false, false);
+  expect(sound.suspend).toHaveBeenCalledTimes(2);
+  expect(pause).not.toHaveBeenCalled();
+});
+
+it('剧情暂停引擎不影响前台声音，后台仍然挂起，试局和终局不发送正式局暂停', () => {
+  const { sound, pause, sync } = fixture();
+  sync(paused, false, true);
+  expect(sound.suspend).not.toHaveBeenCalled();
+  sync(paused, true, true);
+  sync(paused, false, true);
+  expect(sound.suspend).toHaveBeenCalledTimes(1);
+  expect(sound.resume).toHaveBeenCalledTimes(2);
+  sync(playing, true, true);
+  sync({ ...playing, trial: 'lesson' }, true, false);
+  sync({ ...playing, phase: 'victory' }, true, false);
+  sync({ ...playing, phase: 'gameOver' }, true, false);
+  sync({ ...playing, started: false }, true, false);
+  expect(pause).not.toHaveBeenCalled();
+});
+
+it('从菜单出发才叠加环境声，选门阶段响应后台切换，入桌只淡出走廊低鸣', async () => {
+  const doc = Object.assign(new EventTarget(), {
+    defaultView: null, hidden: false, documentElement: { hasAttribute: () => false },
+    createElement: () => ({
+      style: {}, dataset: {}, setAttribute() {}, append() {}, replaceChildren() {}, remove() {},
+      addEventListener() {}, animate() {},
+    }),
+  });
+  const root = { ownerDocument: doc, append() {} } as unknown as HTMLElement;
+  const port = Object.assign(new EventTarget(), { postMessage() {}, start() {} });
+  const phase = (name: string) => port.dispatchEvent(new MessageEvent('message', {
+    data: { channel: corridorChannel, event: { type: 'phase', phase: name, side: 'L' } },
+  }));
+  const sound = {
+    isReady: true, unlock: async () => {}, startAmbient: vi.fn(), startCorridorDrone: vi.fn(),
+    stopCorridorDrone: vi.fn(), suspend: vi.fn(), resume: vi.fn(),
+  };
+  const prepare = vi.fn(async () => {});
+  const enter = vi.fn();
+  attachCorridorControls(root, port as unknown as MessagePort, sound as unknown as SoundEngine, prepare, enter);
+  phase('ready');
+  expect(sound.startAmbient).not.toHaveBeenCalled();
+  vi.mocked(mainMenu).mock.calls.at(-1)![3](false);
+  await vi.waitFor(() => expect(prepare).toHaveBeenCalledOnce());
+  expect(sound.startAmbient).toHaveBeenCalledOnce();
+  expect(sound.startCorridorDrone).toHaveBeenCalledOnce();
+  phase('choose');
+  const hide = (value: boolean) => { doc.hidden = value; doc.dispatchEvent(new Event('visibilitychange')); };
+  hide(true);
+  hide(false);
+  phase('done');
+  expect(sound.stopCorridorDrone).toHaveBeenCalledWith(.4);
+  expect(enter).toHaveBeenCalledWith({ type: 'start' });
+  hide(true);
+  expect(sound.suspend).toHaveBeenCalledOnce();
+  expect(sound.resume).toHaveBeenCalledOnce();
+});

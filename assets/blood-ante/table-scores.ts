@@ -42,6 +42,7 @@ function paintScore(
     hidden: boolean
     stayed: boolean
     target: number
+    flashTarget?: boolean
     perfect: boolean
     dealt: boolean
   },
@@ -154,8 +155,10 @@ function paintScore(
     ctx.fillText('+ ?', qX, 110)
   }
   ctx.strokeText(suffixText, suffixX, 110)
-  ctx.fillStyle = dim
+  ctx.fillStyle = info.flashTarget ? '#ff4937' : dim
+  if (info.flashTarget) { ctx.shadowColor = '#ed2c16'; ctx.shadowBlur = 15 }
   ctx.fillText(suffixText, suffixX, 110)
+  ctx.shadowBlur = 0
 
   // 爆牌：数字上一道划叉，不用读字也能认出
   if (info.busted) {
@@ -215,12 +218,18 @@ export function tableScores(world: World, assets: AssetRegistry, parent: EntityH
     const mesh = kit.spawn(parent,plane,material,{
       pos:[pos.x,SCORE_PLATE_Y+lift,pos.y], quat:flatRotation(-Math.PI/2+tilt,yaw), scale:[scale,depth,1]
     });
-    return {actor,texture,mesh,ctx,scale,depth,key:'empty',elapsed:0.45};
+    const draw = (info: Parameters<typeof paintScore>[2]) => {
+      paintScore(actor,ctx,info);
+      assets.writeRange(texture,{origin:{x:0,y:0},size:{width:640,height:220},
+        data:new Uint8Array(ctx.getImageData(0,0,640,220).data.buffer)}).unwrap();
+    };
+    return {actor,texture,mesh,draw,scale,depth,key:'empty',elapsed:0.45,
+      target:21, restore:undefined as (()=>void)|undefined};
   });
 
   function sync(snapshot: GameSnapshot) {
     for (const plate of plates) {
-      const {actor,ctx} = plate;
+      const {actor} = plate;
       const view = actor === 'player' ? snapshot.player : snapshot.boss
       // 玩家暗牌点数已刻在牌背，直接显示真实总分；Boss 仍只计可见牌
       const shown = actor === 'player'
@@ -232,8 +241,10 @@ export function tableScores(world: World, assets: AssetRegistry, parent: EntityH
         ? `${shown.total}|${shown.busted}|${view.stayed}|${hidden}|${snapshot.roundTarget}|${snapshot.lastPerfectWin}`
         : 'empty'
       if (key === plate.key) continue
-      plate.key = key
-      paintScore(actor, ctx, {
+      const changed = dealt && plate.key !== 'empty' && plate.target !== snapshot.roundTarget;
+      plate.key = key;
+      plate.target = snapshot.roundTarget;
+      const info = {
         total: shown.total,
         busted: shown.busted,
         hidden,
@@ -241,9 +252,9 @@ export function tableScores(world: World, assets: AssetRegistry, parent: EntityH
         target: snapshot.roundTarget,
         perfect: actor === 'player' && snapshot.lastPerfectWin,
         dealt,
-      })
-      assets.writeRange(plate.texture,{origin:{x:0,y:0},size:{width:640,height:220},
-        data:new Uint8Array(ctx.getImageData(0,0,640,220).data.buffer)}).unwrap();
+      };
+      plate.draw({...info,flashTarget:changed});
+      plate.restore = changed ? () => plate.draw(info) : undefined;
       if (dealt) plate.elapsed = 0;
     }
   }
@@ -251,11 +262,12 @@ export function tableScores(world: World, assets: AssetRegistry, parent: EntityH
     for (const p of plates) {
       if (p.elapsed >= .45) continue;
       p.elapsed = Math.min(.45,p.elapsed+delta);
-      const k = 1 + Math.sin(p.elapsed/.45*Math.PI)*.05;
+      const k = 1 + Math.sin(p.elapsed/.45*Math.PI)*(p.restore ? .18 : .05);
+      if (p.elapsed >= .45 && p.restore) { p.restore(); p.restore = undefined; }
       world.set(p.mesh,Transform,{scale:[p.scale*k,p.depth*k,1]}).unwrap();
     }
   }
-  return {sync,update,dispose(){
+  return {sync,update,get busy() { return plates.some(p=>p.elapsed < .45); },dispose(){
     kit.dispose();
     for (const p of plates) assets.release(p.texture).unwrap();
   }};

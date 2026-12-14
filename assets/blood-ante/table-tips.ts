@@ -1,4 +1,4 @@
-import { ITEM_CATALOG, TRUMP_CATALOG, type GameEvent } from './original/game/GameEngine.ts';
+import { TRUMP_CATALOG, type GameEvent } from './original/game/GameEngine.ts';
 
 const key = 'blood-ante.tutorial.v1';
 export function tutorialHistory(win: Window | null) {
@@ -17,17 +17,10 @@ export function tutorialHistory(win: Window | null) {
   };
 }
 
-// Inventory changes are shown on the table. Only explicit actions need a readout.
+// The item animation and history already present the result of a successful use.
 export function tableNotice(event: GameEvent): string | undefined {
   switch (event.type) {
     case 'notice': return event.message;
-    case 'itemUsed':
-      if (event.actor === 'player' && event.item !== 'magnifier')
-        return ITEM_CATALOG[event.item].name + ' · ' + event.detail;
-      break;
-    case 'chamberRevealed':
-      if (event.actor === 'player') return event.chamber === 'live' ? '下一发 · 实弹' : '下一发 · 空膛';
-      break;
     case 'trumpPlayed':
       if (event.actor === 'player' && event.trump !== 'happiness')
         return TRUMP_CATALOG[event.trump].name + ' · ' + event.detail;

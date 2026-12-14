@@ -127,7 +127,16 @@ export function tableHitFeedback(
     const position = new Float32Array(count * 3);
     const uv = new Float32Array(count * 2);
     for(let i=0;i<points;i++) uv.set(corners,i*12);
-    const attributes = { position, uv };
+    // The unlit forward pass still uses the common triangle vertex layout.
+    // Only positions change as the sprites billboard toward the camera.
+    const normal = new Float32Array(count * 3);
+    const tangent = new Float32Array(count * 4);
+    for (let i=0;i<count;i++) {
+      normal[i*3+2]=1;
+      tangent[i*4]=1;
+      tangent[i*4+3]=1;
+    }
+    const attributes = { position, uv, normal, tangent };
     const packed = packInterleavedVertexAttributes(attributes, count);
     if (!packed.ok) throw new Error('Blood burst vertices are rejected: ' + packed.error.message);
     const handle = assets.create({

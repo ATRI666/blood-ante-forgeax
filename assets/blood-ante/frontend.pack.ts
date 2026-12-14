@@ -1,3 +1,5 @@
+import { attachLandscapeHint } from './landscape.ts';
+import { readSettings } from './scene-audio.ts';
 import type {} from '@forgeax/engine/app';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import type { Plugin } from '@forgeax/engine/plugin';
@@ -19,12 +21,10 @@ export const frontend: Plugin = {
     host.setPointerLockAllowed?.(false);
 
     ctx.effect(function* () {
-      const audio = new SoundEngine();
+      yield attachLandscapeHint(root, host.controlMode);
+      const { muted, volume } = readSettings(root.ownerDocument.defaultView);
+      const audio = new SoundEngine({ masterVolume: muted ? 0 : volume });
       yield () => audio.dispose();
-      try {
-        const prefs=JSON.parse(localStorage.getItem('blood-ante.settings.v1')??'{}');
-        audio.setMasterVolume(prefs.muted===true?0:typeof prefs.volume==='number'&&prefs.volume>=0&&prefs.volume<=1?prefs.volume:.9);
-      } catch { audio.setMasterVolume(.9); }
       const recordings = connectRecordedAudio(port, audio);
       yield recordings.dispose;
       // Only the local acceptance server opts into reproducible gameplay.

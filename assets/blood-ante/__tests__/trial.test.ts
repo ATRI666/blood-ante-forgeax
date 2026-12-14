@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameEvent, GameSnapshot } from '../original/game/GameEngine.ts';
+import { ITEM_IDS, type GameEvent, type GameSnapshot } from '../original/game/GameEngine.ts';
 import { createTableSession, type TableGates, type TableMessage } from '../table-session.ts';
 import { trialRewardCue, trialStep } from '../trial.ts';
 import { trialDialogue } from '../trial-dialogue.ts';
@@ -364,11 +364,16 @@ describe('血契试局', () => {
     expect(tableNotice({type:'notice',message:'动作还没结束。'})).toBe('动作还没结束。');
     dispose();
   });
-  it('waits for the private magnifier reveal and never shows a boss reading', () => {
+  it.each(ITEM_IDS)('keeps successful %s use out of the bottom notice for both actors', item => {
+    for (const actor of ['player', 'boss'] as const) {
+      expect(tableNotice({type:'itemUsed',actor,item,detail:'道具效果'})).toBeUndefined();
+    }
+  });
+  it('keeps magnifier readings on the lens without a bottom notice', () => {
     expect(tableNotice({type:'itemUsed',actor:'player',item:'magnifier',detail:'窥见实弹。'})).toBeUndefined();
     for (const chamber of ['blank','live'] as const) {
       expect(tableNotice({type:'chamberRevealed',actor:'boss',chamber})).toBeUndefined();
-      expect(tableNotice({type:'chamberRevealed',actor:'player',chamber})).toContain(chamber === 'live' ? '实弹' : '空膛');
+      expect(tableNotice({type:'chamberRevealed',actor:'player',chamber})).toBeUndefined();
     }
   });
   it('remembers completion, supports reset and tolerates blocked storage', () => {

@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  BOSS_TRUMP_INTERVAL_MS,
   GameEngine,
   ITEM_IDS,
   LEVELS,
@@ -109,6 +108,7 @@ describe('严格交替回合', () => {
     await toPlayerTurn(engine)
     probe.player.hand = hand(3, 4)
     probe.boss.hand = hand(6, 5)
+    probe.boss.trumps = []
     expect(engine.hit()).toBe(true)
     expect(engine.getSnapshot().phase).toBe('bossTurn')
     await settleUntil(() => engine.getSnapshot().phase === 'playerTurn')
@@ -163,6 +163,7 @@ describe('严格交替回合', () => {
     await toPlayerTurn(engine)
     probe.player.hand = hand(10, 4)
     probe.boss.hand = hand(6, 5)
+    probe.boss.trumps = []
     expect(engine.stand()).toBe(true)
     expect(engine.getSnapshot().player.stayed).toBe(true)
     await settleUntil(() => engine.getSnapshot().phase === 'playerTurn')
@@ -239,28 +240,64 @@ describe('严格交替回合', () => {
     expect(probe.standPassDirty).toBe(true)
   })
 
-  it('Boss 同一回合可连续使用多张王牌', async () => {
-    const { engine, probe } = newEngine({ thinkDelayMs: 0 })
+  it('Boss 连续亮牌逐张等待确认，确认前不消耗卡牌、改分或行动', async () => {
+    let finish!: () => void
+    const { engine, probe } = newEngine({
+      bossTrumpPresentation: () => new Promise<void>(resolve => { finish = resolve }),
+    })
     await toPlayerTurn(engine)
     const played: string[] = []
-    engine.subscribe((event) => {
+    engine.subscribe(event => {
       if (event.type === 'trumpPlayed' && event.actor === 'boss') played.push(event.trump)
     })
-    probe.phase = 'bossTurn'
     probe.boss.hand = hand(10, 10, 5)
     probe.player.hand = hand(10, 5)
     probe.boss.trumps = ['return', 'happiness']
     probe.player.trumps = []
     probe.trumpPool = ['remove']
-    void probe.runBossTurn(probe.generation)
-    await vi.advanceTimersByTimeAsync(BOSS_TRUMP_INTERVAL_MS - 1)
-    expect(played).toEqual(['return'])
+    engine.stand()
+    await vi.advanceTimersByTimeAsync(60000)
+    const first = engine.getSnapshot().bossTrump!
+    expect(first.trump).toBe('return')
+    expect(played).toEqual([])
+    expect(probe.boss.hand.total).toBe(25)
+    expect(probe.boss.trumps).toEqual(['return', 'happiness'])
     engine.pause()
-    await vi.advanceTimersByTimeAsync(5000)
-    expect(played).toEqual(['return'])
+    expect(engine.confirmBossTrump(first.id)).toBe(false)
     engine.resume()
-    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.confirmBossTrump(first.id)).toBe(true)
+    expect(engine.confirmBossTrump(first.id)).toBe(false)
+    await vi.advanceTimersByTimeAsync(60000)
+    expect(probe.boss.hand.total).toBe(20)
+    expect(played).toEqual(['return'])
+    expect(engine.getSnapshot().bossTrump).toBeUndefined()
+    finish()
+    await vi.advanceTimersByTimeAsync(60000)
+    const second = engine.getSnapshot().bossTrump!
+    expect(second.trump).toBe('happiness')
+    expect(engine.confirmBossTrump(first.id)).toBe(false)
+    expect(played).toEqual(['return'])
+    expect(engine.confirmBossTrump(second.id)).toBe(true)
+    await vi.advanceTimersByTimeAsync(0)
     expect(played).toEqual(['return', 'happiness'])
+    finish()
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(engine.getSnapshot().inputLocked).toBe(false)
+    expect(engine.getSnapshot().phase).toBe('playerTurn')
+  })
+
+  it('重开牌局后，旧亮牌的确认不能影响新局', async () => {
+    const {engine, probe} = newEngine()
+    await toPlayerTurn(engine)
+    probe.boss.trumps = ['happiness']
+    engine.stand()
+    await vi.advanceTimersByTimeAsync(1000)
+    const old = engine.getSnapshot().bossTrump!
+    engine.restart()
+    await vi.advanceTimersByTimeAsync(4000)
+    expect(engine.confirmBossTrump(old.id)).toBe(false)
+    expect(engine.getSnapshot().bossTrump).toBeUndefined()
+    expect(engine.getSnapshot().phase).toBe('playerTurn')
   })
 
   it('玩家先按要牌键再发牌，等待期间拒绝重复输入', async () => {

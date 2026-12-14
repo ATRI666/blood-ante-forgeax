@@ -1,3 +1,5 @@
+import { sawTiming } from './saw-motion.ts';
+import { magnifierTiming } from './magnifier-motion.ts';
 import type { ActionVisualId } from './original/game/GameEngine.ts'
 
 export type ItemActionTiming = { start: number; contact: number; commit: number; end: number; release: number }
@@ -9,7 +11,7 @@ export interface ItemActionSpec {
   readonly timings: ItemActionTiming
   readonly propScale: number
   readonly target: Vec3Tuple
-  readonly hero?: 'cutter' | 'saw' | 'paper' | 'strip'
+  readonly hero?: 'cutter' | 'paper' | 'strip'
   readonly focusOffset: Vec3Tuple
   readonly grip: { readonly offset: Vec3Tuple; readonly local?: boolean }
   readonly support: { readonly offset: Vec3Tuple; readonly from: 'target' | 'tool' | 'paper' | 'strip'; readonly local?: boolean }
@@ -51,7 +53,7 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
     },
   ),
   magnifier: spec(
-    { start: 0.6, contact: 0.9, commit: 1, end: 3.2, release: 2.8 },
+    magnifierTiming,
     {
       target: [0.06, 0.43, -0.24],
       grip: { offset: [0, 0.01, -0.19], local: true },
@@ -61,18 +63,7 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
       sound: 'glass',
     },
   ),
-  saw: spec(
-    { start: 0.7, contact: 0.9, commit: 2.6, end: 3.4, release: 3 },
-    {
-      target: [0.02, 0.38, -0.24],
-      hero: 'saw',
-      grip: { offset: [0.17, 0.005, 0.035] },
-      support: { offset: [-0.17, -0.075, 0.015], from: 'target' },
-      leftRotation: [0.15, -0.3, Math.PI * 0.48],
-      rightRotation: [0, -0.15, -0.12],
-      leftGrip: 0.48,
-    },
-  ),
+  saw: spec(sawTiming, { sound: 'metal' }),
   hammer: spec(
     { start: 0.7, contact: 1.35, commit: 1.4, end: 2.6, release: 2.2 },
     {

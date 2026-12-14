@@ -210,7 +210,7 @@ export function itemSlotPosition(actor: ActorId, index: number): Vector {
 }
 
 /** 实体相对 `root`（含 `root` 自身的局部变换）的矩阵；不依赖 `GlobalTransform` 的传播时机。 */
-function matrixTo(world: World, entity: EntityHandle, root: EntityHandle) {
+export function matrixTo(world: World, entity: EntityHandle, root: EntityHandle) {
   const chain: EntityHandle[] = [];
   let current: EntityHandle = entity;
   for (let depth = 0; depth < 64; depth += 1) {
@@ -416,7 +416,7 @@ export function tableItemGrid(
   parent: EntityHandle,
   instantiate?: ItemModelInstantiate,
   handMotion?:(item:ItemId,pos:Vector,t:number,tilt:number)=>void,
-  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number)=>void,
+  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number,reading:Chamber|null)=>void,
 ) {
   const kit = propKit(world, assets);
   type Slot = { readonly actor: ActorId; readonly index: number };
@@ -513,7 +513,9 @@ export function tableItemGrid(
         }
         return entry;
       };
-      const source=take(actor,item);
+      const source=take(actor,item) ?? ((item==='magnifier'||item==='saw'||item==='sedative') && instantiate && onUse
+        ? {model:spawnItemModel(world,assets,instantiate,item,actor,itemRoot),base:itemSlotPosition(actor,0)}
+        : undefined);
       const other=actor==='player'?'boss':'player';
       const stolen=item==='gloves' ? removedItem([...entries.values()].filter(e=>e.actor===other).map(e=>e.item),state[other].items) : undefined;
       const victim=stolen ? take(other,stolen) : undefined;
@@ -522,7 +524,8 @@ export function tableItemGrid(
       if(source){
         const from=source.base;
         source.model.detach();
-        onUse?.(actor,item,source.model.group,from,state.round,state.levelIndex);
+        onUse?.(actor,item,source.model.group,from,state.round,state.levelIndex,
+          actor==='player' && item==='magnifier' ? state.cylinder.revealed : null);
       }
     },
     /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
@@ -748,7 +751,7 @@ interface Bullet {
 }
 
 /** 子弹托盘：重装时下沉、弹壳逐颗升起、升回桌面打亮、停留后收盘。 */
-export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle, camera: EntityHandle) {
+export function tableBulletTray(world: World, assets: AssetRegistry, parent: EntityHandle) {
   const kit = propKit(world, assets);
   const root = kit.group(parent, {
     pos: [BULLET_TRAY.centerX, TABLE_TOP + 0.002, BULLET_TRAY.centerZ],
@@ -807,23 +810,6 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
   kit.spawn(lift, plateMesh, plateMat, { pos: [0, 0.012, 0] });
 
   const ringQuat = asQuat(quat.fromEuler(quat.create(), Math.PI / 2, 0, 0, 'YXZ'));
-  // Mount the reading in front of the camera so the table cannot occlude it.
-  // The lens and tray share the same shell geometry and red/blue convention.
-  const lens = kit.group(camera, { pos: [0, 0, -.86] }, true);
-  kit.spawn(lens, kit.mesh(createCylinderGeometry(.139, .139, .012, 32).unwrap()),
-    panelMat, { quat: ringQuat });
-  kit.spawn(lens, kit.mesh(createTorusGeometry(.138, .007, 8, 32).unwrap()), rimMat, {});
-  const sample = kit.group(lens, { pos: [-.022, -.084, .061],
-    quat: asQuat(quat.fromEuler(quat.create(), .12, 0, -.26, 'YXZ')) });
-  const reading = (color: number) => kit.material(Materials.standard({
-    baseColor: [...linearColor(color), 1], metallic: .35, roughness: .42,
-    emissive: linearColor(color), emissiveIntensity: .85,
-  }));
-  const red = reading(0xe03a28), blue = reading(0x348ddb);
-  const sampleShell = kit.spawn(sample, bodyMesh, red, { pos: [0, .075, 0] });
-  const sampleTip = kit.spawn(sample, tipMesh, red, { pos: [0, .147, 0], scale: [1, .65, 1] });
-  kit.spawn(sample, baseMesh, rimMat, { pos: [0, .012, 0] });
-  let displayed: Chamber | null = null;
   const bullets: Bullet[] = [];
   for (let index = 0; index < BULLET_TRAY.columns * BULLET_TRAY.rows; index += 1) {
     const column = index % BULLET_TRAY.columns;
@@ -869,16 +855,6 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
 
   return {
     holdSeconds,
-    showReading(chamber: Chamber | null) {
-      if (displayed === chamber) return;
-      displayed = chamber;
-      if (chamber) {
-        const mat = chamber === 'live' ? red : blue;
-        world.set(sampleShell, MeshRenderer, { materials: [mat] }).unwrap();
-        world.set(sampleTip, MeshRenderer, { materials: [mat] }).unwrap();
-      }
-      world.set(lens, Visibility, { state: chamber ? VisibilityStateValue.inherited : VisibilityStateValue.hidden }).unwrap();
-    },
     get active() {
       return active;
     },

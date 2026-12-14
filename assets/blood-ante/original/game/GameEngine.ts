@@ -1,7 +1,5 @@
 import gameData from '../data/game.json'
 
-export const BOSS_TRUMP_INTERVAL_MS = 2400
-
 export type ActorId = 'player' | 'boss'
 
 export type Phase =
@@ -167,7 +165,13 @@ export interface CylinderView {
   readonly revealed: Chamber | null
 }
 
+export interface BossTrumpReveal {
+  readonly id: number
+  readonly trump: TrumpId
+}
+
 export interface GameSnapshot {
+  readonly bossTrump?: BossTrumpReveal
   /** Only set by the disposable opening lesson. */
   readonly trial?: 'lesson' | 'confirm'
   readonly phase: Phase
@@ -270,6 +274,8 @@ export type GameEventListener = (event: GameEvent, snapshot: GameSnapshot) => vo
 export type RandomSource = () => number
 
 export interface GameEngineOptions {
+  /** The table resolves this after the visible effects of a confirmed card finish. */
+  readonly bossTrumpPresentation?: () => Promise<void>
   readonly trial?: boolean
   readonly rng?: RandomSource
   readonly levels?: readonly LevelConfig[]
@@ -538,6 +544,9 @@ function actorLabel(id: ActorId): string {
  * No DOM, Three.js or audio dependencies: the host wires sounds off `GameEvent`s.
  */
 export class GameEngine {
+  private readonly bossTrumpPresentation?: () => Promise<void>
+  private revealSequence = 0
+  private pendingTrump?: { reveal: BossTrumpReveal; finish: (confirmed: boolean) => void }
   private readonly trial: boolean
   private readonly rng: RandomSource
   private readonly levelList: readonly LevelConfig[]
@@ -595,6 +604,7 @@ export class GameEngine {
   private logLines: string[] = []
 
   constructor(options: GameEngineOptions = {}) {
+    this.bossTrumpPresentation = options.bossTrumpPresentation
     this.trial = options.trial === true
     this.rng = options.rng ?? Math.random
     this.levelList = options.levels && options.levels.length > 0 ? [...options.levels] : LEVELS
@@ -832,6 +842,7 @@ export class GameEngine {
   getSnapshot(): GameSnapshot {
     return {
       phase: this.phase,
+      bossTrump: this.pendingTrump?.reveal,
       started: this.started,
       trial: this.trial ? (this.roundTarget === 24 && !this.standPassDirty ? 'confirm' : 'lesson') : undefined,
       levelIndex: this.levelIndex,
@@ -1042,6 +1053,23 @@ export class GameEngine {
     this.boss.standing = false
   }
 
+  // The reveal belongs to this turn, not to a DOM timer. Syncing the UI while
+  // reading the card restores the same id. A stale tap cannot spend another one.
+  private revealBossTrump(trump: TrumpId): Promise<boolean> {
+    return new Promise(finish => {
+      this.pendingTrump = { reveal: { id: ++this.revealSequence, trump }, finish }
+      this.publish()
+    })
+  }
+
+  confirmBossTrump(id: number): boolean {
+    const pending = this.pendingTrump
+    if (!pending || pending.reveal.id !== id || this.phase !== 'bossTurn' || this.paused) return false
+    this.pendingTrump = undefined
+    pending.finish(true)
+    return true
+  }
+
   private async runBossTurn(token: number): Promise<void> {
     const profile = BOSS_PROFILES[this.currentLevel().personality]
     const think = this.thinkOverride ?? profile.thinkingMs
@@ -1053,19 +1081,29 @@ export class GameEngine {
     while (this.alive(token) && this.phase === 'bossTurn') {
       const trumpIndex = this.chooseBossTrump()
       if (trumpIndex === null) break
+      const trump = this.boss.trumps[trumpIndex]
+      if (!trump) break
+      if (!this.trial) {
+        if (!await this.revealBossTrump(trump)) return
+        await this.waitUntilResumed()
+        if (!this.alive(token) || this.phase !== 'bossTurn') return
+      }
       const trumpCount = this.boss.trumps.length
-      if (!this.useTrumpInternal(this.boss, trumpIndex)) break
-      if (this.boss.trumps.length === trumpCount) break
+      // Retargeting cards hand control back to the player during resolution.
+      // Keep input locked until their table animation has also completed.
+      this.inputLocked = true
+      if (!this.useTrumpInternal(this.boss, trumpIndex, trump)) {
+        this.unlockInput()
+        break
+      }
       if (this.resolveDeaths()) return
-      // Only pace a chain. Ordinary turns and the last card keep their usual timing.
-      const chained = this.phase === 'bossTurn' && this.chooseBossTrump() !== null
-      await Promise.all([
-        this.itemPresentationGate?.(),
-        chained ? this.wait(BOSS_TRUMP_INTERVAL_MS) : undefined,
-      ])
+      await this.bossTrumpPresentation?.()
+      if (!this.alive(token)) return
       await this.waitUntilResumed()
-      if (!this.alive(token) || this.phase !== 'bossTurn') return
-      this.releaseDeferredItemEvents()
+      if (!this.alive(token)) return
+      this.unlockInput()
+      if (this.phase !== 'bossTurn') return
+      if (this.boss.trumps.length === trumpCount) break
     }
 
     const target = this.bossTarget(profile, profile.personality)
@@ -2267,6 +2305,8 @@ export class GameEngine {
   }
 
   private cancelTimers(): void {
+    this.pendingTrump?.finish(false)
+    this.pendingTrump = undefined
     for (const delay of [...this.delays]) delay.cancel()
     this.delays.clear()
     this.inputDelay = null

@@ -45,6 +45,13 @@ export function contractMesh(edges:readonly (readonly [number,number])[]){
   return s.finish();
 }
 
+// Subdivide a textured face without rescaling its artwork on each fragment.
+export function cardFragment(column:number,row:number) {
+  const s = new Surface();
+  s.quad(2,1,0,-.05,-.0525,.10,.105,column/3,row/4,1/3,1/4);
+  return s.finish();
+}
+
 export function reliefPlane(width:number,height:number,px:number,py:number,
   runs:readonly (readonly [number,number,number,number,number])[]) {
   const s=new Surface();

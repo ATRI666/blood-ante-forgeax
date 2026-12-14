@@ -1,5 +1,5 @@
 import { paintGlyph } from './trump-voxel.ts';
-import { BOSS_TRUMP_INTERVAL_MS, TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
+import { TRUMP_CATALOG, type TrumpId } from './original/game/GameEngine.ts';
 
 export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId) => void,
   lesson?: { ready(): boolean; dismiss(): void }) {
@@ -50,7 +50,7 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
   root.append(style,layer);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closing=false;
-  let enemy=false, guided=false;
+  let guided=false;
   const clear=()=>{
     clearTimeout(timer);
     layer.replaceChildren();
@@ -74,37 +74,35 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
   layer.onpointerup=e=>e.stopPropagation();
   return {
     get visible(){return layer.childElementCount>0;},
-    get player(){return !enemy && layer.childElementCount>0;},
     clear, close,
-    show(cards: readonly TrumpId[], boss=false, trial=false) {
-      if (!cards.length || (layer.childElementCount && !boss)) return;
+    show(cards: readonly TrumpId[], trial=false) {
+      if (!cards.length || layer.childElementCount) return;
       clear();
-      enemy=boss;
       guided=trial;
-      layer.setAttribute('aria-label',boss?'敌方王牌':'王牌手牌');
+      layer.setAttribute('aria-label','王牌手牌');
       layer.style.cssText='display:flex;position:fixed;inset:0;z-index:100;pointer-events:auto;justify-content:center;overflow:hidden;color:#fde68a;transition:opacity .3s;'+
-        (boss?'align-items:flex-start;padding-top:14vh;background:radial-gradient(ellipse at 50% 32%,#0406050a,#0406058c)':'align-items:flex-end;padding-bottom:12vh;background:radial-gradient(ellipse at 50% 58%,#04060520,#040605c2)');
+        'align-items:flex-end;padding-bottom:12vh;background:radial-gradient(ellipse at 50% 58%,#04060520,#040605c2)';
       const heading=doc.createElement('div');
-      heading.style.cssText='position:absolute;text-align:center;white-space:pre-line;letter-spacing:.22em;pointer-events:none;top:'+(boss?'5.5vh':'16vh');
-      heading.textContent=(boss?'它亮出了一张王牌':'选择王牌')+'\n点击空白处收起 · ESC';
+      heading.style.cssText='position:absolute;text-align:center;white-space:pre-line;letter-spacing:.22em;pointer-events:none;top:16vh';
+      heading.textContent='选择王牌\n点击空白处收起 · ESC';
       if (!trial) {
-        heading.style.font = (boss ? '14px/20px' : '20px/28px') + ' Georgia,serif';
+        heading.style.font = '20px/28px Georgia,serif';
         heading.style.letterSpacing = '.32em';
-        heading.style.color = boss ? '#ffc9c9bf' : '#fee685d9';
-        heading.textContent = boss ? '它亮出了一张王牌' : '选择王牌';
+        heading.style.color = '#fee685d9';
+        heading.textContent = '选择王牌';
         const dismiss = doc.createElement('div');
-        dismiss.style.cssText = 'font:10px/1.5 system-ui;letter-spacing:.24em;color:#d9cfbe73;margin-top:'+(boss?4:8)+'px';
+        dismiss.style.cssText = 'font:10px/1.5 system-ui;letter-spacing:.24em;color:#d9cfbe73;margin-top:8px';
         dismiss.textContent = '点击空白处收起 · ESC';
         heading.append(dismiss);
         layer.append(heading);
       }
       const narrow=(doc.defaultView?.innerWidth??1280)<=420;
       cards.forEach((id,i)=>{
-        const card=doc.createElement(boss?'div':'button');
+        const card=doc.createElement('button');
         const def=TRUMP_CATALOG[id];
         const offset=i-(cards.length-1)/2;
         card.className='trump-card trump-card-in';
-        card.style.setProperty('--fan',(boss?-4:offset*(narrow?2.5:8))+'deg');
+        card.style.setProperty('--fan',(offset*(narrow?2.5:8))+'deg');
         card.style.setProperty('--lift',Math.abs(offset)*(narrow?4:9)+'px');
         card.style.marginLeft=i?(trial?'12px':narrow?'-62px':'-42px'):'0';
         card.style.animationDelay=i*45+'ms';
@@ -116,7 +114,7 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
           card.append(span);
         };
         if (!trial) {
-          card.style.cssText += ';padding:12px;font:16px/1.5 Georgia,serif;cursor:'+(boss?'default':'pointer');
+          card.style.cssText += ';padding:12px;font:16px/1.5 Georgia,serif;cursor:pointer';
           line('TRUMP','margin-top:12px;font-size:10px;letter-spacing:.28em;color:#fee6858c');
           line(def.glyph,'margin:8px 0;font-size:48px;line-height:1;color:#fee685');
           line(def.name,'font-size:18px;line-height:1.25');
@@ -136,24 +134,20 @@ export function trumpHand(root: HTMLElement, use: (index: number, trump: TrumpId
           line(def.enName,'font-size:9px;letter-spacing:.16em;text-transform:uppercase;opacity:.45');
           line(def.summary,'font-size:11px;line-height:1.6;margin-top:8px;opacity:.7');
         }
-        if(!boss){
-          card.setAttribute('aria-label','使用'+def.name+'（'+def.enName+'）'+def.summary);
-          if (trial && id !== 'go24') {
-            card.setAttribute('disabled', '');
-            card.style.filter='brightness(.5)';
-          } else {
-            if (trial) {
-              card.style.boxShadow='0 0 22px #ffc45e88';
-              card.style.borderColor='#ffe4a8';
-              card.style.setProperty('--lift','-1.6vh');
-            }
-            card.onclick=()=>close(i,id);
+        card.setAttribute('aria-label','使用'+def.name+'（'+def.enName+'）'+def.summary);
+        if (trial && id !== 'go24') {
+          card.setAttribute('disabled', '');
+          card.style.filter='brightness(.5)';
+        } else {
+          if (trial) {
+            card.style.boxShadow='0 0 22px #ffc45e88';
+            card.style.borderColor='#ffe4a8';
+            card.style.setProperty('--lift','-1.6vh');
           }
+          card.onclick=()=>close(i,id);
         }
         layer.append(card);
       });
-      // Allow the 320 ms exit and a short clear frame before a follow-up card.
-      if(boss) timer=setTimeout(()=>close(),BOSS_TRUMP_INTERVAL_MS - 500);
     },
     dispose(){clear();layer.remove();style.remove();},
   };

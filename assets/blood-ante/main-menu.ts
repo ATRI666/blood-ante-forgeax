@@ -1,3 +1,4 @@
+import { readSettings, settingsKey } from './scene-audio.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import { menuStyle } from './main-menu-style.ts';
 import { tableSkin } from './table-skin.ts';
@@ -98,15 +99,8 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     b.onclick = click;
     return b;
   };
-  const settingsKey = 'blood-ante.settings.v1';
-  let volume = .9, quality = 'auto', muted = false;
+  let { volume, quality, muted } = readSettings(win);
   const qualityNames = {auto:'自动',high:'高',balanced:'均衡',low:'低'};
-  try {
-    const s = JSON.parse(win.localStorage.getItem(settingsKey) ?? '{}');
-    if (typeof s.volume === 'number' && s.volume >= 0 && s.volume <= 1) volume = s.volume;
-    muted = s.muted === true;
-    if (Object.hasOwn(qualityNames,s.quality)) quality = s.quality;
-  } catch { /* Settings still apply during this visit. */ }
   const settings = () => {
     open('设置');
     const row = (label: string) => {

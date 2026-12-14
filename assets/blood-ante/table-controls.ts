@@ -1,3 +1,4 @@
+import { readSettings, settingsKey, tableAudio } from './scene-audio.ts';
 import type { developerPanel } from './dev-panel.ts';
 import { attachHoldToSkip } from './hold-skip.ts';
 import { tableAtmosphere } from './table-atmosphere.ts';
@@ -11,6 +12,7 @@ import { trialDialogue } from './trial-dialogue.ts';
 import { trialRule } from './trial-rule.ts';
 import { trialStep } from './trial.ts';
 import { tableNotice, tutorialHistory } from './table-tips.ts';
+import { bossTrumpOverlay } from './boss-trump.ts';
 import { trumpHand } from './trump-hand.ts';
 import { formatCard, ITEM_CATALOG, TRUMP_CATALOG, type GameSnapshot, type ItemId, type Phase } from './original/game/GameEngine.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -73,6 +75,26 @@ export function attachTableControls(
   flash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:61;opacity:0';
   root.append(flash);
   const vision = playerVision(root);
+  // The real glass is centred for the duration of the optical effect.
+  const lensShade = doc.createElement('div');
+  lensShade.style.cssText = 'position:fixed;inset:0;z-index:52;pointer-events:none;background:radial-gradient(circle,transparent 21vh,#100d0a38 25vh,#09060488 40vh,#040302cd 78vh)';
+  const lensBlur = doc.createElement('div');
+  lensBlur.style.cssText = 'position:absolute;left:50%;top:50%;width:49vh;height:49vh;transform:translate(-50%,-50%);border-radius:50%;box-shadow:inset 0 0 3vh #06070a99,inset 1.2vh 1.2vh 2vh #d1e9ff1a';
+  lensShade.hidden = true;
+  lensShade.append(lensBlur);
+  root.append(lensShade);
+  let focused = false;
+  const lensEffect = (shade:number,focus:number) => {
+    const visible = shade > 0;
+    if (lensShade.hidden === visible) {
+      lensShade.hidden = !visible;
+      audio.setLensFocus(visible);
+    }
+    lensShade.style.opacity=String(shade);
+    lensBlur.style.backdropFilter=focus<1 ? 'blur('+((1-focus)*10)+'px)' : 'none';
+    if (!focused && focus===1 && !doc.hidden) audio.playLensFocus();
+    focused = focus===1;
+  };
   const tooltip = doc.createElement('aside');
   tooltip.hidden = true;
   tooltip.setAttribute('role', 'tooltip');
@@ -109,24 +131,6 @@ export function attachTableControls(
   actions.className='ba-keys';
   panel.append(header, heading, player, dealer, hint, notice, tools, actions);
 
-  // D7：旋转门禁只在粗指针 + 竖屏出现；移动条只在粗指针横屏的牌局阶段出现。
-  const gate = doc.createElement('section');
-  gate.setAttribute('aria-label', '旋转设备');
-  gate.hidden = true;
-  gate.style.cssText = 'position:fixed;inset:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;background:#05080a;color:#eadccd;text-align:center;padding:2rem;pointer-events:auto';
-  const phone = doc.createElement('div');
-  phone.style.cssText = 'width:7rem;height:4rem;border:2px solid #eadccd73;border-radius:.4rem;animation:ba-phone-turn 2.6s ease-in-out infinite';
-  const rotateTitle = doc.createElement('p');
-  rotateTitle.textContent = '请横屏游玩';
-  rotateTitle.style.cssText = 'font-size:1.5rem;letter-spacing:.2em';
-  const rotateBody = doc.createElement('p');
-  rotateBody.textContent = '牌桌和操作键需要横向空间，把手机转过来即可继续';
-  rotateBody.style.cssText = 'max-width:20rem;font-size:.75rem;opacity:.55';
-  gate.append(phone, rotateTitle, rotateBody);
-  const gateStyle = doc.createElement('style');
-  gateStyle.textContent = '@keyframes ba-phone-turn{0%,18%{transform:rotate(0)}58%,100%{transform:rotate(90deg)}}'
-    + '@media(prefers-reduced-motion:reduce){[aria-label="旋转设备"] div:first-child{animation:none;transform:rotate(90deg)}}';
-  doc.head.append(gateStyle);
   const mobileBar = doc.createElement('div');
   mobileBar.className='ba-mobile';
   mobileBar.setAttribute('aria-label', '触屏操作');
@@ -215,24 +219,13 @@ export function attachTableControls(
   tSkip.textContent = '长按空格跳过教程';
   tSkip.hidden = true;
 
-  const settingsKey = 'blood-ante.settings.v1';
-  const readSettings = (): { muted?: boolean; volume?: number; quality?: string } => {
-    try {
-      const raw = doc.defaultView?.localStorage.getItem(settingsKey);
-      const value = raw ? JSON.parse(raw) : null;
-      return value && typeof value === 'object' ? value : {};
-    } catch { return {}; }
-  };
   const writeSettings = (settings: { muted: boolean; volume: number }) => {
     try { doc.defaultView?.localStorage.setItem(settingsKey, JSON.stringify({ v: 1, quality, ...settings })); }
     catch { /* 隐私模式下本次会话仍然生效。 */ }
   };
-  const settings = readSettings();
-  let muted = settings.muted === true;
-  let volume = typeof settings.volume === 'number' && settings.volume >= 0 && settings.volume <= 1 ? settings.volume : 0.9;
+  let { muted, volume, quality } = readSettings(doc.defaultView);
   audio.setMasterVolume(muted ? 0 : volume);
 
-  let quality = settings.quality ?? 'auto';
   const atmosphere=tableAtmosphere(root,quality);
   const tutorial = tutorialHistory(doc.defaultView);
   type GuideHandle = ReturnType<typeof guide>;
@@ -242,6 +235,7 @@ export function attachTableControls(
   const showGuide = (page: GuidePage) => {
     if (!active || !latest || openingBook || book?.visible) return;
     openingBook = true;
+    syncAudio();
     const snap = latest;
     guidePause = !snap.paused && snap.started && !['victory','gameOver'].includes(snap.phase);
     if (guidePause) send({type:'pause'});
@@ -250,6 +244,7 @@ export function attachTableControls(
       openingBook = false;
       if (active && guidePause) send({type:'resume'});
       guidePause = false;
+      if (active) syncAudio();
     };
     try {
       book ??= guide(root, tutorial.reset, () => audio.playPageTurn());
@@ -330,9 +325,12 @@ export function attachTableControls(
       else send({type:'trump',index});
     }
   }, { ready: () => trial.input === 'trump', dismiss: () => trial.dismissHand() });
+  const enemyCard = bossTrumpOverlay(root,
+    id => send({type:'confirmBossTrump',id}),
+    () => { if (audio.isReady) audio.playBossTrump(); });
   const openHand=()=>{
     if (latest?.trial && trialStep(latest) !== 'trump') return;
-    if (!book?.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps, false, !!latest.trial);
+    if (!book?.visible && !film.active && latest?.phase==='playerTurn' && !latest.paused && !latest.inputLocked && !directorActive) hand.show(latest.player.trumps, !!latest.trial);
   };
   const rules = trialRule(root);
   const trial = trialDialogue({
@@ -341,7 +339,7 @@ export function attachTableControls(
     say(channel, text) {
       if (text && audio.isReady) audio.playTypeTick();
       showLine(channel, text);
-      if (text && hand.player) narration.style.zIndex = '102';
+      if (text && hand.visible) narration.style.zIndex = '102';
     },
     move: (shot, id) => postScene({ channel:sceneChannel, type:'trialMove', shot, id }),
     effect(name) {
@@ -733,7 +731,7 @@ export function attachTableControls(
       hand.clear();
       trial.dismissHand();
     }
-    gate.style.display = portrait ? 'flex' : 'none';
+    enemyCard.sync(latest?.bossTrump, portrait || !!latest?.paused || directorActive || film.active);
     renderMobile(latest);
     panel.hidden = portrait || directorActive || film.active || trial.active;
     narrativeHoldSkip.setVisible(!!narrativeVisual?.active && narrativeVisual.mode !== 'endingB' && !portrait);
@@ -801,13 +799,15 @@ export function attachTableControls(
   let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
+    lensShade.style.visibility=state.paused ? 'hidden' : 'visible';
     if (trial.sync(state, targetArmed)) {
       tutorial.mark('trial');
       showNotice('');
       showItem(null);
     }
     dev.sync(state);
-    if (hand.player && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
+    if (hand.visible && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
+    syncAudio();
     syncHeartbeat(state);
     if (state.started) {
       if (state.levelIndex === 0 || state.levelIndex === 1) film.preloadChapter(state.levelIndex + 1);
@@ -945,6 +945,15 @@ export function attachTableControls(
           changed = sceneHint !== data.text;
           sceneHint = data.text;
           break;
+        case 'lensEffect':
+          lensEffect(data.shade,data.focus);
+          return;
+        case 'sawCue':
+          if (!doc.hidden && audio.isReady) audio.playSaw(data.cue);
+          return;
+        case 'syringeCue':
+          if (!doc.hidden && audio.isReady) audio.playSyringe(data.cue);
+          break;
         case 'audioCue':
           // 两条滑轨 / 托盘音都由场景在动画真正开始的那一帧发出（兼容层 cueBulletTrayReveal /
           // cueSupplyTrayRise），不在引擎事件当帧抢跑。
@@ -964,14 +973,14 @@ export function attachTableControls(
     if (!isTableMessage(data) || !('event' in data)) return;
     const event = data.event;
     const message = tableNotice(event);
-    if (message !== undefined) showNotice(message);
+    if (event.type === 'itemUsed') showNotice('');
+    else if (message !== undefined) showNotice(message);
     switch (event.type) {
       case 'state': render(event.snapshot); break;
       case 'cardDealt': if (audio.isReady) audio.playCardDealRecorded(); break;
       // D10：兼容层 `playSpin` 由王牌亮牌触发；装弹改由场景 audioCue 播滑轨音。
       case 'trumpPlayed':
-        if (audio.isReady) audio.playSpin();
-        if (event.actor==='boss') hand.show([event.trump],true);
+        if (event.actor === 'player' && audio.isReady) audio.playSpin();
         break;
       case 'reload': break;
       // 兼容层 cueSupplyTrayRise:7012-7014：托盘音在玩家托盘载着道具升回桌面那一帧由场景发 `audioCue`，
@@ -1040,6 +1049,11 @@ export function attachTableControls(
    */
   const onKeyDown = (event: KeyboardEvent) => {
     if (portrait || openingBook || book?.visible || event.repeat || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (enemyCard.visible) {
+      if (event.key === 'Enter' || event.code === 'Space') enemyCard.confirm();
+      event.preventDefault();
+      return;
+    }
     if (film.key(event)) return;
     if(event.target===slider&&event.key==='Escape')slider.blur();
     if (hand.visible) {
@@ -1113,10 +1127,8 @@ export function attachTableControls(
     }
   };
 
-  const onVisibility = () => {
-    if (doc.defaultView?.document.hidden === true) audio.suspend();
-    else audio.resume();
-  };
+  const updateAudio = tableAudio(audio, () => send({ type: 'pause' }));
+  const syncAudio = () => updateAudio(latest, doc.hidden, directorActive || film.active || trial.active || openingBook);
   const onResize = () => syncLayout();
   coarse?.addEventListener('change', onResize);
   vertical?.addEventListener('change', onResize);
@@ -1135,13 +1147,14 @@ export function attachTableControls(
   doc.addEventListener('pointermove', onSurface, true);
   surface?.addEventListener('pointerleave', leave);
   doc.defaultView?.addEventListener('blur', leave);
-  root.append(panel, gate, mobileBar, narration, narrativeLayer, tSkip, tooltip);
+  root.append(panel, mobileBar, narration, narrativeLayer, tSkip, tooltip);
   port.addEventListener('message', receive);
   port.start();
   doc.defaultView?.addEventListener('keydown', onKeyDown);
   doc.defaultView?.addEventListener('resize', onResize);
   doc.defaultView?.addEventListener('orientationchange', onResize);
-  doc.addEventListener('visibilitychange', onVisibility);
+  doc.addEventListener('visibilitychange', syncAudio);
+  syncAudio();
   syncLayout();
   const motion = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)');
   const location = doc.defaultView?.location;
@@ -1164,6 +1177,7 @@ export function attachTableControls(
     trial.dispose();
     rules.dispose();
     atmosphere.dispose();
+    enemyCard.dispose();
     hand.dispose();
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
     if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer);
@@ -1177,17 +1191,17 @@ export function attachTableControls(
     doc.defaultView?.removeEventListener('keydown', onKeyDown);
     doc.defaultView?.removeEventListener('resize', onResize);
     doc.defaultView?.removeEventListener('orientationchange', onResize);
-    doc.removeEventListener('visibilitychange', onVisibility);
+    doc.removeEventListener('visibilitychange', syncAudio);
     clearTimeout(noticeTimer);
     doc.removeEventListener('pointermove', onSurface, true);
     surface?.removeEventListener('pointerleave', leave);
     doc.defaultView?.removeEventListener('blur', leave);
+    lensEffect(0,0);
+    lensShade.remove();
     flash.remove();vision.clear();
     tooltip.remove();
     panel.remove();
     style.remove();
-    gate.remove();
-    gateStyle.remove();
     mobileBar.remove();
     narration.remove();
     dialogueStyle.remove();

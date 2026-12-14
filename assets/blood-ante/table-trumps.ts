@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { reliefPlane } from './table-voxel.ts';
+import { cardFragment, reliefPlane } from './table-voxel.ts';
 import { glyphRuns, paintGlyph, rim } from './trump-voxel.ts';
 import { Materials, MeshFilter, MeshRenderer } from '@forgeax/engine/render';
 import { ChildOf, Name, Transform } from '@forgeax/engine/scene';
@@ -291,9 +291,31 @@ export function tableTrumps(world: World, assets: AssetRegistry, parent: EntityH
     world.despawn(entry.anchor).unwrap();
   };
 
-  type Flight = {anchor:EntityHandle; remove:()=>void; from:Vector; to:Vector; time:number; yaw:number; shrink:boolean};
+  type Flight = {anchor:EntityHandle; remove:()=>void; from:Vector; to:Vector; time:number; yaw:number; shrink:boolean; fragment?:number};
   const flights = new Set<Flight>();
   const hands: Record<ActorId,readonly TrumpId[]> = {player:[],boss:[]};
+  const pieces: ReturnType<typeof kit.mesh>[] = [];
+  function shatter(entry: Entry) {
+    const [x,y,z] = entry.position;
+    const mat = material(entry.trump);
+    for (let i=0; i<12; i++) {
+      const col=i%3, row=Math.floor(i/3);
+      const mesh=pieces[i] ??= kit.mesh(cardFragment(col,row).unwrap());
+      const dx=(col-1)*.1, dz=(row-1.5)*.105;
+      const c=Math.cos(entry.angle), s=Math.sin(entry.angle);
+      const u=c*dx+s*dz, v=-s*dx+c*dz;
+      const anchor = world.spawn(
+        {component:ChildOf,data:{parent}},
+        {component:Transform,data:{pos:[x+u,y+.01,z+v],quat:flatRotation(-Math.PI/2,entry.angle)}},
+        {component:MeshFilter,data:{assetHandle:mesh}},
+        {component:MeshRenderer,data:{materials:[mat]}},
+      ).unwrap();
+      flights.add({anchor,remove:()=>world.despawn(anchor).unwrap(),
+        from:[x+u,y+.01,z+v],to:[x+u*3.4,y+.01,z+v*3.4],
+        time:0,yaw:entry.angle,shrink:true,fragment:i});
+    }
+    despawn(entry);
+  }
   function retire(entry:Entry) {
     flights.add({anchor:entry.anchor,remove:()=>despawn(entry),from:entry.position,to:DECK_POS,
       time:0,yaw:entry.angle,shrink:true});
@@ -307,7 +329,19 @@ export function tableTrumps(world: World, assets: AssetRegistry, parent: EntityH
   }
   return {
     reset,
+    get busy() {
+      if (flights.size) return true;
+      for (const entry of entries.values()) if (entry.dealing || entry.move) return true;
+      return false;
+    },
     play(actor:ActorId, trump:TrumpId, aspect:number) {
+      if (trump === 'destroy') {
+        const victim = actor === 'boss' ? 'player' : 'boss';
+        for (const [key, entry] of entries) if (entry.actor === victim) {
+          entries.delete(key);
+          shatter(entry);
+        }
+      }
       // Target cards are already rendered by sync; never spawn a duplicate.
       if (trump==='go24' || trump==='go27') return;
       const entry=spawn(actor,0,trump);
@@ -366,6 +400,17 @@ export function tableTrumps(world: World, assets: AssetRegistry, parent: EntityH
         if(t===1) {
           flight.remove();
           flights.delete(flight);
+          continue;
+        }
+        if (flight.fragment !== undefined) {
+          const i = flight.fragment, a = flight.from, b = flight.to;
+          const height = (.65 + (i*7%5)*.11)*t - 1.1*t*t;
+          const scale = clamp((1-t)*2.1);
+          world.set(flight.anchor,Transform,{
+            pos:[lerp(a[0],b[0],t),a[1]+Math.max(0,height),lerp(a[2],b[2],t)],
+            quat:flatRotation(-Math.PI/2 + (i%2?1:-1)*t,flight.yaw+(i%5-2)*t),
+            scale:[scale,scale,scale],
+          }).unwrap();
           continue;
         }
         const pose=trumpDealPose(t,flight.from,flight.to,flight.yaw);

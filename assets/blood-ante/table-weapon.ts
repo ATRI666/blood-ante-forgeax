@@ -82,6 +82,7 @@ export function tableWeapon(
   /** gunShake：自射前的抖动偏移，同时承担显隐 */
   shake: EntityHandle,
   camera: () => WeaponCamera,
+  holdForRestore: () => boolean = () => false,
 ) {
   const tweens: Tween[] = [];
   let holstered = true;
@@ -237,7 +238,7 @@ export function tableWeapon(
 
   /** 兼容层 `stowGunIfShown`：离开 targeting 的兜底。 */
   const stowGunIfShown = () => {
-    if (!holstered) lowerGun(0.1);
+    if (!holstered && !holdForRestore()) lowerGun(0.1);
   };
 
   const applySnapshot = (snapshot: GameSnapshot) => {
@@ -433,7 +434,7 @@ export function tableWeapon(
       if (settleGeneration !== null && settleGeneration === generation && !holstered) {
         const settledShot = view.shot === 'table' || view.shot === 'death' || view.shot === 'victory';
         // 兼容层 `lowerGunWhenCameraSettles`（3745-3758）：血袋特写期间机位可能回到桌面，必须等特写结束
-        if (settledShot && view.settled && !view.bloodCloseupActive) {
+        if (settledShot && view.settled && !view.bloodCloseupActive && !holdForRestore()) {
           settleGeneration = null;
           lowerGun(0.12);
         }

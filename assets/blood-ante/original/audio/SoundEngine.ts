@@ -1,3 +1,8 @@
+import type { SawCue } from '../../saw-motion.ts'
+import type { SyringeCue } from '../../syringe-motion.ts'
+
+export const DEFAULT_MASTER_VOLUME = 0.85
+
 export interface SoundEngineOptions {
   readonly masterVolume?: number
 }
@@ -45,7 +50,7 @@ export class SoundEngine {
   private volume: number
 
   constructor(options: SoundEngineOptions = {}) {
-    this.volume = clamp(options.masterVolume ?? 0.9, 0, 1)
+    this.volume = clamp(options.masterVolume ?? DEFAULT_MASTER_VOLUME, 0, 1)
   }
 
   get isReady(): boolean {
@@ -77,11 +82,16 @@ export class SoundEngine {
 
   /** 后台标签页冻结整条音频图：suspend 期间 currentTime 停滞，回来时不会补播积压的节拍 */
   suspend(): void {
-    if (this.ctx?.state === 'running') void this.ctx.suspend()
+    // A quick tab switch can request resume before suspend has updated ctx.state.
+    // Queue both operations in order, even while the previous one is pending.
+    if (!this.ctx || this.ctx.state === 'closed') return
+    this.ctx.suspend().catch((error: unknown) => {
+      console.warn('Audio context suspend was rejected', error)
+    })
   }
 
   resume(): void {
-    if (this.ctx?.state !== 'suspended') return
+    if (!this.ctx || this.ctx.state === 'closed') return
     this.ctx.resume().catch((error: unknown) => {
       console.warn('Audio context resume was rejected', error)
     })
@@ -185,6 +195,88 @@ export class SoundEngine {
     }
   }
 
+  setLensFocus(active: boolean): void {
+    if (!this.ctx || !this.ambient) return
+    const level = this.roomTone ? .25 : .5
+    this.ambient.output.gain.setTargetAtTime(active ? level*.38 : level, this.ctx.currentTime, active ? .105 : .16)
+  }
+
+  playLensFocus(): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t = this.ctx.currentTime + .005
+    this.noiseHit(t,.085,1500,1.2,.032,'bandpass')
+    this.tone(t,.29,1090,1072,.027,'sine')
+    this.tone(t+.006,.21,1632,1611,.011,'sine')
+  }
+
+  playSaw(cue: SawCue): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t = this.ctx.currentTime + .004
+    switch (cue) {
+      case 'touch':
+        this.noiseHit(t,.096,2200,1.2,.08,'bandpass')
+        this.tone(t,.14,670,460,.035,'triangle')
+        break
+      case 'drag':
+      case 'pull': {
+        const pitch = cue === 'drag' ? 810 : 1140
+        for (let i=0;i<9;i++) {
+          const d = i*.044
+          this.noiseHit(t+d,.11,pitch+i*102,1.9,.035+.026*Math.sin(i*.39),'bandpass')
+          this.noiseHit(t+d+.014,.067,3300-i*123,.9,.028,'highpass')
+        }
+        break
+      }
+      case 'snap':
+        this.noiseHit(t,.093,1700,.68,.14,'bandpass')
+        this.thump(t,.13)
+        this.tone(t,.24,1230,670,.04,'sine')
+        break
+      case 'land':
+        for (const [d,k] of [[0,1],[.165,.4],[.27,.16]] as const) {
+          this.noiseHit(t+d,.087,620,1.05,.086*k,'bandpass')
+          this.tone(t+d,.19,690,623,.055*k,'sine')
+        }
+        break
+      case 'restore':
+        this.noiseHit(t,.58,750,1.7,.035,'bandpass')
+        this.tone(t+.08,.54,325,660,.02,'sine')
+        break
+    }
+  }
+
+  playSyringe(cue: SyringeCue): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t = this.ctx.currentTime + .005
+    switch (cue) {
+      case 'cap':
+        this.noiseHit(t,.08,2750,1.5,.09,'bandpass')
+        this.tone(t,.06,970,510,.034,'sine')
+        break
+      case 'tap':
+      case 'clatter': {
+        const weight = cue === 'tap' ? .45 : 1
+        for (const [delay, level] of [[0,1],[.095,.44],[.185,.17]] as const) {
+          this.noiseHit(t+delay,.07,1900,1.3,.088*level*weight,'bandpass')
+          this.tone(t+delay,.086,430/weight,286/weight,.047*level*weight,'sine')
+        }
+        break
+      }
+      case 'flinch':
+        this.thump(t,.12)
+        this.noiseHit(t,.18,1020,.68,.055,'bandpass')
+        break
+      case 'press':
+        this.noiseHit(t,.77,1250,1.5,.028,'bandpass')
+        this.tone(t,.29,310,212,.014,'sine')
+        break
+      case 'relief':
+        this.noiseHit(t,.84,610,.56,.062,'bandpass')
+        this.noiseHit(t+.12,.62,360,.62,.04,'lowpass')
+        break
+    }
+  }
+
   playPageTurn(): void {
     if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
     const t = this.ctx.currentTime + .005
@@ -192,6 +284,15 @@ export class SoundEngine {
     this.noiseHit(t + .048, .28, 1150, .7, .065, 'bandpass')
     this.noiseHit(t + .15, .18, 2670, .78, .032, 'bandpass')
     this.noiseHit(t + .33, .14, 480, .72, .048, 'lowpass')
+  }
+
+  playBossTrump(): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t = this.ctx.currentTime + .005
+    this.noiseHit(t, .19, 1450, .8, .105, 'bandpass')
+    this.noiseHit(t + .16, .12, 3100, 1.1, .09, 'bandpass')
+    this.tone(t + .21, .42, 126, 54, .22, 'sine')
+    this.tone(t + .22, .3, 590, 435, .036, 'triangle')
   }
 
   playMenuRustle(): void {

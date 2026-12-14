@@ -1,7 +1,11 @@
+import { sawStage } from './saw-stage.ts';
+import { sawView } from './saw-motion.ts';
+import { magnifierTiming } from './magnifier-motion.ts';
+import { syringeCamera } from './syringe-motion.ts';
 import { rearDoor } from './rear-door.ts';
 import { tableStage } from './table-stage.ts';
 import { Time, Update, type EntityHandle, type World } from '@forgeax/engine/ecs';
-import { create2dGeometry, createBoxGeometry, createCylinderGeometry } from '@forgeax/engine/geometry';
+import { createBoxGeometry } from '@forgeax/engine/geometry';
 import { box3, ray, quat } from '@forgeax/engine/math';
 import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSnapshot } from '@forgeax/engine/input';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
@@ -18,7 +22,7 @@ import { tableBloodCloseup } from './table-blood-closeup.ts';
 import { recoveryFill, visionEndMs } from './player-recovery.ts';
 import { tableHitFeedback } from './table-hit-feedback.ts';
 import { tableCamera, type CameraFocus, type CameraShot } from './table-camera.ts';
-import { propKit, tableBulletTray, tableItemGrid, subtreeBounds, itemSlotPosition } from './table-props.ts';
+import { tableBulletTray, tableItemGrid, subtreeBounds, itemSlotPosition } from './table-props.ts';
 import { trialCamera } from './trial-camera.ts';
 import { tableItemActions } from './item-actions.ts';
 import { itemActionCamera } from './item-action-config.ts';
@@ -44,17 +48,6 @@ import { cardInk } from './table-card-ink.ts';
 import { cardModels, tableCards, tableDeckPile, type CardModel } from './table-cards.ts';
 import { tableWeapon, weaponLight } from './table-weapon.ts';
 import { createMergedBoxesGeometry } from './table-voxel.ts';
-import type { ActorId } from './original/game/GameEngine.ts';
-
-/** 与 three.js transparent: true, depthWrite: false 等价的引擎混合状态 */
-const ALPHA_BLEND = {
-  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-} as const;
-
-/** 兼容层 SceneManager.ts:293 的 TABLE_TOP */
-const TABLE_TOP = 0.98;
-
 export const probePackage = definePackageId('55ce2245-d0c5-4cc6-b210-a6d246bf5975');
 
 const BOSS_VISUAL_LEVEL = 0;
@@ -372,7 +365,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           settled: cameraRig.settled,
           bloodCloseupActive: closeup.active,
         };
-      });
+      }, () => saw.restoring);
 
       const weaponAsset = (await assets.load(config.weaponScene, 'scene')).unwrap();
       yield () => assets.release(weaponAsset).unwrap();
@@ -593,35 +586,20 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield introHands.dispose;
 
       // 道具使用演出（兼容层 ItemActions）：分项部件、手势、特写机位与残留物。
-      /** 兼容层 `presentSawCut`（SceneManager.ts:2549-2571）：锯短枪管后在枪身下留断管与切痕 */
-      const sawKit = propKit(world, assets);
-      const sawMarks = new Map<ActorId, EntityHandle>();
-      const clearSawMarks = () => {
-        for (const mark of sawMarks.values()) world.despawn(mark).unwrap();
-        sawMarks.clear();
-      };
-      const presentSawCut = (actor: ActorId) => {
-        if (sawMarks.has(actor)) return;
-        const mark = sawKit.group(tableRoot, {
-          pos: [-0.62, TABLE_TOP + 0.27, 0.3],
-          quat: flatRotation(0, Math.PI * 0.18),
-        });
-        sawKit.spawn(mark, sawKit.mesh(createCylinderGeometry(0.038, 0.038, 0.2, 12, 1, true).unwrap()),
-          sawKit.material(Materials.standard({
-            baseColor: [...linearColor(0x6c6c68), 1], metallic: 0.7, roughness: 0.55,
-          })), { quat: flatRotation(0, 0) });
-        sawKit.spawn(mark, sawKit.mesh(create2dGeometry({ kind: 'circle', radius: 0.09, resolution: 16 }).unwrap()),
-          sawKit.material(Materials.standard({
-            baseColor: [...linearColor(0x2c1a12), 0.55], metallic: 0, roughness: 1,
-            renderState: { blend: ALPHA_BLEND, depthWriteEnabled: false },
-          })), { pos: [0, -0.028, 0], quat: flatRotation(-Math.PI / 2, 0) });
-        sawMarks.set(actor, mark);
-      };
-      yield () => { clearSawMarks(); sawKit.dispose(); };
+      const saw=sawStage(world,assets,weaponModel,weaponRoot,cue=>{
+        if(cue==='snap'&&!reducedMotion)cameraRig.shake(.011,.16);
+        postScene({channel:sceneChannel,type:'sawCue',cue});
+      },()=>reducedMotion);
+      yield saw.dispose;
       const itemActions = tableItemActions(world, assets, tableRoot, {
         focus: (point, _actor, item) => {
           // 兼容层 `focusItemAction`：沿固定方向退 `distance`，用该件的 fov
-          const framing = itemActionCamera(item);
+          if(item==='saw'){
+            cameraRig.frame({position:[point[0]+sawView[0],point[1]+sawView[1],point[2]+sawView[2]],lookAt:point,fov:34},.7);
+            return;
+          }
+          if (item==='magnifier') { setShot('magnify', magnifierTiming.contact); return; }
+          const framing = item === 'sedative' ? syringeCamera : itemActionCamera(item);
           const length = Math.hypot(0.06, 0.5, 0.86);
           const direction = [0.06 / length, 0.5 / length, 0.86 / length] as const;
           cameraRig.frame({
@@ -632,7 +610,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
             ],
             lookAt: point,
             fov: framing.fov,
-          }, 0.55);
+          }, item === 'sedative' ? .76 : .55);
         },
         rest: () => { setShot('table', 0.8); },
         contact: () => {},
@@ -640,15 +618,23 @@ export const probe: Plugin.Object<ProbeConfig> = {
         // 原生没有独立 ActionHand：直接复用前景双手，所以演出期间保持可见
         restHands: () => {},
         handMotion: (item, grip, support, reach) => introHands.handleItem(item, grip, support, reach),
-        sawCut: actor => presentSawCut(actor),
+        beginSaw: saw.begin,
+        reducedMotion: () => reducedMotion,
+        actionHands: active => introHands.setVisible(!active),
+        lensEffect: (shade,focus) => postScene({channel:sceneChannel,type:'lensEffect',shade,focus}),
+        syringeCue(cue) {
+          if (cue === 'flinch' && !reducedMotion) cameraRig.shake(.009,.17);
+          if (cue === 'relief' && latestState) closeup.syncBlood(latestState);
+          postScene({channel:sceneChannel,type:'syringeCue',cue});
+        },
       });
       yield itemActions.dispose;
 
       // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
       const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem, undefined,
-        (actor, item, model, from, round, level) => itemActions.start(actor, item, model, from, round, level));
+        (actor, item, model, from, round, level, reading) => itemActions.start(actor, item, model, from, round, level, reading));
       itemGrid.setExternalIdle(() => !itemActions.busy);
-      const bulletTray = tableBulletTray(world, assets, tableRoot, camera);
+      const bulletTray = tableBulletTray(world, assets, tableRoot);
       yield () => {
         bulletTray.dispose();
         itemGrid.dispose();
@@ -732,7 +718,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const sceneSettled = () =>
         !reloadGrant && !supplyTrays.granting &&
-        !gunMotion.motionActive &&
+        !gunMotion.motionActive && !saw.restoring &&
         cameraRig.shot === 'table' &&
         cameraRig.settled &&
         !cameraRig.isCloseupShot() &&
@@ -954,10 +940,16 @@ export const probe: Plugin.Object<ProbeConfig> = {
         })});
         if (event === 'roundStart' || event === 'checkpoint') tracing = false;
       };
+      let finishTrump: (() => void) | undefined;
+      const releaseTrump = () => {
+        finishTrump?.();
+        finishTrump = undefined;
+      };
       const session = port && createTableSession(port, (event, state) => {
         // beginLevel 重建双方角色后发出 checkpoint。上一层的 deadProne 不会自行回到 idle。
         if (event.type === 'roundStart' || event.type === 'checkpoint') trace(event.type);
         if (event.type === 'checkpoint') {
+          releaseTrump();
           tallyPlan=null;
           queuedNarrative = null;
           closeup.cancel();
@@ -973,8 +965,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           supplyTrays.resetGrant();
           itemGrid.reset();
           itemActions.cancel();
-          clearSawMarks();
         }
+        saw.event(event,state);
         if(event.type==='itemUsed'){
           itemGrid.use(event.actor,event.item,state);
           // 兼容层 App.tsx:1141：偷取成功才退出手套选择态（失败时保持可重选）
@@ -1001,28 +993,23 @@ export const probe: Plugin.Object<ProbeConfig> = {
         latestState = state;
         refreshPickState();
         gunMotion.onEvent(event, state);
-        if (event.type === 'trumpPlayed') activeTrumps.play(event.actor, event.trump, viewportAspect());
+        if (event.type === 'trumpPlayed') {
+          renderedCards.trump(event.actor, event.trump);
+          activeTrumps.play(event.actor, event.trump, viewportAspect());
+        }
         if (event.type === 'checkpoint') activeTrumps.reset();
         if (event.type === 'state') {
           renderedCards.sync(state);
           activeTrumps.sync(state, viewportAspect());
           scores.sync(state);
           itemGrid.sync(state);
-          // 兼容层 `itemActions.sync` + 锯痕清理（sawBoost 归零即清）
           itemActions.sync(state.paused, state.round, state.levelIndex,
             actor => state[actor === 'player' ? 'boss' : 'player'].gunCuffed);
-          for (const actor of ['player', 'boss'] as const) {
-            const mark = sawMarks.get(actor);
-            if (mark && state[actor].sawBoost === 0) {
-              world.despawn(mark).unwrap();
-              sawMarks.delete(actor);
-            }
-          }
           cameraFocus.chapterIndex = state.levelIndex;
           // 章节压力档位跟随引擎层号（导演在播时不覆盖，避免打断 t2 / t3 的 mood 分镜）
           if (!narrative.active) setMood(state.levelIndex);
           // 血架同步走特写闸门：特写方在放行排空前整方跳过（兼容层 `syncBlood` 8444-8480）。
-          closeup.syncBlood(state);
+          if (!itemActions.pendingRecovery) closeup.syncBlood(state);
           trumpDecks.sync(state.player.trumps.length, state.boss.trumps.length);
           supplyTrays.sync(state);
         }
@@ -1041,7 +1028,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
           tracing = traceEnabled;
           trace('execution');
         }
-        if (event.type === 'chamberRevealed' && event.actor === 'player') setShot('magnify', 0.75);
         if (event.type === 'reload') {
           // 兼容层 `scheduleBulletTrayCloseup` 的 `waitFree`：血袋特写期间挂起，特写结束后再开镜。
           pendingReload = { live: event.live, blank: event.blank };
@@ -1087,6 +1073,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         onSkip: () => { cameraRig.cancelExecution(0.85); trace('skip'); },
         presentation: whenReadyForDeal,
         itemPresentation: itemGrid.waitForAction,
+        bossTrumpPresentation: () => new Promise<void>(resolve => { finishTrump = resolve; }),
         grantPresentation: presentGrant,
       });
       sessionRef = session;
@@ -1095,6 +1082,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         grantGeneration++;
         rewardCue?.release();
         rewardCue = undefined;
+        releaseTrump();
         for (const entry of [...readyWaiters]) releaseWaiter(entry);
       };
       if (session) yield () => session.dispose();
@@ -1185,6 +1173,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           deckPile.update(delta);
           activeTrumps.update(delta);
           scores.update(delta);
+          if (finishTrump && !renderedCards.busy && !activeTrumps.busy && !scores.busy) releaseTrump();
           itemGrid.update(latestState?.paused ? 0 : delta);
           itemActions.update(latestState?.paused ? 0 : delta);
           bloodRacks.player.update(delta);
@@ -1246,12 +1235,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
           // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
           closeup.update(delta);
           if (closeup.playerElapsedMs !== null) showRecovery(closeup.playerElapsedMs);
+          cameraRig.focusTrump(!!latestState?.bossTrump && !reducedMotion, delta);
           cameraRig.update(delta);
-          // Only the player's deferred reveal selects this shot. Boss knowledge stays private.
-          bulletTray.showReading(cameraRig.shot === 'magnify' ? latestState?.cylinder.revealed ?? null : null);
           const arrived = guideCamera.update(aspect, reducedMotion);
           if (arrived !== undefined) postScene({channel:sceneChannel, type:'trialArrived', id:arrived});
           projectDialogue();
+          // Wait for the cutaway to finish so the restoration is visible.
+          saw.update(latestState?.paused ? 0 : delta, !closeup.active && cameraRig.settled && cameraRig.shot !== 'execute');
           gunMotion.update(delta);
           refreshPickState();
           if (readyWaiters.length > 0) {
@@ -1501,6 +1491,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
           heads: heads.length, headPitch: pose.sample().headPitch,
           trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
           lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,
+          items: latestState?.player.items.slice() ?? [], itemAction: itemActions.presentation,
+          locked: latestState?.inputLocked ?? true, revealed: latestState?.cylinder.revealed ?? null,
+          sawAppearance: saw.appearance, sawBoost: latestState?.player.sawBoost ?? 0,
           playerHp: latestState?.player.hp ?? 0, total: latestState?.player.hand.total ?? 0,
           goal: latestState?.roundTarget ?? 21, round: latestState?.round ?? 0,
           contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
@@ -1508,6 +1501,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           ratAtHole: corridor.opening?.rat?.duck===1,
           corridorShadow: corridor.shadow,
           corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
+          bossTrump: latestState?.bossTrump?.trump ?? null, resolvingTrump: !!finishTrump,
           shot: cameraRig.shot, cameraY: cameraRig.position[1], recoveryMs: closeup.playerElapsedMs,
         }),
       });

@@ -1,3 +1,5 @@
+import type { SawCue } from './saw-motion.ts';
+import type { SyringeCue } from './syringe-motion.ts';
 import { DevBridge } from './original/game/DevBridge.ts';
 import { createSeededRandom, GameEngine, ITEM_IDS, type ActorId, type GameEvent, type GameEventListener, type ItemGrant, type ItemId } from './original/game/GameEngine.ts';
 import type { NarrativeMode, NarrativeVisual } from './table-narrative.ts';
@@ -19,6 +21,7 @@ export type TableAction =
   | { readonly type: 'sync' | 'start' | 'hit' | 'stand' | 'restart' | 'retry' | 'pause' | 'resume' | 'skipExecution' }
   | { readonly type: 'target'; readonly actor: ActorId }
   | { readonly type: 'item'; readonly item: ItemId; readonly target?: ItemId }
+  | { readonly type: 'confirmBossTrump'; readonly id: number }
   | { readonly type: 'trump'; readonly index: number }
   | { readonly type: 'checkpoint'; readonly levelIndex: number; readonly carryOver: readonly ItemId[]; readonly runRounds?: number };
 
@@ -57,6 +60,9 @@ export type SceneMessage =
   | { readonly channel: typeof sceneChannel; readonly type: 'targetArmed'; readonly armed: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'stealTargeting'; readonly active: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'hint'; readonly text: string | null }
+  | { readonly channel: typeof sceneChannel; readonly type: 'lensEffect'; readonly shade: number; readonly focus: number }
+  | { readonly channel: typeof sceneChannel; readonly type: 'sawCue'; readonly cue: SawCue }
+  | { readonly channel: typeof sceneChannel; readonly type: 'syringeCue'; readonly cue: SyringeCue }
   | { readonly channel: typeof sceneChannel; readonly type: 'audioCue'; readonly cue: 'bulletTrayReveal' | 'supplyTrayRise' | 'bossBreath' | 'stitch' }
   /**
    * 叙事导演画面（黑场 / 对焦 / 遮幅 / 账页 / 字幕）。
@@ -64,7 +70,7 @@ export type SceneMessage =
    */
   | { readonly channel: typeof sceneChannel; readonly type: 'narrative'; readonly visual: NarrativeVisual; readonly vignette: number };
 
-const sceneMessageTypes = new Set(['trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'audioCue', 'narrative']);
+const sceneMessageTypes = new Set(['trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'lensEffect', 'sawCue', 'syringeCue', 'audioCue', 'narrative']);
 
 export function isSceneMessage(data: unknown): data is SceneMessage {
   return typeof data === 'object' && data !== null && 'channel' in data
@@ -104,6 +110,7 @@ export interface TableGates {
   readonly onSkip?: () => void;
   readonly presentation?: () => Promise<void>;
   readonly itemPresentation?: () => Promise<void>;
+  readonly bossTrumpPresentation?: () => Promise<void>;
   readonly grantPresentation?: (grant: ItemGrant) => Promise<void>;
 }
 
@@ -113,6 +120,7 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
   let canSeed = true;
   const createGame = (trial: boolean) => {
     const engine = new GameEngine({ dealDelayMs: 340, thinkDelayMs: 800, trial,
+      bossTrumpPresentation: gates.bossTrumpPresentation,
       rng: trial ? createSeededRandom(24) : () => random() });
     engine.setPresentationGate(gates.presentation ?? null);
     engine.setItemPresentationGate(gates.itemPresentation ?? null);
@@ -201,6 +209,7 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
           game.useItem(action.item, action.target);
         }
         break;
+      case 'confirmBossTrump': game.confirmBossTrump(action.id); break;
       case 'trump':
         if (Number.isSafeInteger(action.index)) game.useTrump(action.index);
         break;

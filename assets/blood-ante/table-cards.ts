@@ -1,6 +1,7 @@
 import { type EntityHandle, type World } from '@forgeax/engine/ecs';
+import { PointLight } from '@forgeax/engine/render';
 import { ChildOf, Name, Transform } from '@forgeax/engine/scene';
-import type { ActorId, CardRank, GameSnapshot } from './original/game/GameEngine.ts';
+import type { ActorId, CardRank, GameSnapshot, TrumpId } from './original/game/GameEngine.ts';
 
 export type CardModel = `Card${CardRank}` | `PlayerHole${CardRank}` | 'BossHole';
 export type CardSpawner = (model: CardModel, parent: EntityHandle) => EntityHandle;
@@ -148,7 +149,8 @@ export function tableDeckPile(world: World, parent: EntityHandle, spawnModel: Ca
 export function tableCards(world: World, parent: EntityHandle, spawnModel: CardSpawner) {
   const cards: Record<ActorId, Map<number, Entry>> = { player: new Map(), boss: new Map() };
   let paused = false;
-  const returning = new Map<Entry, {from:Vector; time:number; pitch:number}>();
+  const returning = new Map<Entry, {from:Vector; time:number; pitch:number; glow?:EntityHandle}>();
+  let recalled: ActorId | undefined;
   const remove = (entry: Entry) => {
     world.despawn(entry.root).unwrap();
     world.despawn(entry.anchor).unwrap();
@@ -157,6 +159,17 @@ export function tableCards(world: World, parent: EntityHandle, spawnModel: CardS
     world.set(entry.anchor, Transform, { pos: entry.position, quat: rotation(entry.angle, entry.pitch), scale: [scale, scale, scale] }).unwrap();
   };
   return {
+    get busy() {
+      if (returning.size) return true;
+      for (const hand of [cards.player, cards.boss]) for (const e of hand.values()) {
+        if (e.dealTime !== null || e.flipTime !== null || e.move.time < .35) return true;
+      }
+      return false;
+    },
+    trump(actor: ActorId, trump: TrumpId) {
+      if (trump === 'return') recalled = actor;
+      if (trump === 'remove') recalled = actor === 'player' ? 'boss' : 'player';
+    },
     sync(state: GameSnapshot) {
       paused = state.paused;
       // Snapshot both sides before replacing either mesh. A returned card can
@@ -166,6 +179,26 @@ export function tableCards(world: World, parent: EntityHandle, spawnModel: CardS
         const { hand, visibleHand } = state[who];
         const entries = cards[who];
         const count = visibleCardCount(hand.cards.length);
+        if (who === recalled) {
+          recalled = undefined;
+          // With only two cards the last visible card is the first one. Reindex
+          // the survivor instead of incorrectly flying the hidden card away.
+          for (const [index, entry] of [...entries]) {
+            if (hand.cards.some(card => card.id === entry.id)) continue;
+            const glow = world.spawn(
+              {component:ChildOf,data:{parent:entry.anchor}},
+              {component:Transform,data:{pos:[0,.17,0]}},
+              {component:PointLight,data:{color:[1,.32,.12],intensity:0,range:.46}},
+            ).unwrap();
+            returning.set(entry,{from:entry.position,time:-.24,pitch:entry.pitch,glow});
+            entries.delete(index);
+            for (let i = index + 1; entries.has(i); i++) {
+              entries.set(i-1,entries.get(i)!);
+              entries.delete(i);
+            }
+            break;
+          }
+        }
         // 立即腾出逻辑槽位，旧实体单独收回，不能覆盖下一手。
         for (const [index, entry] of entries) {
           if (index < count) continue;
@@ -237,6 +270,16 @@ export function tableCards(world: World, parent: EntityHandle, spawnModel: CardS
       if (paused) return;
       for (const [entry,flight] of returning) {
         flight.time += delta;
+        if (flight.glow) {
+          if (flight.time < 0) {
+            const pulse = Math.sin(Math.PI * (1 + flight.time / .24));
+            world.set(flight.glow,PointLight,{intensity:.22*pulse}).unwrap();
+            write(entry,1+.12*pulse);
+            continue;
+          }
+          world.despawn(flight.glow).unwrap();
+          flight.glow = undefined;
+        }
         const t = easeInOut(clamp(flight.time/.34));
         if (t >= 1) {
           remove(entry);
@@ -294,7 +337,10 @@ export function tableCards(world: World, parent: EntityHandle, spawnModel: CardS
       }
     },
     dispose() {
-      for (const entry of returning.keys()) remove(entry);
+      for (const [entry,flight] of returning) {
+        if (flight.glow) world.despawn(flight.glow).unwrap();
+        remove(entry);
+      }
       returning.clear();
       for (const entries of Object.values(cards)) {
         for (const entry of entries.values()) remove(entry);

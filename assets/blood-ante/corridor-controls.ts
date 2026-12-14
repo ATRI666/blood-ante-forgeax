@@ -110,6 +110,11 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   let directResume = false;
   let revealFrame = 0;
   let sceneChanged: (() => boolean) | undefined;
+  const onVisibility = () => {
+    if (menu || !sound.isReady) return; // The menu manages its own exit dialog.
+    if (doc.hidden) sound.suspend();
+    else sound.resume();
+  };
   const walk = async (resume: boolean) => {
     if (starting) return;
     starting = true;
@@ -117,7 +122,11 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     const fade = menu?.fade(directResume);
     try {
       await sound.unlock();
-      if (active && sound.isReady) sound.startCorridorDrone();
+      if (active && sound.isReady) {
+        if (!directResume) sound.startAmbient();
+        sound.startCorridorDrone();
+        if (doc.hidden) sound.suspend();
+      }
       await prepare();
     } catch (error) {
       subtitle.textContent = '音频准备失败：' + String(error);
@@ -132,6 +141,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
+    doc.removeEventListener('visibilitychange', onVisibility);
     doc.removeEventListener('ba-flight-approach',approach);
     doc.removeEventListener('ba-paper-landed', landed);
     window?.cancelAnimationFrame(revealFrame);
@@ -251,7 +261,8 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       }
     }
     if (event.phase === 'done') {
-      if (sound.isReady) sound.stopCorridorDrone();
+      doc.removeEventListener('visibilitychange', onVisibility);
+      if (sound.isReady) sound.stopCorridorDrone(0.4);
       if (event.side === 'R' && checkpoint) {
         if (directResume) {
           overlay.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:120;background:#000';
@@ -266,6 +277,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       detach();
     }
   };
+  doc.addEventListener('visibilitychange', onVisibility);
   port.addEventListener('message', receive);
   root.append(overlay);
   port.start();

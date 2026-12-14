@@ -1,3 +1,4 @@
+import { landscapeHint, landscapeStyle } from '../landscape.ts';
 import { paintContract } from '../contract-paper.ts';
 import { art } from './art.ts';
 import { districts } from './districts.ts';
@@ -8,6 +9,7 @@ import type { StartupUiTemplate } from '@forgeax/engine/devkit/plugin-build';
 
 export const flight: StartupUiTemplate = {
   html: `<div id="ba-flight"><canvas aria-hidden="true"></canvas>
+    ${landscapeHint}
     <div class="flight-meter" role="progressbar" aria-label="正在赴约" aria-valuemin="0" aria-valuemax="100">
       <div class="inscription">血契正在生效<span>···</span><output>0%</output></div>
       <div class="thread"><i></i></div>
@@ -15,6 +17,7 @@ export const flight: StartupUiTemplate = {
     <button hidden type="button">重新加载</button>
   </div>`,
   css: `
+    ${landscapeStyle}
     #forgeax-loading.forgeax-startup-custom {background:transparent;opacity:1!important;overflow:hidden;padding:0;transition:none}
     html[data-ba-flight] #game-ui .ba-title{visibility:hidden}
     #ba-flight{position:fixed;inset:0;overflow:hidden;z-index:2147483646;pointer-events:auto;isolation:isolate;user-select:none;background:#0e0c10;color:#f9d9ac}

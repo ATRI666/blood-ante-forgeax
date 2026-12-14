@@ -1,3 +1,9 @@
+import { sawFocus } from './saw-motion.ts';
+import type { BeginSaw } from './saw-stage.ts';
+import { magnifierAction, type LensEffect } from './magnifier-action.ts';
+import { lensCenter } from './magnifier-motion.ts';
+import { syringeAction } from './syringe-action.ts';
+import { syringeTiming, syringeFocus, type SyringeCue } from './syringe-motion.ts';
 import { ITEM_ACTION_SPECS, itemActionCamera } from './item-action-config.ts';
 import { ITEM_PART_GEOMETRY } from './item-action-geometry.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
@@ -13,7 +19,7 @@ import {
 } from '@forgeax/engine/render';
 import { ChildOf, Name, Transform } from '@forgeax/engine/scene';
 import type { AssetHandle } from '@forgeax/engine/types';
-import type { ActorId, ItemId } from './original/game/GameEngine.ts';
+import type { ActorId, ItemId, Chamber } from './original/game/GameEngine.ts';
 import { linearColor } from './table-layout.ts';
 import { paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
@@ -26,9 +32,9 @@ import { propKit } from './table-props.ts';
  * 原生此前只有 `actionPose` 的通用轨迹（靠近 → 脉冲 → 收回），八件道具的分项部件与效果时点缺失。
  *
  * 本模块补齐兼容层 `setup`（474-532）的分项部件与 `pose`（636-855）的分项手势：
- * - `saw`：程序化锯片 + 断料（`offcut`），往复拉锯后断料滚落
+ * - `saw`：场景模型分段、双手和落桌，消耗加成后由 sawStage 恢复
  * - `hammer`：枪管工件 + 冲击环（`impact`）闪光
- * - `magnifier`：枪管工件 + 手部微颤
+ * - `magnifier`：独立镜片、对焦读数与收镜共用道具时钟
  * - `sedative`：针帽 + 针孔，推药时活塞与药液同步后退
  * - `handcuffs`：被铐手腕（`targetWrist`）+ 袖筒，`CuffB` 扣合
  * - `aegis`：护盾脉冲环（`shieldPulse`）举起后外扩
@@ -91,11 +97,17 @@ export interface ItemActionHost {
   restHands(visible: boolean): void;
   /** 兼容层 `handMotion`：双手跟随动作根下的道具 / 支撑点（世界坐标） */
   handMotion(item: ItemId, tool: Vector, support: Vector, reach: number): void;
-  /** 兼容层 `presentSawCut`：锯短枪管后在枪身下留断管 */
-  sawCut(actor: ActorId): void;
+  beginSaw: BeginSaw;
+  syringeCue(id: SyringeCue): void;
+  actionHands(active: boolean): void;
+  lensEffect: LensEffect;
+  reducedMotion(): boolean;
 }
 
 interface Action {
+  saw?: ReturnType<BeginSaw>;
+  injection?: ReturnType<typeof syringeAction>;
+  magnifier?: ReturnType<typeof magnifierAction>;
   readonly item: ItemId;
   readonly actor: ActorId;
   readonly root: EntityHandle;
@@ -246,15 +258,9 @@ export function tableItemActions(
     const metal = (hex: number, metallic: number, roughness: number) => kit.material(Materials.standard({
       baseColor: [...linearColor(hex), 1], metallic, roughness,
     }));
-    if (item === 'saw' || item === 'hammer' || item === 'magnifier') {
-      // 兼容层 ItemActions.ts:288-296：工具处理的是摆在桌沿近侧的枪管段
-      const workpiece = item === 'saw'
-        ? kit.spawn(root, kit.mesh(ITEM_PART_GEOMETRY.sawWorkpiece().unwrap()),
-          metal(0x58564f, 0.35, 0.85), { pos: offset(target, [0, -0.09, 0]) })
-        : kit.spawn(root, kit.mesh(ITEM_PART_GEOMETRY.barrelWorkpiece().unwrap()),
-          metal(item === 'magnifier' ? 0x4a4439 : 0x58564f, item === 'magnifier' ? 0.1 : 0.4, 0.9),
-          { pos: offset(target, [0, -0.09, 0]), quat: euler(0, 0, Math.PI / 2) });
-      add('workpiece', workpiece);
+    if (item === 'hammer') {
+      add('workpiece',kit.spawn(root,kit.mesh(ITEM_PART_GEOMETRY.barrelWorkpiece().unwrap()),
+        metal(0x58564f,0.4,0.9),{pos:offset(target,[0,-0.09,0]),quat:euler(0,0,Math.PI/2)}));
     }
     if (item === 'sedative') {
       // 兼容层 ItemActions.ts:298-306：针帽 + 针孔
@@ -281,23 +287,6 @@ export function tableItemActions(
       hide(pulse, true);
       effectMaterials.set(pulse, pulseMaterial);
       add('shieldPulse', pulse);
-    }
-    if (item === 'saw') {
-      // 兼容层 ItemActions.ts:315-344：近景锯片用程序化几何（导入模型的锯齿在特写里读不出来）
-      hide(action.tool, true);
-      const saw = kit.group(root, {});
-      kit.spawn(saw, kit.mesh(ITEM_PART_GEOMETRY.sawBlade().unwrap()),
-        metal(0xa4a8a5, 0.45, 0.58), { pos: [0, 0, -0.004] });
-      kit.spawn(saw, kit.mesh(ITEM_PART_GEOMETRY.sawHandle().unwrap()),
-        metal(0x684226, 0, 0.82), { pos: [0, 0, -0.017] });
-      kit.spawn(saw, kit.mesh(ITEM_PART_GEOMETRY.sawClamp().unwrap()),
-        metal(0xa18148, 0.55, 0.5), { pos: [0.095, 0, 0] });
-      add('saw', saw);
-      // 兼容层 ItemActions.ts:342-343：断料
-      const offcut = kit.spawn(root, kit.mesh(ITEM_PART_GEOMETRY.offcut().unwrap()),
-        metal(0x67655f, 0.4, 0.8), {});
-      hide(offcut, true);
-      add('offcut', offcut);
     }
     if (item === 'hammer') {
       // 兼容层 ItemActions.ts:345-353：冲击环
@@ -367,7 +356,7 @@ export function tableItemActions(
     const take = span(t, 0, timings.start);
     const out = span(t, timings.release, timings.end);
     /** 兼容层 ItemActions.ts:649：`tool` 在等待 / 取消时才换成独立几何 */
-    const toolEntity = item === 'saw' ? parts.get('saw') ?? tool : tool;
+    const toolEntity = tool;
     setPos(toolEntity, mix(action.from, target, take));
     setQuat(toolEntity, euler(0, 0, 0));
     let support: Vector = target;
@@ -419,24 +408,6 @@ export function tableItemActions(
       if (dot) {
         hide(dot, !(t > 2.95));
         setPos(dot, [-0.23, 0.415, -0.02]);
-      }
-    } else if (item === 'magnifier') {
-      // 兼容层 ItemActions.ts:575-577
-      setQuat(toolEntity, euler(0, Math.PI + 0.18, -0.08));
-      const pos = posOf(toolEntity);
-      if (pos) setPos(toolEntity, [pos[0], pos[1] + Math.sin(t * 4) * 0.008 * (1 - out), pos[2]]);
-    } else if (item === 'saw') {
-      // 兼容层 ItemActions.ts:578-586：往复拉锯，2.6s 后断料滚落
-      const stroke = t > 0.7 && t < 2.6 ? Math.sin((t - timings.start) * Math.PI * 3.2) : 0;
-      const resting = offset(target, [0, -0.015, 0.02]);
-      setPos(toolEntity, t < timings.start
-        ? mix(action.from, resting, take)
-        : offset(target, [stroke * 0.1, -0.015, 0.02]));
-      const offcut = parts.get('offcut');
-      if (offcut) {
-        hide(offcut, !(t >= 2.6));
-        setPos(offcut, offset(target, [-0.12 - span(t, 2.6, 3.1) * 0.16, -0.09, 0.02]));
-        setQuat(offcut, euler(0, 0, span(t, 2.6, 3.1) * Math.PI));
       }
     } else if (item === 'hammer') {
       // 兼容层 ItemActions.ts:587-599：举起 → 砸下 → 冲击环闪光
@@ -554,7 +525,21 @@ export function tableItemActions(
     host.handMotion(item, gripWorld, supportWorld, take * (1 - out));
   };
 
+  const releaseCloseup = (action: Action) => {
+    if (!action.injection && !action.magnifier && !action.saw) return;
+    action.saw?.dispose();
+    action.injection?.dispose();
+    action.magnifier?.dispose();
+    if (action.actor === 'player') host.actionHands(false);
+  };
+
   return {
+    get presentation() {
+      if (!active) return null;
+      const {actor,item,time,committed}=active;
+      return {actor,item,time,committed};
+    },
+    get pendingRecovery() { return !!active?.injection && !active.committed; },
     get busy() {
       return active !== null;
     },
@@ -566,6 +551,7 @@ export function tableItemActions(
       fromWorld: Vector,
       round: number,
       level: number,
+      reading: Chamber | null = null,
     ) {
       this.cancel();
       const root = world.spawn(
@@ -594,6 +580,31 @@ export function tableItemActions(
         parts: new Map(), moving: [],
       };
       active = action;
+      if (item === 'saw') {
+        action.saw=host.beginSaw(root,model,from,actor);
+        if (actor==='player') {
+          host.actionHands(true);
+          host.focus(toWorld(action,sawFocus),actor,item);
+        }
+        action.saw.update(0);
+        return;
+      }
+      if (item === 'magnifier') {
+        action.magnifier=magnifierAction(world,assets,root,model,from,actor,reading,host.lensEffect,host.reducedMotion);
+        if (actor==='player') {
+          host.actionHands(true);
+          host.focus(toWorld(action,lensCenter),actor,item);
+        }
+        action.magnifier.update(0);
+        return;
+      }
+      if (item === 'sedative' && actor === 'player') {
+        action.injection = syringeAction(world,assets,root,model,from,host.syringeCue,host.reducedMotion);
+        host.actionHands(true);
+        action.injection.update(0);
+        host.focus(toWorld(action,syringeFocus),actor,item);
+        return;
+      }
       setup(action);
       host.restHands(false);
       // 兼容层 `peakFocus`：机位锚点取结算帧的道具位置（磁铁与切牌刀除外）
@@ -613,6 +624,7 @@ export function tableItemActions(
       const action = active;
       if (!action) return;
       active = null;
+      releaseCloseup(action);
       host.restHands(true);
       disposeRoot(action.root);
       host.rest();
@@ -631,22 +643,28 @@ export function tableItemActions(
     update(delta: number) {
       const action = active;
       if (!action || paused) return;
-      const { timings } = ITEM_ACTION_SPECS[action.item];
-      action.time = Math.min(timings.end, action.time + delta);
-      pose(action);
+      const timings = action.injection ? syringeTiming : ITEM_ACTION_SPECS[action.item].timings;
+      // Start the full reading interval on the first sharp frame, even after a slow frame.
+      const nextTime = action.time + delta;
+      action.time = action.magnifier && action.actor === 'player' && !action.committed && nextTime >= timings.commit - 1e-9
+        ? timings.commit : Math.min(timings.end,nextTime);
+      if (action.saw) action.saw.update(action.time);
+      else if (action.magnifier) action.magnifier.update(action.time);
+      else if (action.injection) action.injection.update(action.time);
+      else pose(action);
       if (!action.contact && action.time >= timings.contact) {
         action.contact = true;
         host.contact(action.item);
       }
       if (!action.committed && action.time >= timings.commit) {
         action.committed = true;
-        if (action.item === 'saw') host.sawCut(action.actor);
         host.commit(action.item);
       }
       if (action.time >= timings.end) this.finish(action);
     },
     finish(action: Action) {
       active = null;
+      releaseCloseup(action);
       // 兼容层 `finish`（757-784）：只有手铐要留在被铐住的腕上
       if (ITEM_ACTION_SPECS[action.item].remnant === 'cuffs') {
         remnants.push({ root: action.root, actor: action.actor, round: action.round, level: action.level });

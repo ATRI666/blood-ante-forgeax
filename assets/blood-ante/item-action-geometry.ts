@@ -1,10 +1,8 @@
 import {
   create2dGeometry,
   create2dRingGeometry,
-  createBoxGeometry,
   createConeGeometry,
   createCylinderGeometry,
-  createExtrusionGeometry,
   createPlaneGeometry,
   createTorusGeometry,
 } from '@forgeax/engine/geometry';
@@ -19,9 +17,7 @@ import {
  * 尺寸逐条对照兼容层 `src/scene/ItemActions.ts` 的 `setup`（474-532）。
  */
 export const ITEM_PART_GEOMETRY = {
-  /** 兼容层 ItemActions.ts:288-296：锯子处理的枪管段 */
-  sawWorkpiece: () => createBoxGeometry(0.24, 0.035, 0.055),
-  /** 兼容层 ItemActions.ts:288-296：重锤 / 放大镜处理的枪管段（开口圆筒） */
+  // 重锤特写的独立道具。
   barrelWorkpiece: () => createCylinderGeometry(0.022, 0.022, 0.17, 16, 1, true),
   /** 兼容层 ItemActions.ts:298-306：针帽 */
   sedativeCap: () => createCylinderGeometry(0.025, 0.025, 0.12, 12),
@@ -29,30 +25,6 @@ export const ITEM_PART_GEOMETRY = {
   puncture: () => create2dGeometry({ kind: 'circle', radius: 0.012, resolution: 12 }),
   /** 兼容层 ItemActions.ts:307-314：护盾脉冲环 */
   shieldPulse: () => createTorusGeometry(0.115, 0.004, 8, 40),
-  /** 兼容层 ItemActions.ts:315-344：近景锯片（程序化锯齿） */
-  sawBlade: () => {
-    const blade: { x: number; y: number }[] = [{ x: -0.18, y: 0.035 }, { x: 0.11, y: 0.035 }, { x: 0.11, y: -0.035 }];
-    for (let i = 0; i < 15; i += 1) {
-      const x = 0.11 - i * 0.0193;
-      blade.push({ x: x - 0.0096, y: -0.035 }, { x: x - 0.0193, y: -0.044 });
-    }
-    blade.push({ x: -0.18, y: -0.035 });
-    return createExtrusionGeometry(blade, 0.008);
-  },
-  /** 兼容层 ItemActions.ts:331-339：锯柄（带握孔） */
-  sawHandle: () => createExtrusionGeometry(
-    [{ x: 0.1, y: -0.052 }, { x: 0.23, y: -0.052 }, { x: 0.23, y: 0.052 }, { x: 0.1, y: 0.052 }],
-    0.034,
-    {
-      holes: [[{ x: 0.14, y: -0.026 }, { x: 0.14, y: 0.026 }, { x: 0.205, y: 0.026 }, { x: 0.205, y: -0.026 }]],
-      bevelSize: 0.004,
-      bevelSegments: 2,
-    },
-  ),
-  /** 兼容层 ItemActions.ts:340：锯片夹块 */
-  sawClamp: () => createBoxGeometry(0.018, 0.082, 0.042),
-  /** 兼容层 ItemActions.ts:342-343：断料 */
-  offcut: () => createBoxGeometry(0.07, 0.035, 0.055),
   /**
    * 兼容层 ItemActions.ts:345-353：冲击环 `THREE.RingGeometry(0.026, 0.035, 24)`。
    * 引擎的 `create2dRingGeometry` 收的是「闭合形状 + 内缩厚度」，不接受 `annulus`：

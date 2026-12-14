@@ -1,3 +1,4 @@
+import { lensCamera, lensCenter } from './magnifier-motion.ts';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { quat } from '@forgeax/engine/math';
 import { Camera } from '@forgeax/engine/render';
@@ -65,9 +66,6 @@ const CHAPTER_FOV = [42, 41, 40] as const;
 const SUPPLY_TRAY_CENTER_X = -2.26;
 const BULLET_TRAY_LOOK: Vector = [1.85, TABLE_TOP + 0.06, 0];
 const BOSS_HEAD_FALLBACK: Vector = [0, 2.2, BOSS_Z + 0.2];
-/** 放大镜揭示弹膛后保持特写的时长（兼容层 `MAGNIFY_HOLD_SECONDS`） */
-export const MAGNIFY_HOLD_SECONDS = 2.2;
-
 const CLOSEUP_SHOTS: readonly CameraShot[] = ['bloodPlayer', 'bloodBoss', 'bossHead'];
 
 const offset = (base: Vector, delta: Vector): Vector => [
@@ -105,7 +103,11 @@ export function shotFraming(shot: CameraShot, focus: CameraFocus): ShotFraming |
     case 'bulletTray':
       return { position: offset(BULLET_TRAY_LOOK, [0.18, 0.95, 1.3]), lookAt: BULLET_TRAY_LOOK, fov: 34 };
     case 'magnify':
-      return { position: [0.68, 2.02, 1.62], lookAt: [0, 1.0, 0.06], fov: 30 };
+      {
+        const lookAt=offset(lensCenter,[0,TABLE_TOP,1.12]);
+        const [x,y,z]=lensCamera.direction, d=lensCamera.distance;
+        return { position:offset(lookAt,[x*d,y*d,z*d]),lookAt,fov:lensCamera.fov };
+      }
     case 'execute':
       return { position: [0.32, 2.32, 1.86], lookAt: [0, 1.32, -1.02], fov: 38 };
     case 'playerDown':
@@ -161,7 +163,7 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
     travel = push && seconds > 0 ? { from: push, to: 0, time: 0, seconds } : null;
     if (!travel) push = 0;
   };
-  let magnifyLeft = 0;
+  let revealPush = 0;
   let writtenFov = Number.NaN;
   /** 场景时钟：呼吸 / 漂移 / 视线摆动都用它（兼容层 `this.elapsed`） */
   let clock = 0;
@@ -176,7 +178,7 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
 
   const write = (delta: number) => {
     clock += delta;
-    const closeup = isCloseup(shot);
+    const closeup = isCloseup(shot) || shot === 'magnify';
     const breathe = Math.sin(clock * 0.62) * 0.012;
     let sx = 0;
     let sy = 0;
@@ -208,7 +210,7 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
         base.lookAt[2],
       ];
     const dx = look[0] - position[0], dy = look[1] - position[1], dz = look[2] - position[2];
-    const scale = push / (Math.hypot(dx, dy, dz) || 1);
+    const scale = (push + revealPush * .18) / (Math.hypot(dx, dy, dz) || 1);
     written = [position[0] + dx * scale, position[1] + dy * scale, position[2] + dz * scale];
     const view = quat.fromLookAt(quat.create(), position, look, [0, 1, 0]);
     const x = view[0] ?? 0;
@@ -245,12 +247,16 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
     to = framing;
     duration = Math.max(0.001, seconds);
     blend = 0;
-    magnifyLeft = next === 'magnify' ? MAGNIFY_HOLD_SECONDS : 0;
     return true;
   };
 
   return {
     billboard,
+    focusTrump(active: boolean, delta: number) {
+      const target = active && shot === 'table' ? 1 : 0;
+      revealPush += (target - revealPush) * Math.min(1, delta * 9);
+      if (Math.abs(revealPush - target) < .001) revealPush = target;
+    },
     get cameraBlend() { return blend; },
     get pushDistance() { return push; },
     cancelExecution,
@@ -320,7 +326,6 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
       base = framing;
       blend = 1;
       cancelExecution(0);
-      magnifyLeft = next === 'magnify' ? MAGNIFY_HOLD_SECONDS : 0;
       write(0);
       return true;
     },
@@ -344,10 +349,6 @@ export function tableCamera(world: World, camera: EntityHandle, focus: CameraFoc
         zoomTime += delta;
         if (zoomTime >= 0) base = { ...base, fov: 42 - 6 * easeInOutCubic(clamp01(zoomTime / 0.9)) };
         if (zoomTime >= 0.9) zoomTime = null;
-      }
-      if (magnifyLeft > 0) {
-        magnifyLeft -= delta;
-        if (magnifyLeft <= 0 && shot === 'magnify') begin('table', 0.9);
       }
       write(delta);
     },
