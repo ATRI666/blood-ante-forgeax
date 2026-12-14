@@ -76,6 +76,16 @@ export function attachTableControls(
   root.append(flash);
   const vision = playerVision(root);
   // The real glass is centred for the duration of the optical effect.
+  const flip = doc.createElement('div');
+  flip.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:53;background:radial-gradient(circle,#202027,#060609 45%)';
+  const shadow=doc.createElement('div');
+  shadow.style.cssText='position:absolute;width:14vh;height:33vh;left:50%;top:50%;background:#07070a;border:.46vh solid #c0bdb4;border-radius:48% 48% 8% 8% / 25% 25% 3% 3%;box-shadow:0 0 2vh #f0ede426,inset 0 0 3vh #eeeeed17';
+  const rim=doc.createElement('div');
+  rim.style.cssText='position:absolute;bottom:2%;left:-7%;width:114%;height:8%;background:#09090d;border:.4vh solid #c0bdb4;border-radius:10%';
+  shadow.append(rim);
+  flip.append(shadow);
+  flip.hidden=true;
+  root.append(flip);
   const lensShade = doc.createElement('div');
   lensShade.style.cssText = 'position:fixed;inset:0;z-index:52;pointer-events:none;background:radial-gradient(circle,transparent 21vh,#100d0a38 25vh,#09060488 40vh,#040302cd 78vh)';
   const lensBlur = doc.createElement('div');
@@ -799,6 +809,7 @@ export function attachTableControls(
   let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
+    flip.style.visibility=state.paused ? 'hidden' : 'visible';
     lensShade.style.visibility=state.paused ? 'hidden' : 'visible';
     if (trial.sync(state, targetArmed)) {
       tutorial.mark('trial');
@@ -945,6 +956,20 @@ export function attachTableControls(
           changed = sceneHint !== data.text;
           sceneHint = data.text;
           break;
+        case 'hammerFlip': {
+          const t=data.time;
+          flip.hidden=t<1.6 || t>=2.3;
+          if (!flip.hidden) {
+            const k=Math.max(0,Math.min(1,(t-1.75)/.367));
+            flip.style.opacity=String(Math.min(1,(t-1.6)/.07,(2.3-t)/.08));
+            shadow.style.opacity=String(Math.max(0,Math.min(1,(t-1.68)/.066,(2.219-t)/.083)));
+            shadow.style.transform='translate(-50%,-50%) rotate('+180*k*k*(3-2*k)+'deg)';
+          }
+          return;
+        }
+        case 'itemCue':
+          if(!doc.hidden && audio.isReady) audio.playItemContact(data.item);
+          return;
         case 'lensEffect':
           lensEffect(data.shade,data.focus);
           return;
@@ -1197,6 +1222,7 @@ export function attachTableControls(
     surface?.removeEventListener('pointerleave', leave);
     doc.defaultView?.removeEventListener('blur', leave);
     lensEffect(0,0);
+    flip.remove();
     lensShade.remove();
     flash.remove();vision.clear();
     tooltip.remove();

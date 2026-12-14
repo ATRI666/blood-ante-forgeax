@@ -209,6 +209,36 @@ export class SoundEngine {
     this.tone(t+.006,.21,1632,1611,.011,'sine')
   }
 
+  playItemContact(item: string): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t=this.ctx.currentTime+.004
+    switch(item){
+      case 'hammer':
+        this.tone(t,.24,153,41,.26,'sine')
+        this.noiseHit(t,.13,780,1.1,.19,'bandpass')
+        this.tone(t+.006,.32,1370,1290,.039,'triangle')
+        this.noiseHit(t+.26,.33,510,1.2,.06,'bandpass')
+        break
+      case 'aegis':
+        this.playLensFocus()
+        this.tone(t+.3,.4,830,643,.041,'sine')
+        break
+      case 'handcuffs':
+        for(const d of [0,.086,.14]) this.noiseHit(t+d,.052,3150,2.1,.12,'bandpass')
+        this.tone(t+.14,.12,905,586,.056,'triangle')
+        break
+      case 'iou':
+        this.noiseHit(t,.17,1540,1.5,.04,'bandpass')
+        this.tone(t+.535,.135,167,61,.19,'sine')
+        this.noiseHit(t+.535,.12,560,.95,.12,'bandpass')
+        break
+      case 'gloves':
+        this.noiseHit(t,.37,960,1.3,.085,'bandpass')
+        this.noiseHit(t+.18,.32,480,1.1,.06,'bandpass')
+        break
+    }
+  }
+
   playSaw(cue: SawCue): void {
     if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
     const t = this.ctx.currentTime + .004

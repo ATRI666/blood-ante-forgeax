@@ -5,7 +5,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { Transform } from '@forgeax/engine/scene';
 import { flatRotation } from './table-buttons.ts';
-import { tablePlayerHand } from './player-hand.ts';
+import { rotation, tablePlayerHand } from './player-hand.ts';
 import { propKit } from './table-props.ts';
 
 type Vector = readonly [number, number, number];
@@ -149,7 +149,7 @@ export function tableIntroHands(
         const rest=introHandRest(hand.side);
         const at=rest.map((v,i)=>v+(point[i]!-v)*reach) as Mutable;
         world.set(hand.entity,Transform,{pos:at,
-          quat:flatRotation(rot[0]*reach,hand.side*.08*(1-reach)+rot[1]*reach)}).unwrap();
+          quat:rotation(rot[0]*reach,hand.side*.08*(1-reach)+rot[1]*reach,hand.side*rot[2]*reach)}).unwrap();
       }
     },
     reach(){reach=.001},

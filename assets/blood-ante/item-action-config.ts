@@ -65,10 +65,11 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
   ),
   saw: spec(sawTiming, { sound: 'metal' }),
   hammer: spec(
-    { start: 0.7, contact: 1.35, commit: 1.4, end: 2.6, release: 2.2 },
+    { start: 0.7, contact: 1.48, commit: 1.68, end: 2.8, release: 2.28 },
     {
-      propScale: 0.52,
-      target: [0.06, 0.43, -0.24],
+      propScale: 1.05,
+      rightRotation: [-.13,-.25,-.82],
+      target: [0.025, 0.095, -0.09],
       grip: { offset: [0, 0.02, -0.15], local: true },
       support: { offset: [-0.16, -0.1, 0.1], from: 'target' },
       leftRotation: [0.1, -0.4, Math.PI * 0.45],
@@ -87,9 +88,10 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
     },
   ),
   aegis: spec(
-    { start: 0.6, contact: 1.4, commit: 1.7, end: 2.5, release: 2.1 },
+    { start: 0.6, contact: 1.4, commit: 1.7, end: 3.2, release: 2.55 },
     {
-      propScale: 0.42,
+      propScale: 0.81,
+      rightRotation: [.14,-.32,-.57],
       grip: { offset: [0.12, 0.035, 0.06] },
       support: { offset: [-0.13, 0.035, 0.06], from: 'tool' },
       leftRotation: [0.1, -0.45, -Math.PI * 0.28],
@@ -120,7 +122,7 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
     },
   ),
   iou: spec(
-    { start: 0.7, contact: 1.55, commit: 2.1, end: 3, release: 2.6 },
+    { start: 0.7, contact: 1.55, commit: 2.1, end: 3.6, release: 2.92 },
     {
       hero: 'paper',
       target: [-0.1, 0.006, -0.3],
@@ -143,10 +145,10 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
     },
   ),
   gloves: spec(
-    { start: 0.6, contact: 1.1, commit: 1.6, end: 2.8, release: 2.4 },
+    { start: 0.6, contact: 1.05, commit: 1.32, end: 1.98, release: 1.76 },
     {
       propScale: 0.5,
-      target: [0.78, 1.12, -0.92],
+      target: [0.24, 0.32, 0.02],
       grip: { offset: [0.04, 0.02, 0.08] },
       support: { offset: [-0.18, -0.08, 0.04], from: 'tool' },
       leftRotation: [0.1, -0.35, -Math.PI * 0.3],

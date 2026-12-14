@@ -594,6 +594,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const itemActions = tableItemActions(world, assets, tableRoot, {
         focus: (point, _actor, item) => {
           // 兼容层 `focusItemAction`：沿固定方向退 `distance`，用该件的 fov
+          if(item==='gloves'){
+            cameraRig.frame({position:[1.15,3.8,3.45],lookAt:[1.15,1.08,0],fov:46},.46);
+            return;
+          }
           if(item==='saw'){
             cameraRig.frame({position:[point[0]+sawView[0],point[1]+sawView[1],point[2]+sawView[2]],lookAt:point,fov:34},.7);
             return;
@@ -613,8 +617,29 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }, item === 'sedative' ? .76 : .55);
         },
         rest: () => { setShot('table', 0.8); },
-        contact: () => {},
-        commit: () => {},
+        contact(item) {
+          if (item==='hammer' && !reducedMotion) cameraRig.shake(.021,.15);
+          if (item!=='saw' && item!=='sedative' && item!=='magnifier')
+            postScene({channel:sceneChannel,type:'itemCue',item});
+        },
+        flip: time=>postScene({channel:sceneChannel,type:'hammerFlip',time}),
+        commit(item) {
+          if (latestState && (item==='iou'||item==='sedative')) closeup.syncBlood(latestState);
+        },
+        bossFocus(point,item,landing) {
+          if(item==='handcuffs' && landing){
+            // Follow the throw to the player's resting wrist.
+            cameraRig.frame({position:[.28,2.14,3.26],lookAt:point,fov:36},.58);
+            return;
+          }
+          const low=item==='iou'||item==='saw';
+          const high=item==='gloves';
+          cameraRig.frame({
+            position:high?[.72,3.8,3.45]:[point[0]+.16,low?2.54:1.93,point[2]+(low?1.49:2.08)],
+            lookAt:high?[.95,1.08,0]:[point[0],low?1.15:1.48,point[2]],
+            fov:high?46:low?36:39,
+          },.57);
+        },
         // 原生没有独立 ActionHand：直接复用前景双手，所以演出期间保持可见
         restHands: () => {},
         handMotion: (item, grip, support, reach) => introHands.handleItem(item, grip, support, reach),
@@ -631,8 +656,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield itemActions.dispose;
 
       // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
-      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem, undefined,
-        (actor, item, model, from, round, level, reading) => itemActions.start(actor, item, model, from, round, level, reading));
+      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem,
+        (actor, item, model, from, round, level, reading, outcome) => itemActions.start(actor, item, model, from, round, level, reading, outcome));
       itemGrid.setExternalIdle(() => !itemActions.busy);
       const bulletTray = tableBulletTray(world, assets, tableRoot);
       yield () => {
@@ -968,7 +993,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         }
         saw.event(event,state);
         if(event.type==='itemUsed'){
-          itemGrid.use(event.actor,event.item,state);
+          itemGrid.use(event.actor,event.item,state,event);
           // 兼容层 App.tsx:1141：偷取成功才退出手套选择态（失败时保持可重选）
           if(event.actor==='player'&&event.item==='gloves') setSteal(false);
         }
@@ -1265,13 +1290,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
           buttons.setSuspension(third?rig.weight:0);
           const angle=rig.weight*Math.PI;
           const breath=.009*Math.sin(lampClock*1.7);
+          const gesture=itemActions.bossPose;
           const tilt=pitch+angle;
           const pivot = BOSS_POSE_PROFILES[BOSS_VISUAL_LEVEL]!.pivotY;
           quat.fromEuler(tmpBodyQ, tilt, angle + sample.yaw, sample.roll, 'XYZ');
           const x = tmpBodyQ[0]!, qy = tmpBodyQ[1]!, qz = tmpBodyQ[2]!, w = tmpBodyQ[3]!;
           bossPosBuf[0] = rig.sway;
           bossPosBuf[1] = bossPosition[1]+y+breath+rig.lift+2*pivot*(x*x+qz*qz);
-          bossPosBuf[2] = bossPosition[2]+z-2*pivot*(qy*qz+w*x);
+          bossPosBuf[2] = bossPosition[2]+z+(gesture?.lean??0)-2*pivot*(qy*qz+w*x);
           bossQuatBuf[0] = x; bossQuatBuf[1] = qy; bossQuatBuf[2] = qz; bossQuatBuf[3] = w;
           world.set(boss, Transform, { pos: bossPosBuf, quat: bossQuatBuf }).unwrap();
           const curPoseState = pose.state();
@@ -1286,14 +1312,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
             latestState?.levelIndex === 0,
             bossCapHeight,
             armCtxBuf,
-            armPoseBuf);
+            armPoseBuf,gesture);
           const second=latestState?.levelIndex===1 && alive;
           const idle=curPoseState==='idle';
           const tiltRoll=affliction.update(delta,second,idle&&!reducedMotion&&!closeup.active);
           const t=lampClock;
           const sweep=Math.sin(t*.37)*.55+Math.sin(t*.19+2.3)*.45;
           const glance=Math.max(0,Math.sin(t*.165-.6))**6;
-          const scan=second&&!reducedMotion;
+          const scan=second&&!reducedMotion&&!gesture;
           const gazeYaw=scan?sweep*(1-glance)*.20+Math.sin(t*.83)*.012:0;
           const gazePitch=third&&alive&&idle?-.025:scan?Math.cos(t*.29)*.045-glance*.05:0;
           const snapOffset = snap > 0 ? .27*Math.sin(Math.PI*snap/.38) : 0;
@@ -1307,7 +1333,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
             world.set(head.entity, Transform, {
               pos: headPosBuf,
               quat: headAfterInto(headQuatBuf, head.rest,
-                headPitch-snapOffset+(gazePitch-angle)*sample.lookWeight,
+                headPitch-snapOffset+(gesture?.reach??0)*.13+(gazePitch-angle)*sample.lookWeight,
                 sample.headYaw+(gazeYaw-angle)*sample.lookWeight,sample.headRoll+tiltRoll),
             }).unwrap();
           }

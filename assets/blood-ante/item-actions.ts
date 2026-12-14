@@ -1,3 +1,4 @@
+import type { BossItemPose } from './boss-arms.ts';
 import { sawFocus } from './saw-motion.ts';
 import type { BeginSaw } from './saw-stage.ts';
 import { magnifierAction, type LensEffect } from './magnifier-action.ts';
@@ -24,30 +25,7 @@ import { linearColor } from './table-layout.ts';
 import { paintedTexture } from './table-buttons.ts';
 import { propKit } from './table-props.ts';
 
-/**
- * 道具使用演出：对齐兼容层 `src/scene/ItemActions.ts`。
- *
- * 兼容层把每次使用做成一段独立特写：动作根抬到桌面、道具按 `ITEM_ACTION_SPECS` 归一化后
- * 落到 `target`、双手按 `grip` / `support` 跟随、按 `timings` 触发接触与结算。
- * 原生此前只有 `actionPose` 的通用轨迹（靠近 → 脉冲 → 收回），八件道具的分项部件与效果时点缺失。
- *
- * 本模块补齐兼容层 `setup`（474-532）的分项部件与 `pose`（636-855）的分项手势：
- * - `saw`：场景模型分段、双手和落桌，消耗加成后由 sawStage 恢复
- * - `hammer`：枪管工件 + 冲击环（`impact`）闪光
- * - `magnifier`：独立镜片、对焦读数与收镜共用道具时钟
- * - `sedative`：针帽 + 针孔，推药时活塞与药液同步后退
- * - `handcuffs`：被铐手腕（`targetWrist`）+ 袖筒，`CuffB` 扣合
- * - `aegis`：护盾脉冲环（`shieldPulse`）举起后外扩
- * - `iou`：借据纸 + 签名 + 钢笔 / 印章两段
- * - `gloves`：纯轨迹，无分项部件
- *
- * 已知差异：
- * - 兼容层 `ActionHand` 会按 `grip()` 逐顶点弯指，原生复用前景双手做位置 / 朝向跟随（见 table-hands.ts）。
- * - 兼容层的 `magnet` / `cutter` / `seal` / `hourglass` 是 `LegacyAnimationId`，正常游玩不可达
- *   （`ItemActions.start` 的 `waiting` 从不置 true，只有开发预览桥能触发），原生同样不接。
- * - 兼容层 `tameProp` 的材质压暗在引擎里没有对应通道，道具沿用导入材质。
- */
-
+// Inventory models and the dealer rig share a single, pausable presentation clock.
 type Vector = readonly [number, number, number];
 type Mutable = [number, number, number];
 type Quat = readonly [number, number, number, number];
@@ -85,6 +63,18 @@ const asQuat = (value: { [index: number]: number | undefined }): Quat => [
 const euler = (x: number, y: number, z: number, order: 'XYZ' | 'YXZ' = 'XYZ'): Quat =>
   asQuat(quat.fromEuler(quat.create(), x, y, z, order));
 
+export type ItemOutcome = {
+  next?: {item:ItemId; model:EntityHandle; from:Vector};
+  discarded?: Chamber;
+  debt?: 'gain' | 'loss';
+};
+
+const originZ=(actor:ActorId)=>actor==='player'?ROOT_Z:-2.24;
+function localPoint(actor:ActorId,point:Vector):Mutable {
+  const sign=actor==='player'?1:-1;
+  return [point[0]*sign,point[1]-TABLE_TOP,(point[2]-originZ(actor))*sign];
+}
+
 export interface ItemActionHost {
   /** 动作特写机位：兼容层 `focusItemAction`（玩家侧专用，Boss 保持桌面机位） */
   focus(point: Vector, actor: ActorId, item: ItemId): void;
@@ -97,6 +87,8 @@ export interface ItemActionHost {
   restHands(visible: boolean): void;
   /** 兼容层 `handMotion`：双手跟随动作根下的道具 / 支撑点（世界坐标） */
   handMotion(item: ItemId, tool: Vector, support: Vector, reach: number): void;
+  flip?(time:number):void;
+  bossFocus?(point:Vector,item:ItemId,landing?:boolean):void;
   beginSaw: BeginSaw;
   syringeCue(id: SyringeCue): void;
   actionHands(active: boolean): void;
@@ -105,6 +97,13 @@ export interface ItemActionHost {
 }
 
 interface Action {
+  outcome: ItemOutcome;
+  reading: Chamber|null;
+  kit: ReturnType<typeof propKit>;
+  texture?: ReturnType<typeof paintedTexture>;
+  pose?: BossItemPose;
+  unlock?: number;
+  followed?:boolean;
   saw?: ReturnType<BeginSaw>;
   injection?: ReturnType<typeof syringeAction>;
   magnifier?: ReturnType<typeof magnifierAction>;
@@ -178,11 +177,8 @@ export function tableItemActions(
   parent: EntityHandle,
   host: ItemActionHost,
 ) {
-  const kit = propKit(world, assets);
   let active: Action | null = null;
-  /** 兼容层 `remnants`：只有手铐要留在被铐住的腕上 */
-  const remnants: { root: EntityHandle; actor: ActorId; round: number; level: number }[] = [];
-  const textures: ReturnType<typeof paintedTexture>[] = [];
+  const remnants:Action[]=[];
   let paused = false;
 
   const hide = (entity: EntityHandle, hidden: boolean) => {
@@ -240,7 +236,7 @@ export function tableItemActions(
   /** 动作根本地坐标 → 世界坐标（根只有平移 + 绕 Y 的 180° 转身） */
   const toWorld = (action: Action, local: Vector): Mutable => {
     const sign = action.actor === 'player' ? 1 : -1;
-    return [local[0] * sign, local[1] + TABLE_TOP, local[2] * sign + sign * ROOT_Z];
+    return [local[0] * sign, local[1] + TABLE_TOP, local[2] * sign + originZ(action.actor)];
   };
 
   const disposeRoot = (root: EntityHandle) => {
@@ -248,9 +244,34 @@ export function tableItemActions(
     world.despawn(root).unwrap();
   };
 
+  const release = (action:Action) => {
+    for(const entity of action.parts.values()) effectMaterials.delete(entity);
+    action.kit.dispose();
+    if(action.texture) assets.release(action.texture).unwrap();
+    disposeRoot(action.root);
+  };
+
+  function dealer(action:Action,grip:Vector,support:Vector) {
+    const {item,time:t}=action;
+    const {start,end,release}=ITEM_ACTION_SPECS[item].timings;
+    const reach=span(t,.04,start)*(1-span(t,release,end));
+    const brace=span(t,.22,start+.15)*(1-span(t,release-.14,end-.12));
+    action.pose={grip:toWorld(action,grip),support:toWorld(action,support),
+      reach,brace,lean:(action.level===2?.18:.36)*span(t,0,start)*(1-span(t,release,end))};
+  }
+  function followSpecial(action:Action){
+    if(action.actor!=='boss') return;
+    const p=posOf(action.tool)??action.from;
+    if(action.item==='magnifier'){
+      dealer(action,offset(p,[.07,-.04,.075]),offset(p,[-.19,-.035,-.035]));
+    }else{
+      dealer(action,offset(p,[.16,.135,.03]),[-.23,.145,.12]);
+    }
+  }
+
   /** 兼容层 `setup`（474-532）：按道具补分项部件。 */
   const setup = (action: Action) => {
-    const { item, root, parts, target } = action;
+    const { item, root, parts, target, kit } = action;
     const add = (name: string, entity: EntityHandle) => {
       parts.set(name, entity);
       return entity;
@@ -258,9 +279,14 @@ export function tableItemActions(
     const metal = (hex: number, metallic: number, roughness: number) => kit.material(Materials.standard({
       baseColor: [...linearColor(hex), 1], metallic, roughness,
     }));
-    if (item === 'hammer') {
-      add('workpiece',kit.spawn(root,kit.mesh(ITEM_PART_GEOMETRY.barrelWorkpiece().unwrap()),
-        metal(0x58564f,0.4,0.9),{pos:offset(target,[0,-0.09,0]),quat:euler(0,0,Math.PI/2)}));
+    if(item==='gloves' && action.outcome.next){
+      const {model,from}=action.outcome.next;
+      world.set(model,ChildOf,{parent:root}).unwrap();
+      setPos(model,localPoint(action.actor,from));
+      add('catch',model);
+      const strand=kit.mesh(ITEM_PART_GEOMETRY.shadow().unwrap());
+      const shade=metal(0x190f17,.12,.87);
+      for(let i=0;i<5;i++) add('strand'+i,kit.spawn(root,strand,shade,{}));
     }
     if (item === 'sedative') {
       // 兼容层 ItemActions.ts:298-306：针帽 + 针孔
@@ -276,10 +302,14 @@ export function tableItemActions(
       add('puncture', puncture);
     }
     if (item === 'aegis') {
+      const echo=add('ejected',kit.group(root,{}));
+      const color=action.outcome.discarded==='live'?0xcb3826:0x5987c3;
+      kit.spawn(echo,kit.mesh(ITEM_PART_GEOMETRY.echo().unwrap()),metal(color,.2,.4),{});
+      kit.spawn(echo,kit.mesh(ITEM_PART_GEOMETRY.rim().unwrap()),metal(0xc69b59,.4,.4),{pos:[0,-.071,0]});
       // 兼容层 ItemActions.ts:307-314：护盾脉冲环
       const pulseMaterial = kit.material(Materials.standard({
-        baseColor: [...linearColor(0xffc15a), 0.8], metallic: 0, roughness: 1,
-        emissive: linearColor(0xffc15a), emissiveIntensity: 1,
+        baseColor: [...linearColor(color), 0.8], metallic: 0, roughness: 1,
+        emissive: linearColor(color), emissiveIntensity: 1,
         renderState: { blend: ALPHA_BLEND, depthWriteEnabled: false },
       }));
       const pulse = kit.spawn(root, kit.mesh(ITEM_PART_GEOMETRY.shieldPulse().unwrap()),
@@ -301,25 +331,28 @@ export function tableItemActions(
       effectMaterials.set(impact, impactMaterial);
       add('impact', impact);
     }
-    if (item === 'handcuffs') {
+    if (item === 'handcuffs' && action.actor==='player') {
       // 兼容层 ItemActions.ts:354-363：被铐住的手腕（对手的肤色）+ 袖筒
-      const wrist = kit.group(root, { pos: offset(target, [0, 0, -0.12]), quat: euler(0, Math.PI, 0) });
+      const wrist = kit.group(root, { pos: offset(target, [0, 0, .13]), quat: euler(0, Math.PI, 0) });
       kit.spawn(wrist, kit.mesh(ITEM_PART_GEOMETRY.wristSleeve().unwrap()),
         // 兼容层按层换袖筒颜色：第二层的对手穿更深的一档
-        metal(action.level === 1 ? 0x2c2522 : 0x34302b, 0, 1), { pos: [0, 0, 0.25], quat: euler(Math.PI / 2, 0, 0) });
+        metal(action.level===1?0x2c2522:0x34302b, 0, 1), { pos: [0, 0, 0.25], quat: euler(Math.PI / 2, 0, 0) });
       add('targetWrist', wrist);
     }
     if (item === 'iou') {
       // 兼容层 ItemActions.ts:364-394：借据纸 + 印章 + 签名 + 钢笔 / 印章工具
       hide(action.tool, true);
       const sheet = paper(kit, assets, root, '借 据\n\n血债记于此局\n\n立据人：', 0.42, 0.55);
-      textures.push(sheet.texture);
+      action.texture=sheet.texture;
       const sheetRoot = kit.group(root, {});
       world.set(sheet.entity, ChildOf, { parent: sheetRoot }).unwrap();
       add('paper', sheetRoot);
+      const sealColor=action.outcome.debt==='gain'?0xd3a653:0x98211b;
       const stamp = kit.spawn(root, kit.mesh(ITEM_PART_GEOMETRY.iouStamp().unwrap()),
-        metal(0x771c18, 0, 1), { quat: euler(-Math.PI / 2, 0, 0), scale: [0.65, 1, 1] });
+        metal(sealColor, 0, 1), { quat: euler(-Math.PI / 2, 0, 0), scale: [0.65, 1, 1] });
       hide(stamp, true);
+      add('sealWave',kit.spawn(root,kit.mesh(ITEM_PART_GEOMETRY.shieldPulse().unwrap()),
+        kit.material(Materials.unlit([...linearColor(sealColor),1])),{quat:euler(-Math.PI/2,0,0)}));
       add('stamp', stamp);
       const signature = kit.group(sheetRoot, { pos: [-0.055, 0.002, 0.13], scale: [0.01, 1, 1] });
       const ink = kit.material(Materials.standard({
@@ -410,31 +443,66 @@ export function tableItemActions(
         setPos(dot, [-0.23, 0.415, -0.02]);
       }
     } else if (item === 'hammer') {
-      // 兼容层 ItemActions.ts:587-599：举起 → 砸下 → 冲击环闪光
-      const impact = span(t, 1.05, 1.35);
-      const base = posOf(toolEntity);
-      if (base) {
-        setPos(toolEntity, [base[0],
-          base[1] + 0.52 * take * (1 - impact) + Math.sin(span(t, 1.35, 1.8) * Math.PI) * 0.14,
-          base[2]]);
-      }
-      setQuat(toolEntity, euler(-0.55 * (1 - impact), Math.PI, 0));
+      const load=span(t,.36,1.08)*(1-Math.pow(clamp01((t-1.255)/.225),2.72));
+      const recoil=span(t,1.49,1.61)*(1-span(t,1.61,1.83));
+      const center=mix(action.from,target,take);
+      center[0]+=.116*load+.024*recoil;
+      center[1]+=.385*load+.082*recoil;
+      center[2]+=.085*load;
+      setPos(tool,center);
+      setQuat(tool,euler(Math.PI+.86*load+.09*recoil,-.23,-Math.PI/2,'YXZ'));
+      gripOffset[2]=-.139;
       const flash = parts.get('impact');
       if (flash) {
-        const burst = span(t, 1.3, 1.42) * (1 - span(t, 1.55, 1.75));
+        const burst = span(t, 1.474, 1.503) * (1 - span(t, 1.54, 1.68));
         hide(flash, !(burst > 0.01));
-        setPos(flash, offset(target, [0, -0.065, 0.02]));
-        setScale(flash, 0.7 + span(t, 1.3, 1.75) * 1.8);
+        setPos(flash, offset(target, [.04, -.082, -.17]));
+        setScale(flash, 0.7 + span(t, 1.48, 1.68) * 4.8);
         setOpacity(flash, burst * 0.75);
+      }
+    } else if(item==='gloves' && action.outcome.next){
+      const point=localPoint(action.actor,action.outcome.next.from);
+      const hand=mix(action.from,target,take);
+      const cast=span(t,.48,1.05), pull=span(t,1.1,1.84);
+      const tip=mix(hand,offset(point,[0,.09,0]),cast*(1-pull));
+      tip[1]+=.31*Math.sin(Math.PI*cast*(1-pull));
+      setPos(tool,tip);
+      setQuat(tool,euler(.25*cast,-.45*cast,.29*pull));
+      setScale(tool,Math.max(.001,.84*(1-out)));
+      const caught=parts.get('catch')!;
+      setPos(caught,mix(point,offset(tip,[0,-.09,0]),span(t,1.02,1.12)));
+      setScale(caught,1-.23*pull);
+      let prev=hand;
+      for(let i=0;i<5;i++){
+        const end=(i+1)/5, next=mix(hand,tip,end);
+        next[1]+=.115*Math.sin(end*Math.PI)*cast*(1-pull);
+        const [x,y,z]=mix(prev,next,.5),dx=next[0]-prev[0],dy=next[1]-prev[1],dz=next[2]-prev[2];
+        const node=parts.get('strand'+i)!;
+        const len=Math.hypot(dx,dy,dz);
+        hide(node,len<.004);
+        world.set(node,Transform,{pos:[x,y,z],quat:euler(Math.atan2(Math.hypot(dx,dz),dy),Math.atan2(dx,dz),0,'YXZ'),
+          scale:[1.4-i*.16,Math.max(.001,len+.01),1.4-i*.16]}).unwrap();
+        prev=next;
       }
     } else if (item === 'handcuffs') {
       // 兼容层 ItemActions.ts:600-605：翻腕扣合，CuffB 收拢
       const base = posOf(toolEntity);
-      if (base) setPos(toolEntity, [base[0], base[1] + (1 - span(t, 0.6, 1.5)) * 0.1, base[2]]);
       setQuat(toolEntity, euler(Math.PI / 2 * span(t, 0.7, 1.4),
         0, Math.sin((t - 1.65) * 9) * 0.025 * span(t, 1.65, 1.9) * (1 - span(t, 2.2, 2.6))));
       const cuff = findByName(world, toolEntity, 'CuffB');
-      if (cuff) setQuat(cuff, euler(0, 0, (1 - span(t, 1.3, 1.65)) * 1.2));
+      if (cuff) setQuat(cuff, euler(0, 0, (1 - span(t, 1.3, 1.53)) * 1.2
+        + .09*Math.sin(44*(t-1.53))*span(t,1.53,1.55)*(1-span(t,1.55,1.86))));
+      const tug=.074*span(t,1.64,1.8)*(1-span(t,1.8,2.1));
+      if(action.actor==='boss'){
+        const cast=span(t,.7,1.45);
+        const p=mix(base??target,localPoint('boss',[.34,1.054,2.13]),cast);
+        p[1]+=.44*Math.sin(cast*Math.PI)+.26*take*(1-cast)+tug;
+        setPos(tool,p);
+      }else{
+        const wrist=parts.get('targetWrist')!;
+        setPos(wrist,offset(target,[0,tug,.13-.36*(1-span(t,.13,.8))]));
+        if(base) setPos(tool,offset(base,[0,tug+.1*(1-span(t,.6,1.5)),0]));
+      }
     } else if (item === 'aegis') {
       // 兼容层 ItemActions.ts:606-620：举起 → 绷紧 → 脉冲环外扩 → 收到桌角
       const raise = span(t, 0.55, 1.35);
@@ -444,6 +512,12 @@ export function tableItemActions(
       setQuat(toolEntity, euler(-0.12 * raise, 0, Math.sin(t * 2.2) * 0.025 * raise));
       const pos: Vector = posOf(toolEntity) ?? raised;
       setPos(toolEntity, mix(pos, [-0.78, 0.02, -0.2], out));
+      const echo=parts.get('ejected')!;
+      const arc=clamp01((t-1.7)/.63), bounce=clamp01((t-2.33)/.24);
+      hide(echo,t<1.7);
+      setPos(echo,[-.02-.4*arc-.09*bounce,.66*(1-arc)+.045+.91*arc*(1-arc)+.25*bounce*(1-bounce),
+        .22-.27*arc-.052*bounce]);
+      setQuat(echo,euler(0,.35*arc,Math.PI*(2.5*arc+.045*Math.sin(bounce*Math.PI))));
       const pulse = parts.get('shieldPulse');
       if (pulse) {
         const glow = span(t, 1.5, 1.65) * (1 - span(t, 1.95, 2.2));
@@ -460,7 +534,14 @@ export function tableItemActions(
       const stampTool = parts.get('stampTool');
       const signature = parts.get('signature');
       if (!sheet || !pen || !stampTool || !signature) return;
-      const sheetPos = offset(target, [0, 0, -span(t, 2.1, 2.6) * 0.12]);
+      const sheetPos=mix(action.from,target,take);
+      sheetPos[1]+=.17*Math.sin(Math.PI*take)+.005;
+      sheetPos[2]-=span(t,2.47,2.94)*.09;
+      const wave=parts.get('sealWave')!;
+      const pulse=span(t,2.1,2.82);
+      hide(wave,t<2.1 || t>=2.82);
+      setPos(wave,offset(sheetPos,[.04,.008,.12]));
+      setScale(wave,action.outcome.debt==='gain'?.36+1.37*pulse:1.72-1.37*pulse);
       setPos(sheet, sheetPos);
       const sign = span(t, 1.05, 1.55);
       const signed = span(t, 1.15, 1.7);
@@ -469,14 +550,14 @@ export function tableItemActions(
       hide(signature, !(signed > 0.01));
       world.set(signature, Transform, { scale: [Math.max(0.01, signed), 1, 1] }).unwrap();
       if (t < 1.82) {
-        const penPos = offset(sheetPos, [-0.055 + sign * 0.12, 0.025 + (1 - sign) * 0.12 + lift * 0.14, 0.07]);
+        const penPos = offset(sheetPos, [-.055+sign*.104,.004+.12*(1-span(t,.74,1.05))+.11*lift,.13+.013*Math.sin(sign*Math.PI*4)]);
         setPos(toolEntity, penPos);
         hide(pen, out >= 0.8);
         setPos(pen, penPos);
         setQuat(pen, euler(0.35, 0, -0.5 + Math.sin(t * 18) * 0.06 * sign * (1 - lift)));
         hide(stampTool, true);
       } else {
-        const stampPos = offset(sheetPos, [0.04, 0.012 + (1 - press) * 0.15, 0.12]);
+        const stampPos = offset(sheetPos, [0.04, 0.002 + (1 - press) * 0.15, 0.12]);
         hide(pen, true);
         hide(stampTool, out >= 0.8);
         setPos(toolEntity, stampPos);
@@ -485,16 +566,16 @@ export function tableItemActions(
       }
       const stamp = parts.get('stamp');
       if (stamp) {
-        hide(stamp, !(t > 1.98));
+        hide(stamp, !(t >= 2.08));
         setPos(stamp, offset(sheetPos, [0.04, 0.004, 0.12]));
-        const pop = Math.max(0.01, span(t, 1.98, 2.12));
+        const pop = Math.max(0.01, span(t, 2.08, 2.19));
         world.set(stamp, Transform, { scale: [0.65 * pop, pop, 1] }).unwrap();
       }
     }
 
     // 兼容层 ItemActions.ts:730-739：多数道具用完收到桌角
     const used: Vector = [-0.75, 0.035, -0.13];
-    if (!['aegis', 'handcuffs', 'iou'].includes(item)) {
+    if (!['aegis', 'handcuffs', 'iou', 'gloves'].includes(item)) {
       const current = posOf(toolEntity);
       if (current) setPos(toolEntity, mix(current, used, out));
     }
@@ -519,13 +600,45 @@ export function tableItemActions(
     support = offset(supportBase, spec.support.offset);
 
     const toolLocal = posOf(toolEntity) ?? target;
-    const gripWorld = toWorld(action, offset(toolLocal, gripOffset));
-    const supportWorld = toWorld(action, support);
-    /** 兼容层：右手先于左手到位，收尾时一起收回静止位 */
-    host.handMotion(item, gripWorld, supportWorld, take * (1 - out));
+    let grip=offset(toolLocal,gripOffset);
+    switch(item){
+      case 'gloves':
+        grip=mix(action.from,target,take);
+        support=offset(grip,[-.22,-.04,.06]);
+        break;
+      case 'sedative':
+        support=[-.23,.36,-.02];
+        grip=offset(toolLocal,[.12,.032,.01]);
+        break;
+      case 'hammer':
+        support=offset(target,[-.3,.018,.14]);
+        break;
+      case 'iou':
+        grip=offset(toolLocal,[.035,.068,.011]);
+        break;
+      case 'handcuffs':
+        if(action.actor==='boss'){
+          const cast=span(t,.54,.79)*(1-span(t,.84,1.55));
+          grip=offset(target,[.135,.24+.11*cast,-.17*cast]);
+          support=offset(target,[-.145,.2,.08]);
+        }else{
+          grip=offset(toolLocal,[.129,.048,.036]);
+          support=offset(target,[-.135,.045,.02]);
+        }
+        break;
+      case 'aegis':
+        grip=offset(toolLocal,[.046,.058,.024]);
+        support=offset(toolLocal,[-.128,.221,.024]);
+        break;
+    }
+    if(action.actor==='boss') dealer(action,grip,support);
+    else host.handMotion(item,toWorld(action,grip),toWorld(action,support),take*(1-out));
   };
 
   const releaseCloseup = (action: Action) => {
+    if(action.item==='hammer') host.flip?.(0);
+    if(action.actor==='player' && !action.saw && !action.injection && !action.magnifier)
+      host.handMotion(action.item,REST_R,REST_L,0);
     if (!action.injection && !action.magnifier && !action.saw) return;
     action.saw?.dispose();
     action.injection?.dispose();
@@ -539,7 +652,11 @@ export function tableItemActions(
       const {actor,item,time,committed}=active;
       return {actor,item,time,committed};
     },
-    get pendingRecovery() { return !!active?.injection && !active.committed; },
+    get bossPose(){return active?.pose;},
+    get pendingRecovery() {
+      const id=active?.outcome.next?.item??active?.item;
+      return (id==='sedative'||id==='iou') && (!!active?.outcome.next || !active?.committed);
+    },
     get busy() {
       return active !== null;
     },
@@ -552,6 +669,7 @@ export function tableItemActions(
       round: number,
       level: number,
       reading: Chamber | null = null,
+      outcome:ItemOutcome={},
     ) {
       this.cancel();
       const root = world.spawn(
@@ -559,7 +677,7 @@ export function tableItemActions(
         {
           component: Transform,
           data: {
-            pos: [0, TABLE_TOP, actor === 'player' ? ROOT_Z : -ROOT_Z],
+            pos: [0, TABLE_TOP, originZ(actor)],
             quat: euler(0, actor === 'player' ? 0 : Math.PI, 0),
           },
         },
@@ -572,14 +690,16 @@ export function tableItemActions(
       else world.addComponent(model, { component: ChildOf, data: { parent: root } }).unwrap();
       world.set(model, Transform, { pos: [0, 0, 0], quat: [0, 0, 0, 1], scale: [1, 1, 1] }).unwrap();
       setScale(model, spec.propScale);
-      const sign = actor === 'player' ? 1 : -1;
-      const from: Vector = [fromWorld[0] * sign, fromWorld[1] - TABLE_TOP, (fromWorld[2] - sign * ROOT_Z) * sign];
+      const from=localPoint(actor,fromWorld);
+      const target:Vector=item==='handcuffs' && actor==='boss' ? [.16,.16,-.17]
+        :item==='iou' && actor==='boss' ? [0,.017,.06] : spec.target;
       const action: Action = {
-        item, actor, root, tool: model, from, target: spec.target,
+        item, actor, root, tool:model, from, target, outcome, reading, kit:propKit(world,assets),
         time: 0, contact: false, committed: false, round, level,
         parts: new Map(), moving: [],
       };
       active = action;
+      if(actor==='boss') host.bossFocus?.(toWorld(action,[0,.41,0]),item);
       if (item === 'saw') {
         action.saw=host.beginSaw(root,model,from,actor);
         if (actor==='player') {
@@ -587,6 +707,7 @@ export function tableItemActions(
           host.focus(toWorld(action,sawFocus),actor,item);
         }
         action.saw.update(0);
+        followSpecial(action);
         return;
       }
       if (item === 'magnifier') {
@@ -596,6 +717,7 @@ export function tableItemActions(
           host.focus(toWorld(action,lensCenter),actor,item);
         }
         action.magnifier.update(0);
+        followSpecial(action);
         return;
       }
       if (item === 'sedative' && actor === 'player') {
@@ -606,27 +728,23 @@ export function tableItemActions(
         return;
       }
       setup(action);
-      host.restHands(false);
-      // 兼容层 `peakFocus`：机位锚点取结算帧的道具位置（磁铁与切牌刀除外）
-      const saved = action.time;
-      action.time = spec.timings.commit;
+      if(actor==='player') host.restHands(false);
       pose(action);
-      const node = spec.hero ? action.parts.get(spec.hero) ?? action.tool : action.tool;
-      const anchor = offset(posOf(node) ?? spec.target, spec.focusOffset);
-      action.time = saved;
-      pose(action);
-      // 兼容层 `focusItemAction`（SceneManager.ts:2509-2516）：玩家侧才推特写，Boss 保持桌面机位
-      if (actor === 'player') host.focus(toWorld(action, anchor), actor, item);
-      action.round = round;
-      action.level = level;
+      if(actor==='player'){
+        const point:Vector=item==='hammer'?[.04,.29,-.075]
+          :item==='aegis'?[-.105,.43,.12]
+          :item==='gloves'&&outcome.next?mix(target,localPoint(actor,outcome.next.from),.5)
+          :target;
+        host.focus(toWorld(action,point),actor,item);
+      }
     },
     cancel() {
       const action = active;
       if (!action) return;
       active = null;
       releaseCloseup(action);
-      host.restHands(true);
-      disposeRoot(action.root);
+      if(action.actor==='player') host.restHands(true);
+      release(action);
       host.rest();
     },
     /** 兼容层 `removeStaleRemnants`（515-524）：换层、换回合或手铐加成失效时清残留 */
@@ -634,15 +752,34 @@ export function tableItemActions(
       paused = pausedNext;
       for (let i = remnants.length - 1; i >= 0; i -= 1) {
         const remnant = remnants[i]!;
-        if (remnant.level !== level || remnant.round !== round || !cuffed(remnant.actor)) {
-          disposeRoot(remnant.root);
+        if(remnant.level === level && remnant.round === round){
+          if(!cuffed(remnant.actor)) remnant.unlock??=0;
+        }else{
+          release(remnant);
           remnants.splice(i, 1);
         }
       }
     },
     update(delta: number) {
       const action = active;
-      if (!action || paused) return;
+      if(paused) return;
+      for(let i=remnants.length-1;i>=0;i--){
+        const r=remnants[i]!;
+        if(r.unlock===undefined) continue;
+        r.unlock+=delta;
+        const open=span(r.unlock,0,.24);
+        const cuff=findByName(world,r.tool,'CuffB');
+        if(cuff) setQuat(cuff,euler(0,0,1.17*open));
+        const fade=span(r.unlock,.19,.52);
+        setScale(r.root,Math.max(.001,1-fade));
+        const anchor=r.actor==='boss'?[.34,1.054,2.13] as const:toWorld(r,r.target);
+        setPos(r.root,mix([0,TABLE_TOP,originZ(r.actor)],anchor,fade));
+        if(fade>=1){
+          release(r);
+          remnants.splice(i,1);
+        }
+      }
+      if(!action) return;
       const timings = action.injection ? syringeTiming : ITEM_ACTION_SPECS[action.item].timings;
       // Start the full reading interval on the first sharp frame, even after a slow frame.
       const nextTime = action.time + delta;
@@ -652,6 +789,12 @@ export function tableItemActions(
       else if (action.magnifier) action.magnifier.update(action.time);
       else if (action.injection) action.injection.update(action.time);
       else pose(action);
+      if(action.saw||action.magnifier) followSpecial(action);
+      if(action.item==='hammer' && action.time>=1.6) host.flip?.(action.time);
+      if(action.item==='handcuffs' && action.actor==='boss' && !action.contact && action.time>=.74 && !action.followed){
+        action.followed=true;
+        host.bossFocus?.([.34,1.055,2.13],action.item,true);
+      }
       if (!action.contact && action.time >= timings.contact) {
         action.contact = true;
         host.contact(action.item);
@@ -667,19 +810,25 @@ export function tableItemActions(
       releaseCloseup(action);
       // 兼容层 `finish`（757-784）：只有手铐要留在被铐住的腕上
       if (ITEM_ACTION_SPECS[action.item].remnant === 'cuffs') {
-        remnants.push({ root: action.root, actor: action.actor, round: action.round, level: action.level });
+        remnants.push(action);
       } else {
-        disposeRoot(action.root);
+        const next=action.outcome.next;
+        if(next){
+          const from=toWorld(action,posOf(next.model)??action.target);
+          world.set(next.model,ChildOf,{parent}).unwrap();
+          release(action);
+          this.start(action.actor,next.item,next.model,from,action.round,action.level,action.reading,
+            {discarded:action.outcome.discarded,debt:action.outcome.debt});
+          return;
+        }
+        release(action);
       }
-      host.commit(action.item);
       host.rest();
-      host.restHands(true);
+      if(action.actor==='player') host.restHands(true);
     },
     dispose() {
       this.cancel();
-      for (const remnant of remnants.splice(0)) disposeRoot(remnant.root);
-      for (const texture of textures.splice(0)) assets.release(texture).unwrap();
-      kit.dispose();
+      for (const remnant of remnants.splice(0)) release(remnant);
     },
   };
 }

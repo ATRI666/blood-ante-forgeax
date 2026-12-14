@@ -38,11 +38,13 @@ function offset(pitch:number,spread:number):Q {
 // Distal 12% of vertices with forearm weight >= .35, in joint space.
 // Reproduce with artifacts/visual-baseline/tools/armMeasure.mjs.
 const palms:Record<'L'|'R',V>={L:[.332532,.564470,-.385082],R:[-.326608,.567394,-.387647]};
-/**
- * 兼容层 `updateBoss`（3962-3966）在途按压的清除条件：
- * 超时、姿态离开 idle、离开桌面机位、血袋特写、道具演出。
- * 原生没有道具演出，`itemActions.busy` 无对应物。
- */
+export type BossItemPose = {
+  grip: V
+  support: V
+  reach: number
+  brace: number
+  lean: number
+}
 export function bossPressCleared(time:number, poseIdle:boolean, atTable:boolean, closeup:boolean):boolean {
   return time>.46 || !poseIdle || !atTable || closeup;
 }
@@ -73,13 +75,14 @@ export function bossArms(world:World) {
     capY?:(action:'hit'|'stand')=>number,
     guards:{poseIdle?:boolean;atTable?:boolean;closeup?:boolean}={},
     contact?: {state:string; progress:number; pos:V; rotation:Q; airWeight?:number},
+    item?: BossItemPose,
   ){
     if(press){
       press.time+=dt;
       const cleared=bossPressCleared(press.time,guards.poseIdle??true,guards.atTable??true,guards.closeup??false);
       if(cleared || (press.hanging ? !contact?.airWeight : !active)) press=undefined;
     }
-    const moving=!!(press||p.armL||p.armR||p.forearmL||p.forearmR);
+    const moving=!!(item||press||p.armL||p.armR||p.forearmL||p.forearmR);
     if(!dirty && !moving) return;
     dirty=moving;
     for(const {side,upper,lower} of arms){
@@ -121,15 +124,25 @@ export function bossArms(world:World) {
           local=rotate(offset(-p.pitch,0),[sign*.54*.82,y-bossPosition[1]-p.y,z-bossPosition[2]-p.z]);
         }
       }
+      if(item && contact){
+        // The root turns through 180 degrees during suspension. Swap hands
+        // in screen space, then solve in the animated shoulder's local frame.
+        const primary=left!==((contact.airWeight??0)>.5);
+        weight=primary?item.reach:item.brace;
+        const goal=primary?item.grip:item.support;
+        local=rotate(inv(contact.rotation),add(goal,contact.pos,-1));
+      }
       if(weight>0){
         const w=weight;
         const target=add([0,0,0],add(local,[0,0,.1064566]),1/.826923107);
         const delta=add(target,[sign*.52,1.72,.15],-1);
+        if(Math.hypot(...delta)<1e-6) delta[2]=.001;
         const dir=unit(delta), palm=palms[side], l=.616117,r=Math.hypot(...palm);
         const d=Math.max(Math.abs(l-r)+.001,Math.min(l+r-.001,Math.hypot(...delta)));
         const along=(l*l-r*r+d*d)/(2*d);
         const pole:V=press?.hanging ? [sign*1.4,-.9,-.18] : [sign*1.4,-.65,-.45];
-        const bend=unit(add(pole,dir,-dot(dir,pole)));
+        const projected=add(pole,dir,-dot(dir,pole));
+        const bend=unit(Math.hypot(...projected)<1e-6?cross(dir,[0,1,0]):projected);
         const elbow=add(add([0,0,0],dir,along),bend,Math.sqrt(Math.max(0,l*l-along*along)));
         const solved=aim(upper.rest,[0,1,0],elbow);
         const fore=rotate(inv(solved),add(add([0,0,0],dir,d),elbow,-1));

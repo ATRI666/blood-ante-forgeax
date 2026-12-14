@@ -224,6 +224,9 @@ export type GameEvent =
   | { readonly type: 'bust'; readonly actor: ActorId }
   | { readonly type: 'itemDrawn'; readonly actor: ActorId; readonly item: ItemId }
   | {
+      readonly stolen?: ItemId
+      readonly discarded?: Chamber
+      readonly debt?: 'gain' | 'loss'
       readonly type: 'itemUsed'
       readonly actor: ActorId
       readonly item: ItemId
@@ -785,7 +788,7 @@ export class GameEngine {
       return this.reject('动作还没结束。')
     }
     if (!this.applyItem(this.player, item, target)) return false
-    if (this.resolveDeaths()) return true
+    if (!this.itemPresentationGate && this.resolveDeaths()) return true
     if (this.itemPresentationGate) {
       this.clearInputDelay()
       this.itemPresentationPending = true
@@ -799,6 +802,10 @@ export class GameEngine {
         if (!this.alive(token)) return
         this.releaseDeferredItemEvents()
         this.itemPresentationFinished = true
+        if (this.resolveDeaths()) {
+          this.itemPresentationPending = this.itemPresentationFinished = false
+          return
+        }
         this.finishItemPresentation()
       })
     } else {
@@ -1263,10 +1270,12 @@ export class GameEngine {
       this.log(`「${this.currentLevel().name}」从大衣里摸出一件东西。`)
       this.publish()
       if (!this.applyItem(this.boss, item)) break
-      if (this.resolveDeaths()) return
       if (this.itemPresentationGate) await this.itemPresentationGate()
+      if (!this.alive(token)) return
       await this.waitUntilResumed()
+      if (!this.alive(token)) return
       this.releaseDeferredItemEvents()
+      if (this.resolveDeaths()) return
       if (!this.alive(token) || this.phase !== 'targeting') return
     }
     await this.wait(760)
@@ -1804,7 +1813,7 @@ export class GameEngine {
     actor.items.splice(index, 1)
     actor.itemsUsedThisTurn += 1
     this.log(`${actorLabel(actor.id)}使用了【${ITEM_CATALOG[item].name}】。${result.detail}`)
-    this.dispatch({ type: 'itemUsed', actor: actor.id, item, detail: result.detail })
+    this.dispatch({ type: 'itemUsed', actor: actor.id, item, detail: result.detail, ...result.visual })
     this.publish()
     return true
   }
@@ -1813,7 +1822,9 @@ export class GameEngine {
     actor: ActorRuntime,
     item: ItemId,
     target?: ItemId,
-  ): { ok: boolean; detail: string | null } {
+  ): { ok: boolean; detail: string | null
+    visual?: Pick<Extract<GameEvent, { type: 'itemUsed' }>, 'discarded' | 'stolen' | 'debt'>
+  } {
     const foe = actor.id === 'player' ? this.boss : this.player
     const fail = (message: string): { ok: false; detail: null } => {
       this.reject(message)
@@ -1859,16 +1870,17 @@ export class GameEngine {
         this.dispatch({ type: 'chamberDiscarded', actor: actor.id, chamber: ejected })
         return {
           ok: true,
+          visual: { discarded: ejected },
           detail: `退出一发${ejected === 'live' ? '实弹' : '空膛'}，${this.chamberReadout(false)}。`,
         }
       }
       case 'iou': {
         if (this.rng() < 0.5) {
           actor.hp = Math.max(0, actor.hp - 2)
-          return { ok: true, detail: `借据兑现：你自损 2 血，现为 ${actor.hp}/${actor.maxHp}。` }
+          return { ok: true, visual: { debt: 'loss' }, detail: `借据兑现：你自损 2 血，现为 ${actor.hp}/${actor.maxHp}。` }
         }
         actor.hp = Math.min(actor.maxHp, actor.hp + 1)
-        return { ok: true, detail: `借据兑现：你恢复 1 血，现为 ${actor.hp}/${actor.maxHp}。` }
+        return { ok: true, visual: { debt: 'gain' }, detail: `借据兑现：你恢复 1 血，现为 ${actor.hp}/${actor.maxHp}。` }
       }
       case 'hammer': {
         const before = this.cylinder.current
@@ -1881,7 +1893,7 @@ export class GameEngine {
         }
         return {
           ok: true,
-          detail: before === 'blank' ? '重锤落下：空膛被砸成了实弹。' : '重锤落下：实膛被震成了空膛。',
+          detail: '重锤落下，当前这一发已翻转。',
         }
       }
       case 'gloves': {
@@ -1906,6 +1918,7 @@ export class GameEngine {
         }
         return {
           ok: true,
+          visual: { ...used.visual, stolen: picked.id },
           detail: `偷走了【${ITEM_CATALOG[picked.id].name}】并立即使用：${used.detail}`,
         }
       }

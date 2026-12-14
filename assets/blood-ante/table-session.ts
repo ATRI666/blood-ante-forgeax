@@ -60,6 +60,8 @@ export type SceneMessage =
   | { readonly channel: typeof sceneChannel; readonly type: 'targetArmed'; readonly armed: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'stealTargeting'; readonly active: boolean }
   | { readonly channel: typeof sceneChannel; readonly type: 'hint'; readonly text: string | null }
+  | { readonly channel: typeof sceneChannel; readonly type: 'hammerFlip'; readonly time: number }
+  | { readonly channel: typeof sceneChannel; readonly type: 'itemCue'; readonly item: ItemId }
   | { readonly channel: typeof sceneChannel; readonly type: 'lensEffect'; readonly shade: number; readonly focus: number }
   | { readonly channel: typeof sceneChannel; readonly type: 'sawCue'; readonly cue: SawCue }
   | { readonly channel: typeof sceneChannel; readonly type: 'syringeCue'; readonly cue: SyringeCue }
@@ -70,7 +72,7 @@ export type SceneMessage =
    */
   | { readonly channel: typeof sceneChannel; readonly type: 'narrative'; readonly visual: NarrativeVisual; readonly vignette: number };
 
-const sceneMessageTypes = new Set(['trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'lensEffect', 'sawCue', 'syringeCue', 'audioCue', 'narrative']);
+const sceneMessageTypes = new Set(['trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'hammerFlip', 'itemCue', 'lensEffect', 'sawCue', 'syringeCue', 'audioCue', 'narrative']);
 
 export function isSceneMessage(data: unknown): data is SceneMessage {
   return typeof data === 'object' && data !== null && 'channel' in data

@@ -31,7 +31,7 @@ export function sawDisplay(){
         owner='player';short=false;fade=restoreSeconds;return;
       }
       if(event.type==='execution'||event.type==='shot')owner=event.by;
-      else if(event.type==='itemUsed' && event.item==='saw')owner=event.actor;
+      else if(event.type==='itemUsed' && (event.stolen ?? event.item)==='saw')owner=event.actor;
       else if(state.phase==='targeting' && state.pendingShot)owner=state.pendingShot;
       if(event.type==='shot' && event.sawed && event.chamber==='live'){
         short=false;fade=0;return;
