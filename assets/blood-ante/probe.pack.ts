@@ -1594,6 +1594,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => pointerDowns.clear();
       readTable = () => ({
           heads: heads.length, headPitch: pose.sample().headPitch,
+          bossPose: pose.state(), bossProgress: pose.stateProgress(), levelIndex: latestState?.levelIndex,
           trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
           lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,
           items: latestState?.player.items.slice() ?? [], itemAction: itemActions.presentation,

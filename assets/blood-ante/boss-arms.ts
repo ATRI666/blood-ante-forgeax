@@ -52,6 +52,10 @@ type Joint={entity:EntityHandle;rest:Q};
 export function bossArms(world:World) {
   const arms:{side:'L'|'R';upper:Joint;lower:Joint}[]=[];
   let press:{side:'L'|'R';action:'hit'|'stand';hanging:boolean;time:number}|undefined;
+  // Each imported skin has its own copy of the skeleton. Bend them together,
+  // leaving the hips and the leg chains outside the upper-body transform.
+  const torso:(Joint & {chest:boolean})[]=[];
+  let bent=false;
   let dirty=false;
   function bind(root:EntityHandle) {
     const joints=new Map<string,Joint>();
@@ -59,6 +63,10 @@ export function bossArms(world:World) {
       const name=world.get(entity,Name);
       if(!name.ok) continue;
       const key=name.value.value.replace(/[._]/g,'');
+      if(key==='Spine'||key==='Chest'){
+        torso.push({entity,chest:key==='Chest',rest:Array.from(world.get(entity,Transform).unwrap().quat) as Q});
+        continue;
+      }
       if(!/^(UpperArm|Forearm)[LR]$/.test(key)) continue;
       joints.set(key,{entity,rest:Array.from(world.get(entity,Transform).unwrap().quat) as Q});
     }
@@ -82,7 +90,20 @@ export function bossArms(world:World) {
       const cleared=bossPressCleared(press.time,guards.poseIdle??true,guards.atTable??true,guards.closeup??false);
       if(cleared || (press.hanging ? !contact?.airWeight : !active)) press=undefined;
     }
-    const moving=!!(item||press||p.armL||p.armR||p.forearmL||p.forearmR);
+    const strain=p.strain;
+    if(strain||bent){
+      for(const {entity,rest,chest} of torso){
+        let q=rest;
+        if(strain){
+          const {curl,lean,twist}=strain;
+          const bend=offset(curl*(chest ? .38 : .62),lean*(chest ? .7 : .3));
+          q=mul(chest?mul(bend,[0,Math.sin(twist/2),0,Math.cos(twist/2)]):bend,rest);
+        }
+        world.set(entity,Transform,{quat:q}).unwrap();
+      }
+      bent=!!strain;
+    }
+    const moving=!!(strain||item||press||p.armL||p.armR||p.forearmL||p.forearmR);
     if(!dirty && !moving) return;
     dirty=moving;
     for(const {side,upper,lower} of arms){
@@ -132,15 +153,24 @@ export function bossArms(world:World) {
         const goal=primary?item.grip:item.support;
         local=rotate(inv(contact.rotation),add(goal,contact.pos,-1));
       }
+      if(strain) weight=left?strain.guard:strain.reach;
       if(weight>0){
         const w=weight;
-        const target=add([0,0,0],add(local,[0,0,.1064566]),1/.826923107);
-        const delta=add(target,[sign*.52,1.72,.15],-1);
+        // The impact targets move with the chest. Work directly in shoulder
+        // space so the guard stays planted through the turn and the second cramp.
+        let delta:V;
+        if(strain){
+          delta=left ? [.53,-.075,.38] : add([-.40,-.385,.37],[1.41,.635,.30],strain.grasp);
+        }else{
+          const target=add([0,0,0],add(local,[0,0,.1064566]),1/.826923107);
+          delta=add(target,[sign*.52,1.72,.15],-1);
+        }
         if(Math.hypot(...delta)<1e-6) delta[2]=.001;
         const dir=unit(delta), palm=palms[side], l=.616117,r=Math.hypot(...palm);
         const d=Math.max(Math.abs(l-r)+.001,Math.min(l+r-.001,Math.hypot(...delta)));
         const along=(l*l-r*r+d*d)/(2*d);
-        const pole:V=press?.hanging ? [sign*1.4,-.9,-.18] : [sign*1.4,-.65,-.45];
+        const pole:V=strain ? [sign*.85,-1,.22] :
+          press?.hanging ? [sign*1.4,-.9,-.18] : [sign*1.4,-.65,-.45];
         const projected=add(pole,dir,-dot(dir,pole));
         const bend=unit(Math.hypot(...projected)<1e-6?cross(dir,[0,1,0]):projected);
         const elbow=add(add([0,0,0],dir,along),bend,Math.sqrt(Math.max(0,l*l-along*along)));
