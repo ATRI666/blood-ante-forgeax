@@ -109,7 +109,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   let phaseTime = 0;
   let elapsed = 0;
   let idleClock=0;
-  let flying=false;
+  let flying=false, mobile=false;
   let webGpuAvailable=true;
   let arrival=0;
   let opening:EntryFrame|null=null;
@@ -161,6 +161,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       if (phase === 'ready') {
         reducedMotion = action.reducedMotion;
         webGpuAvailable = action.webGpuAvailable ?? webGpuAvailable;
+        mobile = action.mobileTable ?? mobile;
         flying = !!action.flying && !reducedMotion;
         arrival=0;
         const level = action.resumeLevel;
@@ -223,6 +224,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
         setPhase('done');
         return false;
       }
+      // A delayed mobile frame must not teleport the walking camera or skip a cue.
+      if (mobile && (phase === 'walk' || phase === 'contract')) delta = Math.min(delta, 1/15);
       phaseTime += delta;
       if(phase==='ready'||phase==='contract')idleClock+=delta;
       if(phase==='contract'){

@@ -23,11 +23,11 @@ function updateMeter(){
 }
 function continueFlight(){
   if(!menu||awaitingClick||ended)return;
-  if(reduced||touch){end();return}
+  if(reduced){end();return}
   // A suspended OffscreenCanvas must never trap the player at 100%.
   if(win.setTimeout&&!landingTimeout)landingTimeout=win.setTimeout(end,10500);
   meter.style.opacity='0';
-  send({finish:true});
+  send(touch?{finish:true,mobile:true}:{finish:true});
 }
 function enterGame(event){
   if(!awaitingClick||ended||event?.target===button)return;
@@ -114,7 +114,12 @@ function arrive(){
     }
     // Touch devices often suppress autoplay, including in an embedded player.
     // The title's first gesture can unlock audio without another cover tap.
-    if(touch&&!returning)awaitingClick=false;
+    if(touch&&!returning){
+      awaitingClick=false;
+      shell.removeAttribute('data-audio-prompt');
+      prompt.classList.remove('visible');
+      prompt.hidden=true;
+    }
     continueFlight();
   }
   waiting=win.requestAnimationFrame(check);

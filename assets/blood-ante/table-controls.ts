@@ -46,6 +46,7 @@ export function attachTableControls(
   host: TableControlHost = {},
   introPending = false,
   prepareTableMusic?: () => Promise<void>,
+  prepareEnding?: () => Promise<void>,
 ) {
   const doc = root.ownerDocument;
   const style=doc.createElement('style');
@@ -789,7 +790,12 @@ export function attachTableControls(
     if (hand.visible && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncAudio();
     syncHeartbeat(state);
-    if (state.started) {
+    if (state.started && prepareEnding && (state.levelIndex >= 2 || state.player.hp <= 2)) {
+      const load = prepareEnding;
+      prepareEnding = undefined;
+      void load().catch(() => { prepareEnding = load; });
+    }
+    if (state.started && !touchMode) {
       if (state.levelIndex === 0 || state.levelIndex === 1) film.preloadChapter(state.levelIndex + 1);
       if (state.levelIndex === 2) film.preloadEnding(true);
       if (state.player.hp <= 2) film.preloadEnding(false);

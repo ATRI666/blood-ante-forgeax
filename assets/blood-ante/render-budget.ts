@@ -1,6 +1,6 @@
 // ForgeAX applies these limits to the 3D drawing buffer only. The engine
 // still owns aspect, resizing and pointer coordinates. Keep the HUD native.
-const mobileSizes = [[960,432],[1120,504],[1280,576],[1440,648]] as const;
+const mobileSizes = [[800,360],[960,432],[1120,504],[1280,576]] as const;
 const desktopSizes = [[1440,810],[1728,972],[1920,1080],null] as const;
 export const budgetChannel = 'blood-ante.render-budget';
 export const qualityChange = 'ba-quality-change';
@@ -14,12 +14,12 @@ export function renderBudget(mobile: boolean, initial: string) {
     size() {
       if (mode === 'high') return null;
       if (mode === 'low') return sizes[0];
-      if (mode === 'balanced') return sizes[mobile ? 1 : 2];
+      if (mode === 'balanced') return sizes[2];
       return sizes[tier] ?? null;
     },
     limit() {
       if (mode === 'high') return null;
-      return mobile ? 60 : 120;
+      return mobile ? 60 : null;
     },
     select(next: string) {
       mode = next;
@@ -27,11 +27,11 @@ export function renderBudget(mobile: boolean, initial: string) {
     },
     // Samples cover a second of admitted engine frames, not UI callbacks.
     // Require sustained pressure, and recover much more slowly than we drop.
-    sample(fps: number) {
+    sample(fps: number, corridorActive = false) {
       if (mode !== 'auto' || !Number.isFinite(fps) || fps <= 0) return false;
       if (cooldown > 0) { cooldown--; return false; }
       slow = fps < (mobile ? 43 : 49) ? slow + 1 : 0;
-      fast = fps >= (mobile ? 56 : 59) ? fast + 1 : 0;
+      fast = !(mobile && corridorActive) && fps >= (mobile ? 56 : 59) ? fast + 1 : 0;
       if (slow >= 2 && tier > 0) tier--;
       else if (fast >= 10 && tier < sizes.length - 1) tier++;
       else return false;
@@ -65,7 +65,7 @@ export function installBudget(doc: Document, port: MessagePort, mobile: boolean,
   const measure = ({ data }: MessageEvent) => {
     if (data?.channel !== budgetChannel || doc.hidden || doc.documentElement.hasAttribute('data-ba-flight')
       || doc.documentElement.hasAttribute('data-ba-platform-paused')) return;
-    if (budget.sample(data.fps)) apply();
+    if (budget.sample(data.fps, data.corridorActive)) apply();
   };
   limit(budget.limit());
   apply();

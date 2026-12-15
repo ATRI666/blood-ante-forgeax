@@ -348,6 +348,10 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
         covered();
         send({type:'blackoutElapsed'});
       });
+      // Keep feedback on the UI thread while first-room shaders are compiled.
+      if (mobileTable) later(1250, () => {
+        subtitle.textContent = '正在进入牌局…';
+      });
       later(4500, () => {
         subtitle.textContent = '正在布置牌桌…';
         // Re-request the current phase in case 'done' was lost in transit.
@@ -365,6 +369,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
       if (event.side === 'R' && checkpoint) {
         if (directResume) {
           overlay.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:120;background:#000';
+          if (mobileTable) subtitle.textContent = '正在恢复牌局…';
         }
         onEnter({ type: 'checkpoint', ...checkpoint });
         if (directResume) return;

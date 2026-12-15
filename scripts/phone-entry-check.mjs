@@ -29,7 +29,16 @@ export default async function mobileStartup(play) {
     await skip.waitFor({state:'visible', timeout:8000});
     await play.advance(1.7,{read});
     await play.screenshot(pass+'-corridor');
-    await press(skip,true);
+    if (pass === 'cold') {
+      await play.advance(6, {read});
+      const walking = await play.state(read);
+      assert.equal(walking.corridorActive, true);
+      assert.equal(walking.mobileTable, true);
+      await play.screenshot('cold-walk');
+      await play.advance(9, {read});
+    } else {
+      await press(skip,true);
+    }
     await press(page.getByRole('button',{name:/左门/}));
     await play.waitFor(s=>s.tableReady,{read,timeoutMs:100000});
     await page.locator('[aria-label="牌局"]').waitFor({state:'attached',timeout:60000});

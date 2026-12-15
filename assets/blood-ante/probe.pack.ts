@@ -163,9 +163,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
       ).unwrap();
       yield () => world.despawn(corridorRoot).unwrap();
       const corridorAsset = (await assets.load(config.corridorScene, 'scene')).unwrap();
-      yield () => assets.release(corridorAsset).unwrap();
+      let released = false;
+      yield () => { if (!released) assets.release(corridorAsset).unwrap(); };
       const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
-      yield () => worldDespawnScene(world, corridorScene).unwrap();
+      yield () => { if (!released) worldDespawnScene(world, corridorScene).unwrap(); };
       // The outer floor and plaster receive the moving silhouettes, but
       // projecting the shell back onto itself costs six cube-map passes.
       for (const entity of world.iterDescendants(corridorScene)) {
@@ -196,10 +197,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
         world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
         for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
-        world.removeComponent(chandelier, PointLightShadow).unwrap();
+        if (world.get(chandelier, PointLightShadow).ok) world.removeComponent(chandelier, PointLightShadow).unwrap();
         for (const { entity, intensity } of chapterLights) world.set(entity, PointLight, { intensity }).unwrap();
         const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
-        const useSpots = backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2';
+        const useSpots = !mobileTable && (backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2');
         enableRoomLights(useSpots);
         world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
         // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
@@ -208,7 +209,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       }, () => tableReady);
       yield corridor.dispose;
       const openingProps=corridorProps(world,assets,corridorRoot);
-      yield openingProps.dispose;
+      yield () => { if (!released) openingProps.dispose(); };
 
       // The voxel pendant (Opal.001) shares its imported material with the wall sconce (Opal).
       // Imported GLB materials live in another asset scope, so create a plugin-owned material instead of assets.copy().
@@ -327,7 +328,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
             sampleSeconds += delta;
             sampleFrames++;
             if (sampleSeconds >= 1) {
-              port.postMessage({ channel: budgetChannel, fps: sampleFrames / sampleSeconds });
+              port.postMessage({ channel: budgetChannel, corridorActive, fps: sampleFrames / sampleSeconds });
               sampleSeconds = sampleFrames = 0;
             }
           }
@@ -336,6 +337,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
             updateCorridorLamp(corridor.lampScale);
             corridorActive = true;
             return;
+          }
+          // Once the door animation is over there is no route back without reloading.
+          if (mobileTable && !released) {
+            openingProps.dispose();
+            worldDespawnScene(world, corridorScene).unwrap();
+            assets.release(corridorAsset).unwrap();
+            released = true;
           }
           corridorActive = false;
           updateTable?.(delta);
@@ -374,17 +382,24 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const warmTable = ({ data }: MessageEvent) => {
         if (!tableReady && isTableMessage(data) && 'action' in data && data.action.type === 'localSeed') earlySeed = data.action;
         if (!tableReady && data?.channel === 'blood-ante.platform') platformPaused = data.paused;
-        if (data?.channel !== corridorChannel || data.action?.type !== 'sync') return;
+        if (data?.channel !== corridorChannel) return;
+        if (data.action?.type === 'sync') {
+          mobileTable = data.action.mobileTable ?? mobileTable;
+          if (mobileTable) {
+            // Six shadow-map passes for a moving view are expensive on phone WebGL.
+            // Keep the animated lights, fog and silhouette geometry.
+            const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
+            if ((backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))
+              && world.get(chandelier, PointLightShadow).ok) {
+              world.removeComponent(chandelier, PointLightShadow).unwrap();
+            }
+            // Prepare under the loading film, before the first walking frame.
+            if (corridorActive) world.set(camera, Camera, { exposure: .63 }).unwrap();
+          }
+        } else return;
         if (tableReady) return reportRoom('ready');
         if (loading) return;
         loading = true;
-        mobileTable = data.action.mobileTable === true;
-        // A WebGPU depth copy must cover the entire 512px atlas layer.
-        // Use smaller shadow faces only on the WebGL2 fallback.
-        const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
-        if (mobileTable && (backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))) {
-          world.set(chandelier, PointLightShadow, { mapSize: 256 }).unwrap();
-        }
         void Promise.resolve(ctx.effect(setupTable)).then(() => reportRoom('ready'), error => {
           console.error('Blood Ante table', error);
           reportRoom('failed');

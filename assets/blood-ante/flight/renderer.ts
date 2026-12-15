@@ -81,7 +81,9 @@ return function input(msg){
   if(msg.hidden!==undefined){hidden=msg.hidden;last=0}
   if(msg.finish&&!Number.isFinite(finish)){
     // A wipe already shows the next district, so let that shot play out.
-    finish=flightStart+Math.max(1,Math.ceil((t-flightStart)/duration+.14))*duration;
+    // On a phone start the doorway wipe promptly, but let an active district wipe finish.
+    const phase=Math.max(0,t-flightStart)%duration;
+    finish=msg.mobile?Math.max(flightStart,t)+(phase>=duration*.86?duration-phase+.04:.001):flightStart+Math.max(1,Math.ceil((t-flightStart)/duration+.14))*duration;
   }
   if(msg.stop){stopped=true;cancelAnimationFrame(frame)}
 };
