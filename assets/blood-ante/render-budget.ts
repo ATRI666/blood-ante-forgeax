@@ -17,10 +17,6 @@ export function renderBudget(mobile: boolean, initial: string) {
       if (mode === 'balanced') return sizes[2];
       return sizes[tier] ?? null;
     },
-    limit() {
-      if (mode === 'high') return null;
-      return mobile ? 60 : null;
-    },
     select(next: string) {
       mode = next;
       slow = fast = cooldown = 0;
@@ -59,7 +55,6 @@ export function installBudget(doc: Document, port: MessagePort, mobile: boolean,
   }
   const change = (event: Event) => {
     budget.select((event as CustomEvent<string>).detail);
-    limit(budget.limit());
     apply();
   };
   const measure = ({ data }: MessageEvent) => {
@@ -67,7 +62,8 @@ export function installBudget(doc: Document, port: MessagePort, mobile: boolean,
       || doc.documentElement.hasAttribute('data-ba-platform-paused')) return;
     if (budget.sample(data.fps, data.corridorActive)) apply();
   };
-  limit(budget.limit());
+  // Quality controls buffer dimensions only. Leave pacing to the host display.
+  limit(null);
   apply();
   doc.addEventListener(qualityChange, change);
   port.addEventListener('message', measure);

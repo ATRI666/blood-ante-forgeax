@@ -55,8 +55,16 @@ export default async function mobileStartup(play) {
     assert.equal(scene.heads,6);
     assert.equal(scene.mobileTable,true);
     await play.screenshot(pass+'-table');
-    const hit = page.locator('.ba-mobile').getByRole('button', {name:'要牌', exact:true});
-    await press(hit);
+    assert.equal(await page.locator('.ba-mobile button').count(), 0);
+    // The owner browser may restore its viewport during reload.
+    // Project the physical key from the actual landscape surface.
+    const surface = await page.locator('canvas:not(#ba-flight canvas)').first().boundingBox();
+    assert.ok(surface);
+    const x = surface.x + surface.width / 2 - surface.height * .11;
+    const y = surface.y + surface.height * .914;
+    await play.advance(.65, {read});
+    await touch('touchStart', [{x,y}]);
+    await touch('touchEnd');
     const dealt = await play.waitFor(s=>s.total>scene.total && s.round===scene.round, {read,timeoutMs:12000});
     await play.advance(.8,{read});
     await play.screenshot(pass+'-hit');

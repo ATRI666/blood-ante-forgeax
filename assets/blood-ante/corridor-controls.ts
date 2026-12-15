@@ -75,9 +75,11 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   shade.style.cssText='position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 22%,rgba(3,5,4,.18) 60%,rgba(0,0,0,.64) 100%)';
   overlay.append(shade,controls, subtitle, live);
   const send = (action: CorridorAction) => port.postMessage({ channel: corridorChannel, action });
+  const finishPreview = () => doc.documentElement.removeAttribute?.('data-ba-preview');
   const approach = (event: Event) => send({type:'approach',seconds:(event as CustomEvent<number>).detail});
   const landed = () => {
     doc.removeEventListener('ba-flight-approach',approach);
+    finishPreview();
     send({type:'paperLanded'});
   };
   const flying = doc.documentElement.hasAttribute('data-ba-flight');
@@ -177,6 +179,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
   };
   const detach = () => {
+    finishPreview();
     window?.removeEventListener('pointerdown', warmMenu);
     window?.removeEventListener('keydown', warmMenu);
     doc.removeEventListener('visibilitychange', onVisibility);
@@ -228,6 +231,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     if (data?.channel !== corridorChannel || !data.event) return;
     const event: CorridorEvent = data.event;
     if (event.type === 'room') {
+      finishPreview();
       room = event.state;
       if (pendingEntry) {
         window?.clearTimeout(retryTimer);
@@ -386,6 +390,9 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   root.append(overlay);
   port.start();
   const mobileTable = usesMobileTable(window?.navigator?.userAgent ?? '', window?.navigator?.maxTouchPoints ?? 0);
+  if (mobileTable && flying && !supportsTableSpots(backend, !!window?.navigator?.gpu)) {
+    doc.documentElement.setAttribute('data-ba-preview', '');
+  }
   send({ type: 'sync', mobileTable, resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion(), flying, webGpuAvailable: supportsTableSpots(backend, !!window?.navigator?.gpu) });
   return detach;
 }

@@ -31,7 +31,7 @@ export function startOpeningMusic(doc: Document, settingsKey: string, defaultVol
   }
   function play() {
     if (!available() || playing()) return;
-    if (ctx.state === 'suspended') void ctx.resume().then(checkPlayback, () => {});
+    if (ctx.state !== 'running' && ctx.state !== 'closed') void ctx.resume().then(checkPlayback, () => {});
     if (track.paused) void track.play().catch((error: DOMException) => {
       // An interrupted play is normal when the page goes into the background.
       if (error.name !== 'NotAllowedError' && error.name !== 'AbortError') dispose();

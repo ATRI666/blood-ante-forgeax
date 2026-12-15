@@ -5,7 +5,6 @@ import { stackSurfaces } from '../card-stack.ts';
 
 it('手机自动档忽略瞬间掉帧，连续掉帧降档，稳定后再恢复', () => {
   const b = renderBudget(true, 'auto');
-  expect(b.limit()).toBe(60);
   expect(b.size()).toEqual([1120, 504]);
   for (const fps of [30, 50, 25]) expect(b.sample(fps)).toBe(false);
   expect(b.sample(30)).toBe(true);
@@ -18,16 +17,14 @@ it('手机自动档忽略瞬间掉帧，连续掉帧降档，稳定后再恢复'
 it('桌面初始尺寸不变，手动档位不受帧率采样影响', () => {
   const b = renderBudget(false, 'auto');
   expect(b.size()).toBeNull();
-  expect(b.limit()).toBeNull();
   b.select('balanced');
   for (let i=0; i<20; i++) expect(b.sample(20)).toBe(false);
   expect(b.size()).toEqual([1920, 1080]);
   b.select('high');
   expect(b.size()).toBeNull();
-  expect(b.limit()).toBeNull();
 });
 
-it('忽略后台采样，切换画质和退出时保留宿主尺寸限制', () => {
+it.each([true, false])('各画质均不限帧，保留宿主尺寸限制 (mobile=%s)', mobile => {
   const width = 'data-forgeax-render-width-limit', height = 'data-forgeax-render-height-limit';
   const attrs = new Map([[width, '1000']]);
   const canvas = {
@@ -40,7 +37,14 @@ it('忽略后台采样，切换画质和退出时保留宿主尺寸限制', () =
   });
   const port = new EventTarget();
   const limit = vi.fn();
-  const dispose = installBudget(doc as unknown as Document, port as MessagePort, true, 'auto', limit);
+  const dispose = installBudget(doc as unknown as Document, port as MessagePort, mobile, 'auto', limit);
+  expect(limit).toHaveBeenCalledWith(null);
+  if (!mobile) {
+    for (const detail of ['balanced', 'low', 'high', 'auto']) doc.dispatchEvent(new CustomEvent(qualityChange, {detail}));
+    expect(limit.mock.calls).toEqual([[null]]);
+    dispose();
+    return;
+  }
   const tick = () => port.dispatchEvent(new MessageEvent('message', {data:{channel:budgetChannel, fps:20}}));
   tick(); tick();
   expect(attrs.get(height)).toBe('504');
@@ -53,6 +57,8 @@ it('忽略后台采样，切换画质和退出时保留宿主尺寸限制', () =
   expect(limit).toHaveBeenLastCalledWith(null);
   doc.dispatchEvent(new CustomEvent(qualityChange, {detail:'low'}));
   expect(attrs.get(width)).toBe('800');
+  doc.dispatchEvent(new CustomEvent(qualityChange, {detail:'balanced'}));
+  expect(limit.mock.calls).toEqual([[null]]);
   dispose();
   doc.dispatchEvent(new CustomEvent(qualityChange, {detail:'low'}));
   expect(attrs).toEqual(new Map([[width, '1000']]));

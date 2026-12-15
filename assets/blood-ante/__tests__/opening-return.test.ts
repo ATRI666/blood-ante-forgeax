@@ -160,14 +160,16 @@ it('加载中提前点击可以继续，设备仍拒绝音频也不会卡死',()
   expect(first.shell.remove).toHaveBeenCalledOnce();
 });
 
-it('触屏不等待自动播放，保留飞纸落地过渡，结局返回仍可主动确认',()=>{
+it('触屏自动播放受限时保留开场音乐提示，轻触后只收尾一次',()=>{
   const blocked = {ready:new Promise<void>(()=>{})};
   const first = opening(false,false,blocked,true);
   first.progress(70);
   expect(first.shell.remove).not.toHaveBeenCalled();
   first.progress(100,'entered');
   expect(first.shell.remove).not.toHaveBeenCalled();
-  expect(first.prompt.hidden).toBe(true);
+  expect(first.prompt.hidden).toBe(false);
+  expect(first.send).not.toHaveBeenCalled();
+  first.click(); first.click();
   expect(first.send).toHaveBeenCalledExactlyOnceWith({finish:true,mobile:true});
   const back = opening(true,false,blocked,true);
   back.progress(100,'entered');
@@ -176,5 +178,7 @@ it('触屏不等待自动播放，保留飞纸落地过渡，结局返回仍可�
   expect(back.send).toHaveBeenCalledExactlyOnceWith({finish:true,mobile:true});
   const still = opening(false,true,blocked,true);
   still.progress(100,"entered");
+  expect(still.shell.remove).not.toHaveBeenCalled();
+  still.click();
   expect(still.shell.remove).toHaveBeenCalledOnce();
 });

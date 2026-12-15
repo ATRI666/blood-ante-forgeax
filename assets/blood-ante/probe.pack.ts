@@ -312,6 +312,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
       // Scene creation stays in a separate, disposable effect. The corridor
       // owns the camera until every table callback has been installed.
       let corridorActive = true, platformPaused = false;
+      // Hidden packs do not compile their WebGL programs. Draw the intro
+      // under the opaque flight without starting a session, then restore
+      // the corridor and let it render before releasing the cover.
+      // Simulation ticks can outpace the render worker during startup.
+      // Hold each view across a real time window, not just two ticks.
+      let preview: 'table' | 'restore' | undefined;
+      let previewUntil = 0;
+      let previewFrames = 0;
+      let coveredByFlight = false;
       let sampleSeconds = 0, sampleFrames = 0;
       let updateTable: ((delta: number) => void) | undefined;
       let pickTable: (() => void) | undefined;
@@ -323,6 +332,28 @@ export const probe: Plugin.Object<ProbeConfig> = {
         queries: [],
         fn: () => {
           if (platformPaused) return;
+          if (preview) {
+            const now = performance.now();
+            if (preview === 'table') {
+              if (!previewFrames) {
+                world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
+                world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
+                cameraRig.snap('introTable');
+                previewUntil = now + 450;
+              }
+              if (++previewFrames < 8 || now < previewUntil) return;
+              preview = 'restore';
+            }
+            if (previewFrames) {
+              world.set(tableRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
+              world.set(corridorRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
+              previewFrames = 0;
+              previewUntil = now + 200;
+            } else if (now >= previewUntil) {
+              preview = undefined;
+              reportRoom('ready');
+            }
+          }
           const delta = world.getResource(Time).delta;
           if (delta > 0 && delta < .5) {
             sampleSeconds += delta;
@@ -383,24 +414,32 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (!tableReady && isTableMessage(data) && 'action' in data && data.action.type === 'localSeed') earlySeed = data.action;
         if (!tableReady && data?.channel === 'blood-ante.platform') platformPaused = data.paused;
         if (data?.channel !== corridorChannel) return;
+        if (data.action?.type === 'approach' || data.action?.type === 'paperLanded'
+          || data.action?.type === 'walk' || data.action?.type === 'resume') {
+          coveredByFlight = false;
+          if (preview === 'table') preview = 'restore';
+        }
         if (data.action?.type === 'sync') {
           mobileTable = data.action.mobileTable ?? mobileTable;
           if (mobileTable) {
             // Six shadow-map passes for a moving view are expensive on phone WebGL.
             // Keep the animated lights, fog and silhouette geometry.
             const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
-            if ((backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))
-              && world.get(chandelier, PointLightShadow).ok) {
-              world.removeComponent(chandelier, PointLightShadow).unwrap();
+            if (backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false)) {
+              if (world.get(chandelier, PointLightShadow).ok) world.removeComponent(chandelier, PointLightShadow).unwrap();
+              if (!loading) coveredByFlight = !!data.action.flying;
             }
             // Prepare under the loading film, before the first walking frame.
             if (corridorActive) world.set(camera, Camera, { exposure: .63 }).unwrap();
           }
         } else return;
-        if (tableReady) return reportRoom('ready');
+        if (tableReady) return preview ? undefined : reportRoom('ready');
         if (loading) return;
         loading = true;
-        void Promise.resolve(ctx.effect(setupTable)).then(() => reportRoom('ready'), error => {
+        void Promise.resolve(ctx.effect(setupTable)).then(() => {
+          if (coveredByFlight && !disposed) preview = 'table';
+          else reportRoom('ready');
+        }, error => {
           console.error('Blood Ante table', error);
           reportRoom('failed');
         });
@@ -1534,8 +1573,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
               pointerDowns.delete(event.pointerId);
               if (!down || down.pointerType !== event.pointerType) continue;
               if (event.pointerType === 'mouse' && !input.mouse.justReleased(0)) continue;
-              // 兼容层用 6 CSS px；这里输入已是 buffer 像素，阈值保持同数量级。
-              if (Math.hypot(event.x - down.x, event.y - down.y) > 6) continue;
+              // Touch drift scales with the render buffer. Both ends of a
+              // table tap still have to hit the same mesh, even at high DPR.
+              const slop = event.pointerType === 'touch' && down.pick ? Math.max(6, size.height * .025) : 6;
+              if (Math.hypot(event.x - down.x, event.y - down.y) > slop) continue;
               if (!click) click = { x: event.x, y: event.y, pick:down.pick };
             } else if (event.phase === 'cancel') {
               pointerDowns.delete(event.pointerId);

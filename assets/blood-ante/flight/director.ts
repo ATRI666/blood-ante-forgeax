@@ -104,22 +104,22 @@ function arrive(){
   entered=true;
   updateMeter();
   doc.body.append(shell);shell.style.background='transparent';button.hidden=true;
-  const deadline=win.performance.now()+10000;
+  const startedAt=win.performance.now();
+  const deadline=startedAt+10000;
   function check(now){
     if(ended)return;
+    // Keep the paper film opaque through the mobile WebGL first draw.
+    // Bound the wait even if a suspended worker misses its ready event.
+    if(html.hasAttribute?.('data-ba-preview')&&now<startedAt+30000){
+      waiting=win.requestAnimationFrame(check);return;
+    }
     menu=doc.querySelector('#game-ui .ba-title');
     if(!menu){
       if(now>deadline){end();return}
       waiting=win.requestAnimationFrame(check);return;
     }
-    // Touch devices often suppress autoplay, including in an embedded player.
-    // The title's first gesture can unlock audio without another cover tap.
-    if(touch&&!returning){
-      awaitingClick=false;
-      shell.removeAttribute('data-audio-prompt');
-      prompt.classList.remove('visible');
-      prompt.hidden=true;
-    }
+    // Keep the audio prompt until playback or a gesture. Otherwise the
+    // first tap can be Start, which immediately fades the opening track.
     continueFlight();
   }
   waiting=win.requestAnimationFrame(check);

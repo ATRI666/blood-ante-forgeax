@@ -687,37 +687,21 @@ export function attachTableControls(
     button.addEventListener('click', action);
     mobileBar.append(button);
   };
+  // Player turns use the same scene picks on touch and desktop. Keep the
+  // separate targeting phase accessible without covering the table controls.
   const renderMobile = (state: GameSnapshot | null) => {
-    if (!touchMode || portrait || !state || trial.active) {
-      mobileBar.hidden = true;
-      mobileBar.style.display = 'none';
-      return;
-    }
-    const targeting = state.phase === 'targeting' && state.pendingShot === 'player';
-    // 兼容层 `mobileControlsVisible`（App.tsx:1185）只让位导演 / 2D 过场，不含线索对白
-    if ((state.phase !== 'playerTurn' && !targeting) || !state.started || state.paused || directorActive || film.active || stealTargeting) {
-      mobileBar.hidden = true;
-      mobileBar.style.display = 'none';
-      return;
-    }
-    mobileBar.hidden = false;
-    mobileBar.style.display = 'flex';
     mobileBar.replaceChildren();
-    // 兼容层 `tableActionsAllowed`（App.tsx:1184）同理：线索对白期间不锁桌面动作
-    const allowed = !state.inputLocked && !state.paused && !directorActive;
-    if (targeting) {
-      if (!pickReady || !targetArmed) {
-        addMobileButton('点枪选目标', () => postScene({ channel: sceneChannel, type: 'armTarget' }), !pickReady);
-      } else {
-        addMobileButton('射向它', () => send({ type: 'target', actor: 'boss' }));
-        addMobileButton('射向自己', () => send({ type: 'target', actor: 'player' }));
-      }
-      return;
-    }
-    addMobileButton('要牌', () => send({ type: 'hit' }), !allowed || state.player.hand.busted);
-    addMobileButton('停牌', () => send({ type: 'stand' }), !allowed);
-    if (state.player.trumps.length > 0) {
-      addMobileButton(`王牌 ${state.player.trumps.length}`, openHand, !allowed);
+    const show = touchMode && !portrait && !trial.active && state?.started &&
+      state.phase === 'targeting' && state.pendingShot === 'player' && !state.paused &&
+      !directorActive && !film.active && !stealTargeting;
+    mobileBar.hidden = !show;
+    mobileBar.style.display = show ? 'flex' : 'none';
+    if (!show) return;
+    if (!pickReady || !targetArmed) {
+      addMobileButton('点枪选目标', () => postScene({ channel: sceneChannel, type: 'armTarget' }), !pickReady);
+    } else {
+      addMobileButton('射向它', () => send({ type: 'target', actor: 'boss' }));
+      addMobileButton('射向自己', () => send({ type: 'target', actor: 'player' }));
     }
   };
   // Input mode changes on interaction. Media queries also cover rotation before the first tap.

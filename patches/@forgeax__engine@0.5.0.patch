@@ -100,3 +100,37 @@ diff --git a/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs b/node_m
 +    }
      resident.entries.delete(range.offset);
      resident.bytes -= stored.byteLength;
+diff --git a/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js b/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
+--- a/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
++++ b/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
+@@ -1813,6 +1813,17 @@
+         throw takeFromExternrefTable0(ret[0]);
+     }
+ }
++// Blood Ante mobile WebGL2 uses point lights without IES profiles,
++// exp2 fog and no directional shadow maps or atmospheric scattering.
++// Specialize only the pinned Naga output. Other backends and desktops
++// retain the stock shader, as do unrecognized function signatures.
++function bloodAnteMobileGLSL(source) {
++    if (!/Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(globalThis.navigator?.userAgent ?? "")
++        || !source.startsWith("#version 300 es") || !source.includes("_fs2p_")) return source;
++     return source.replace(/(float (?:evalDirectionalShadowFactorAtPixel|iesProfileFactor)X\w+\([^{}]*\) \{)[^]*?\n\}/g,"$1 return 1.0;\n}")
++ .replace(/(vec3 evaluate_cluster_lightX[^{}]*\{[^]*?evalPointX[^\n]+\n +return \w+;\n    \})\n    if \(\(kind == KIND_SPOTX[^]*?\n\}/g,"$1\n    return vec3(0.0);\n}")
++ .replace(/(AtmosphereTransport\w+ view_atmosphereX\w+\([^{}]*\) \{)[^{}]+(return AtmosphereTransport\w+\(vec3\(0.0\), vec3\(1.0\)\);)/g,"$1 $2")
++}
+ function __wbg_get_imports() {
+     const import0 = {
+         __proto__: null,
+@@ -2885,10 +2896,10 @@
+             arg0.width = arg1 >>> 0;
+         },
+         __wbg_shaderSource_06379dac249994dd: function(arg0, arg1, arg2, arg3) {
+-            arg0.shaderSource(arg1, getStringFromWasm0(arg2, arg3));
++            arg0.shaderSource(arg1, bloodAnteMobileGLSL(getStringFromWasm0(arg2, arg3)));
+         },
+         __wbg_shaderSource_c8812639b47d87b9: function(arg0, arg1, arg2, arg3) {
+-            arg0.shaderSource(arg1, getStringFromWasm0(arg2, arg3));
++            arg0.shaderSource(arg1, bloodAnteMobileGLSL(getStringFromWasm0(arg2, arg3)));
+         },
+         __wbg_stack_3b0d974bbf31e44f: function(arg0, arg1) {
+             const ret = arg1.stack;
