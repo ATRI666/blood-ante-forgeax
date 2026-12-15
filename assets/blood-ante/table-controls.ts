@@ -739,42 +739,20 @@ export function attachTableControls(
     syncTrialSkip();
   };
 
-  const begin = async (action: TableAction) => {
-    if (starting) return;
+  // Audio startup is best-effort. Some WebViews keep resume() pending
+  // indefinitely after a transition consumes the original user gesture.
+  const beginWithAudio = (run: () => void) => {
+    if (starting || !active) return;
     starting = true;
-    try {
-      await audio.unlock();
-      await prepareAudio();
-    } catch (error) {
-      showNotice('音频准备失败：' + String(error));
-    } finally {
-      starting = false;
-      if (active) {
-        send(action);
-        if (audio.isReady) audio.startAmbient();
-      }
-    }
+    void audio.unlock().then(() => {
+      if (!active) return;
+      if (audio.isReady) audio.startAmbient();
+      return prepareAudio();
+    }).catch(() => {});
+    try { run(); } finally { starting = false; }
   };
-  /**
-   * 开播叙事段落（入场 / 重开）：先解锁音频，再让场景导演接管。
-   * 入场结束后由界面接管试局选择，重开仍走导演原有流程。
-   */
-  const beginScene = async (mode: NarrativeMode) => {
-    if (starting) return;
-    starting = true;
-    try {
-      await audio.unlock();
-      await prepareAudio();
-    } catch (error) {
-      showNotice('音频准备失败：' + String(error));
-    } finally {
-      starting = false;
-      if (active) {
-        startNarrative(mode);
-        if (audio.isReady) audio.startAmbient();
-      }
-    }
-  };
+  const begin = (action: TableAction) => beginWithAudio(() => send(action));
+  const beginScene = (mode: NarrativeMode) => beginWithAudio(() => startNarrative(mode));
   const overlays = tableOverlays(panel, {
     resume: () => send({ type: 'resume' }),
     restart: () => {

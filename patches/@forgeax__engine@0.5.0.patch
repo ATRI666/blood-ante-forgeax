@@ -81,3 +81,22 @@ index 1fa4240f22a1170dd7376725b6d2a962b7a7ff55..dc6a1073dc466c2e9967d8d6e2d9f110
    const artifactDigest = createMaterialProgramSetDigest(programs, resolved.passes ?? []);
    const materialSpecializationKey = artifactDigest;
    const materialContractDigest = createMaterialArtifactDigest(
+diff --git a/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs b/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
+--- a/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
++++ b/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
+@@ -1436,6 +1436,15 @@ var BundleStore = class {
+     const resident = this.resident.get(bundle);
+     const stored = resident?.entries.get(range.offset);
+     if (resident === void 0 || stored === void 0) return void 0;
+     this.transfers.count(bundle, "residentHits");
++    // Shared shader entries are reused by many scene packs. Keep the small
++    // stored windows across GC, with a copy for a potentially transferring
++    // decoder. Large unique payloads retain the original one-shot behavior.
++    // Admission accounts for these bytes and memory pressure still trims them.
++    if (stored.byteLength <= 128 * 1024 && this.bytes <= 10 * 1024 * 1024) {
++      this.resident.delete(bundle);
++      this.resident.set(bundle, resident);
++      return stored.slice();
++    }
+     resident.entries.delete(range.offset);
+     resident.bytes -= stored.byteLength;

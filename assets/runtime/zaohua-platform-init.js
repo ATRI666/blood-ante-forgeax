@@ -37,12 +37,15 @@ for (const type of ['keydown','keyup','pointerdown','pointermove','pointerup','t
 }
 // The opening sound prompt can need a gesture. Release the host cover as soon
 // as the engine accepts input and the main menu is mounted under the flight.
-const ready = new MutationObserver(() => {
+function reportReady() {
   if (html.dataset.forgeaxInput !== 'open' || !document.querySelector('#game-ui .ba-title')) return;
   ready.disconnect();
   game.loaded();
-});
+}
+const ready = new MutationObserver(reportReady);
 ready.observe(html, {childList:true,subtree:true,attributes:true,attributeFilter:['data-forgeax-input']});
+// An embedded host can finish its handshake after the menu has mounted.
+reportReady();
 window.addEventListener('pagehide', event => {
   if (!event.persisted) {
     ready.disconnect();

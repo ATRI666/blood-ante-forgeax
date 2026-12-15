@@ -24,6 +24,13 @@ export function supportsTableSpots(backend: string | undefined, gpuApi: boolean)
   return backend === undefined ? gpuApi : backend === 'webgpu' || backend === 'wgpu-native';
 }
 
+// A narrow desktop window or a touchscreen laptop still gets the original
+// material. iPadOS in desktop mode reports Macintosh with multiple touches.
+export function usesMobileTable(agent: string, touches: number) {
+  return /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(agent)
+    || (/Macintosh/i.test(agent) && touches > 1);
+}
+
 export function attachCorridorControls(root: HTMLElement, port: MessagePort, sound: SoundEngine, prepare: () => Promise<void>, onEnter: (action: TableAction) => void, backend?: string) {
   const doc = root.ownerDocument;
   const window = doc.defaultView;
@@ -117,6 +124,25 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   const warmMenu = () => {
     if (menu && !starting && sound.isReady) void prepare().catch(() => {});
   };
+  let room: 'loading' | 'ready' | 'failed' = 'loading';
+  let pendingEntry: CorridorAction | undefined;
+  let retryTimer: number | undefined;
+  let retryButton: HTMLButtonElement | undefined;
+  const showRetry = () => {
+    if (!active || !pendingEntry || retryButton) return;
+    subtitle.textContent = room === 'failed' ? '牌桌加载失败，请重新加载' : '牌桌加载较慢，可继续等待或重新加载';
+    retryButton = button('重新加载', () => window?.location.reload(),
+      'left:50%;top:50%;transform:translate(-50%,-50%);padding:1rem;border:1px solid #906842;z-index:2');
+  };
+  const enterWhenReady = (action: CorridorAction) => {
+    if (pendingEntry) return;
+    if (room === 'ready') { send(action); return; }
+    pendingEntry = action;
+    controls.replaceChildren();
+    subtitle.textContent = '正在布置牌桌…';
+    if (room === 'failed') showRetry();
+    else retryTimer = window?.setTimeout(showRetry, 15000);
+  };
   let directResume = false;
   let revealFrame = 0;
   let sceneChanged: (() => boolean) | undefined;
@@ -130,22 +156,22 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     starting = true;
     directResume = resume && !!checkpoint;
     const fade = menu?.fade(directResume);
-    try {
-      await sound.unlock();
-      if (active && sound.isReady) {
+    // Both resume() and clip decoding may never settle on a mobile WebView.
+    // Start them in the gesture, but only the visual fade gates movement.
+    void sound.unlock().then(() => {
+      if (!active) return;
+      if (sound.isReady) {
         if (!directResume) sound.startAmbient();
         sound.startCorridorDrone();
         if (doc.hidden) sound.suspend();
       }
-      await prepare();
-    } catch (error) {
-      subtitle.textContent = '音频准备失败：' + String(error);
-    }
+      return prepare();
+    }).catch(() => {});
     await fade;
     if (!active) return;
     if (directResume) {
       sceneChanged = watchCorridorFrame(doc.querySelector('canvas'));
-      send({type:'resume'});
+      enterWhenReady({type:'resume'});
       return;
     }
     send({ type: 'walk', readPaper:true, reducedMotion: reducedMotion(), showSilhouette: silhouetteUnseen() });
@@ -159,6 +185,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     window?.cancelAnimationFrame(revealFrame);
     clearLoading();
     cancelBlackout?.();
+    window?.clearTimeout(retryTimer);
     active = false;
     menu?.dispose();
     menu = undefined;
@@ -200,6 +227,19 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (data?.channel !== corridorChannel || !data.event) return;
     const event: CorridorEvent = data.event;
+    if (event.type === 'room') {
+      room = event.state;
+      if (pendingEntry) {
+        window?.clearTimeout(retryTimer);
+        if (room === 'failed') return showRetry();
+        retryButton?.remove();
+        subtitle.textContent = '';
+        const action = pendingEntry;
+        pendingEntry = undefined;
+        send(action);
+      }
+      return;
+    }
     if (event.type === 'line') {
       typeLine(event.text ?? '');
     }
@@ -248,7 +288,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (event.phase === 'choose') {
       const door=(side:'L'|'R',label:string,enabled=true)=>{
-        const zone=button('',()=>send({type:'door',side}),
+        const zone=button('',()=>enterWhenReady({type:'door',side}),
           'top:0;bottom:0;width:50%;'+(side==='L'?'left':'right')+':0;cursor:'+(enabled?'pointer':'default'));
         zone.setAttribute('aria-label',label);
         zone.disabled=!enabled;
@@ -331,6 +371,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
   port.addEventListener('message', receive);
   root.append(overlay);
   port.start();
-  send({ type: 'sync', resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion(), flying, webGpuAvailable: supportsTableSpots(backend, !!window?.navigator?.gpu) });
+  const mobileTable = usesMobileTable(window?.navigator?.userAgent ?? '', window?.navigator?.maxTouchPoints ?? 0);
+  send({ type: 'sync', mobileTable, resumeLevel: checkpoint ? checkpoint.levelIndex + 1 : null, reducedMotion: reducedMotion(), flying, webGpuAvailable: supportsTableSpots(backend, !!window?.navigator?.gpu) });
   return detach;
 }

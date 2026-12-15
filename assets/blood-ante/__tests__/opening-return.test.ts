@@ -57,7 +57,7 @@ it('禁用会话存储时仍只拦截一次，恢复页面历史状态',()=>{
 });
 
 // Run the actual serialized startup director with a controllable loader and clock.
-function opening(returning=true, reduced=false, music?: {ready:Promise<void>}) {
+function opening(returning=true, reduced=false, music?: {ready:Promise<void>}, touch=false) {
   const node=()=>Object.assign(new EventTarget(),{
     style:{}, hidden:false, dataset:{}, classList:new Set<string>(),
     setAttribute(){},removeAttribute(){},remove:vi.fn(),replaceWith(){},cloneNode:()=>({}),
@@ -67,7 +67,7 @@ function opening(returning=true, reduced=false, music?: {ready:Promise<void>}) {
   const shell=Object.assign(node(),{querySelector:(selector:string)=>parts[selector]});
   const doc=Object.assign(node(),{documentElement:node(),body:{append(){}},querySelector:()=>({animate(){}})});
   let frame:FrameRequestCallback|undefined;
-  const win=Object.assign(node(),{Event,performance,matchMedia:()=>({matches:reduced}),
+  const win=Object.assign(node(),{Event,performance,matchMedia:(query:string)=>({matches:query.includes('coarse')?touch:reduced}),
     requestAnimationFrame:(fn:FrameRequestCallback)=>{frame=fn;},cancelAnimationFrame(){}});
   const send=vi.fn();
   let publish:(event:unknown)=>void;
@@ -158,4 +158,18 @@ it('加载中提前点击可以继续，设备仍拒绝音频也不会卡死',()
   expect(first.prompt.classList.has('visible')).toBe(false);
   first.progress(100,'entered');
   expect(first.shell.remove).toHaveBeenCalledOnce();
+});
+
+it('触屏首次进入不等待自动播放或动画线程，结局返回仍可主动确认',()=>{
+  const blocked = {ready:new Promise<void>(()=>{})};
+  const first = opening(false,false,blocked,true);
+  first.progress(70);
+  expect(first.shell.remove).not.toHaveBeenCalled();
+  first.progress(100,'entered');
+  expect(first.shell.remove).toHaveBeenCalledOnce();
+  const back = opening(true,false,blocked,true);
+  back.progress(100,'entered');
+  expect(back.shell.remove).not.toHaveBeenCalled();
+  back.click();
+  expect(back.shell.remove).toHaveBeenCalledOnce();
 });

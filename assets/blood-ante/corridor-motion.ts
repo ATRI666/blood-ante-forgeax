@@ -9,7 +9,7 @@ export const corridorChannel = 'blood-ante/corridor';
 type Side = 'L' | 'R';
 type Phase = 'ready' | 'contract' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'resuming' | 'done';
 export type CorridorAction =
-  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean; readonly webGpuAvailable?: boolean }
+  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean; readonly webGpuAvailable?: boolean; readonly mobileTable?: boolean }
   | { readonly type: 'paperLanded' }
   | { readonly type: 'approach'; readonly seconds: number }
   | { readonly type: 'resume' }
@@ -20,6 +20,7 @@ export type CorridorAction =
   | { readonly type: 'door'; readonly side: Side };
 
 export type CorridorEvent =
+  | { readonly type: 'room'; readonly state: 'ready' | 'failed' }
   | { readonly type: 'phase'; readonly phase: Phase; readonly side: Side }
   | { readonly type: 'line'; readonly text: string | null }
   | { readonly type: 'audio'; readonly cue: 'plate' | 'door' | 'rush' | 'rustle' }
@@ -63,7 +64,7 @@ export function readyFlicker(seconds: number) {
   return 0.82 + lampHash(slot + Math.floor(seconds * 40)) * 0.18;
 }
 
-export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: (side: Side) => void) {
+export function attachCorridorMotion(world: World, camera: EntityHandle, root: EntityHandle, port: MessagePort, enterTable: (side: Side) => void, canEnter = () => true) {
   const named = new Map(Array.from(world.iterDescendants(root)).flatMap((entity) => {
     const name = world.get(entity, Name);
     return name.ok ? [[name.value.value, entity] as const] : [];
@@ -214,6 +215,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       if (phase === 'done') return false;
       if (phase === 'resuming') {
         // Apply the room switch in the same update pass as the door routes.
+        if (!canEnter()) return true;
         enterTable(side);
         setPhase('done');
         return false;
@@ -308,6 +310,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           }
         }
         if (side === 'R' && phaseTime >= 1.2) {
+          if (!canEnter()) return true;
           enterTable(side);
           setPhase('done');
           return false;
@@ -323,6 +326,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
         // Render the room under the existing blackout. Once we give up the
         // camera, no later corridor frame may write the doorway transform.
         if (!roomEntered) {
+          if (!canEnter()) return true;
           enterTable(side);
           roomEntered=true;
           return true;

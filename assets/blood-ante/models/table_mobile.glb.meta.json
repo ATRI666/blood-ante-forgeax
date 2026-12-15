@@ -1,0 +1,119 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "gothic_coffee_table"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "table_mobile.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Cube.001"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:Cube.001": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "0b32fed3-7337-4c69-844d-a7ada4089645",
+          "slotName": "gothic_coffee_table",
+          "sourceKey": "material:gothic_coffee_table"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "1e5f843c-3e77-4313-9607-e6731c4bb82e",
+      "kind": "mesh",
+      "name": "Cube.001",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Cube.001"
+    },
+    {
+      "guid": "0b32fed3-7337-4c69-844d-a7ada4089645",
+      "kind": "material",
+      "name": "gothic_coffee_table",
+      "sourceIndex": 0,
+      "sourceKey": "material:gothic_coffee_table"
+    },
+    {
+      "guid": "cf8b65f7-d639-43ad-a074-99e44e16f072",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "8913c7f6-9910-4f23-b190-1481a4ea1fad",
+      "kind": "texture",
+      "name": "gothic_coffee_table_nor_gl_2k",
+      "sourceIndex": 0,
+      "sourceKey": "texture:gothic_coffee_table_nor_gl_2k"
+    },
+    {
+      "guid": "024bcf40-be44-4258-9668-b2a6ecdf27e8",
+      "kind": "texture",
+      "name": "gothic_coffee_table_diff_2k",
+      "sourceIndex": 1,
+      "sourceKey": "texture:gothic_coffee_table_diff_2k"
+    },
+    {
+      "guid": "2e10bf83-374e-462a-948d-a9a1228ba94f",
+      "kind": "texture",
+      "name": "gothic_coffee_table_arm_2k",
+      "sourceIndex": 2,
+      "sourceKey": "texture:gothic_coffee_table_arm_2k"
+    },
+    {
+      "guid": "3a14431d-b439-439d-92f6-ddbdf5f85825",
+      "kind": "sampler",
+      "sourceIndex": 0,
+      "sourceKey": "sampler"
+    }
+  ]
+}

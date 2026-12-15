@@ -48,6 +48,7 @@ export const frontend: Plugin = {
       let removeTable: (() => void) | undefined;
       const backend = host.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
+        void recordings.prepareEnding().catch(() => {});
         removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
         if (audio.isReady) audio.startAmbient();
         if (action.type !== 'start') {

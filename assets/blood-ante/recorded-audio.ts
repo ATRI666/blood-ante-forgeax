@@ -25,18 +25,22 @@ const response = 'blood-ante:recorded-audio';
 
 type ReadClip = (cue: RecordedCue) => Promise<RecordedClip>;
 
+type Group = 'effects' | 'ending';
+const cues = Object.keys(recordedCues) as RecordedCue[];
+
 export function serveRecordedAudio(port: MessagePort, read: ReadClip) {
   let active = true;
-  let loading: Promise<RecordedClip[]> | undefined;
-  const receive = async ({ data }: MessageEvent<unknown>) => {
-    if (data !== request) return;
-    loading ??= Promise.all((Object.keys(recordedCues) as RecordedCue[]).map(read));
+  const receive = async ({ data }: MessageEvent) => {
+    if (data?.kind !== request || (data.group !== 'effects' && data.group !== 'ending')) return;
+    const {group,id} = data;
+    const selected = cues.filter(cue => (cue === 'regret') === (group === 'ending'));
     try {
-      const clips = await loading;
-      if (active) port.postMessage({ kind: response, clips });
+      const clips = await Promise.all(selected.map(read));
+      // read() gives us private copies. Transfer them once and release the
+      // worker-side references, especially the long ending track.
+      if (active) port.postMessage({kind:response, group, id, clips}, clips.map(clip => clip.bytes));
     } catch (error) {
-      loading = undefined;
-      if (active) port.postMessage({ kind: response, error: String(error) });
+      if (active) port.postMessage({kind:response, group, id, error:String(error)});
     }
   };
   port.addEventListener('message', receive);
@@ -47,25 +51,34 @@ export function serveRecordedAudio(port: MessagePort, read: ReadClip) {
 }
 
 export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
-  let pending: Promise<void> | undefined;
+  let sequence = 0;
+  const pending = new Map<Group, Promise<void>>();
   const controller = new AbortController();
-  const prepare = () => {
-    pending ??= new Promise<RecordedClip[]>((resolve, reject) => {
-      const subscription = new AbortController();
-      const signal = AbortSignal.any([controller.signal, subscription.signal, AbortSignal.timeout(15_000)]);
-      if (signal.aborted) {
-        reject(signal.reason);
-        return;
-      }
-      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      port.addEventListener('message', ({ data }) => {
-        if (data?.kind !== response) return;
+  const prepareGroup = (group: Group) => {
+    const current = pending.get(group);
+    if (current) return current;
+    const id = ++sequence;
+    const task = new Promise<RecordedClip[]>((resolve, reject) => {
+      const signal = controller.signal;
+      if (signal.aborted) return reject(signal.reason);
+      const cleanup = () => {
+        clearTimeout(timeout);
+        signal.removeEventListener('abort', abort);
+        port.removeEventListener('message', receive);
+      };
+      const abort = () => { cleanup(); reject(signal.reason ?? new Error('音频准备超时')); };
+      const receive = ({data}: MessageEvent) => {
+        if (data?.kind !== response || data.group !== group || data.id !== id) return;
+        cleanup();
         if (data.error) reject(new Error(data.error));
         else resolve(data.clips);
-        subscription.abort();
-      }, { signal });
-      port.postMessage(request);
-    }).then(async (clips) => {
+      };
+      // Older WebViews lack AbortSignal.any and AbortSignal.timeout.
+      const timeout = setTimeout(abort, 30000);
+      signal.addEventListener('abort', abort);
+      port.addEventListener('message', receive);
+      port.postMessage({kind:request, group, id});
+    }).then(async clips => {
       const failed = await Promise.all(clips.map(async ({ cue, mime, bytes }) => {
         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
         try {
@@ -74,12 +87,17 @@ export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
           URL.revokeObjectURL(url);
         }
       }));
-      if (failed.some(Boolean)) throw new Error(`音频解码失败：${failed.filter(Boolean).join('、')}`);
-    }).catch((error) => {
-      pending = undefined;
+      if (failed.some(Boolean)) throw new Error('音频解码失败：' + failed.filter(Boolean).join('、'));
+    }).catch(error => {
+      pending.delete(group);
       throw error;
     });
-    return pending;
+    pending.set(group, task);
+    return task;
   };
-  return { prepare, dispose: () => controller.abort() };
+  return {
+    prepare: () => prepareGroup('effects'),
+    prepareEnding: () => prepareGroup('ending'),
+    dispose: () => controller.abort(),
+  };
 }

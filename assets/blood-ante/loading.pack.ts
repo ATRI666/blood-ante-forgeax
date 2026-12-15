@@ -11,6 +11,13 @@ export const loading: Plugin = {
   apply(ctx) {
     // StartupUi is inline and precedes the engine's asset catalog.
     const html = flight.html + '<audio hidden loop id="ba-opening-music" data-src="data:audio/mpeg;base64,' + music + '"></audio>';
+    // Avoid pulling late-game music with a corridor sound or scene.
+    ctx.provide('devkitDelivery', {bundles:{
+      desktop: ['assets/blood-ante/models/table_gothic.glb'],
+      mobile: ['assets/blood-ante/models/table_mobile.glb'],
+      corridor: ['assets/blood-ante/models/corridor-original-runtime.glb'],
+      ending: ['assets/blood-ante/audio/regret.mp3'],
+    }});
     ctx.provide('devkitAppOptions', {
       loadingLabels: {lang:'zh-CN'},
       startupUi: {loading:{...flight,html}},

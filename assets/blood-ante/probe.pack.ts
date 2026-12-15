@@ -34,14 +34,14 @@ import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
 import { tableIntroHands } from './table-hands.ts';
 import { tableTrumpDecks } from './table-trump-deck.ts';
 import { tableSupplyTrays } from './table-supply-tray.ts';
-import { createTableSession, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
+import { createTableSession, isTableMessage, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
 import { trialRewardCue, trialStep } from './trial.ts';
 import { tableNarrative, type NarrativeGrade, type NarrativeMode } from './table-narrative.ts';
 import type { GameSnapshot, ItemId } from './original/game/GameEngine.ts';
 import { ITEM_IDS } from './original/game/GameEngine.ts';
 import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
 import { corridorProps } from './corridor-props.ts';
-import { attachCorridorMotion } from './corridor-motion.ts';
+import { attachCorridorMotion, corridorChannel, type CorridorEvent } from './corridor-motion.ts';
 import cards from './card-meshes.json' with { type: 'json' };
 import { tableTrumps } from "./table-trumps.ts";
 import { cardInk } from './table-card-ink.ts';
@@ -85,6 +85,7 @@ interface ProbeConfig {
   readonly roomScene: string;
   readonly props: Record<keyof typeof sources.props,string>;
   readonly tableScene: string;
+  readonly mobileTableScene: string;
   readonly corridorScene: string;
   readonly audio: Record<RecordedCue, string>;
   readonly cards: Record<CardModel, string>;
@@ -179,6 +180,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const chandelier = introLights[0]!;
       world.addComponent(chandelier, { component: PointLightShadow, data: { mapSize: 512, depthBias: 0.002 } }).unwrap();
       for (const light of introLights) yield () => world.despawn(light).unwrap();
+      let tableReady = false, mobileTable = false;
       const corridor = attachCorridorMotion(world, camera, corridorScene, port, (side) => {
         world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
@@ -192,7 +194,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
         cameraRig.snap(side==='L'?'introTable':'table');
         world.set(fog, Fog, { color: tableColor, density: 0.042 }).unwrap();
-      });
+      }, () => tableReady);
       yield corridor.dispose;
       const openingProps=corridorProps(world,assets,corridorRoot);
       yield openingProps.dispose;
@@ -283,9 +285,92 @@ export const probe: Plugin.Object<ProbeConfig> = {
         else world.set(lamp, PointLight, change).unwrap();
       };
 
+      yield serveRecordedAudio(port, async (cue) => {
+        const clip = (await assets.load(config.audio[cue], 'audio')).unwrap();
+        try {
+          const source = assets.read(clip).unwrap();
+          if (!source.bytes) throw new Error('Missing buffered audio for ' + cue);
+          return { cue, mime: source.mediaType, bytes: new Uint8Array(source.bytes).buffer };
+        } finally {
+          assets.release(clip).unwrap();
+        }
+      });
+
+      // The scheduler and read projection must exist before the first frame.
+      // Scene creation stays in a separate, disposable effect. The corridor
+      // owns the camera until every table callback has been installed.
+      let corridorActive = true, platformPaused = false;
+      let updateTable: ((delta: number) => void) | undefined;
+      let pickTable: (() => void) | undefined;
+      let readTable: (() => object) | undefined;
+      let earlySeed: TableAction | undefined;
+      world.addSystem(Update, {
+        name: 'blood-ante-compatibility-pose',
+        before: [PROPAGATE_TRANSFORMS_SYSTEM],
+        queries: [],
+        fn: () => {
+          if (platformPaused) return;
+          const delta = world.getResource(Time).delta;
+          if (corridor.update(delta)) {
+            openingProps.update(corridor.opening,corridor.doorwayGlow);
+            updateCorridorLamp(corridor.lampScale);
+            corridorActive = true;
+            return;
+          }
+          corridorActive = false;
+          updateTable?.(delta);
+        },
+      }).unwrap();
+      yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
+      world.addSystem(Update, {
+        name: 'blood-ante-scene-picking',
+        after: [PROPAGATE_TRANSFORMS_SYSTEM, FRAME_START_SCAN_SYSTEM_NAME],
+        queries: [],
+        fn: () => {
+          if (tableReady && !corridorActive) pickTable?.();
+        },
+      }).unwrap();
+      yield () => world.removeSystem(Update, 'blood-ante-scene-picking').unwrap();
+      const unregister = gameHost.gameProjection?.registerRead({
+        id: 'blood-ante.compatibility',
+        title: 'Blood Ante import check',
+        description: 'Original rig pieces and input-triggered original character pose',
+        read: () => ({
+          tableReady, corridorActive, mobileTable,
+          contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
+          gripClosed: corridor.opening?.paper?.close===1,
+          ratAtHole: corridor.opening?.rat?.duck===1,
+          corridorShadow: corridor.shadow, spotLighting,
+          corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
+          ...(readTable?.() ?? { phase: 'idle', locked: true, trial: null }),
+        }),
+      });
+      if (unregister) yield unregister;
+
+      let loading = false, disposed = false;
+      const reportRoom = (state: 'ready' | 'failed') => {
+        if (!disposed) port.postMessage({channel: corridorChannel, event: {type:'room', state} satisfies CorridorEvent});
+      };
+      const warmTable = ({ data }: MessageEvent) => {
+        if (!tableReady && isTableMessage(data) && 'action' in data && data.action.type === 'localSeed') earlySeed = data.action;
+        if (!tableReady && data?.channel === 'blood-ante.platform') platformPaused = data.paused;
+        if (data?.channel !== corridorChannel || data.action?.type !== 'sync') return;
+        if (tableReady) return reportRoom('ready');
+        if (loading) return;
+        loading = true;
+        mobileTable = data.action.mobileTable === true;
+        void Promise.resolve(ctx.effect(setupTable)).then(() => reportRoom('ready'), error => {
+          console.error('Blood Ante table', error);
+          reportRoom('failed');
+        });
+      };
+      // Opening the port after setupTable is defined also handles queued sync.
+      yield () => { disposed = true; port.removeEventListener('message', warmTable); };
+
+      const setupTable = async function* () {
       for (const { scene, scale } of [
         { scene: config.roomScene, scale: [1, 1, 1] as const },
-        { scene: config.tableScene, scale: tableScale },
+        { scene: mobileTable ? config.mobileTableScene : config.tableScene, scale: tableScale },
       ]) {
         const anchor = world.spawn({ component: Transform, data: { scale } }, tableParent).unwrap();
         yield () => world.despawn(anchor).unwrap();
@@ -690,17 +775,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const supplyTrays = tableSupplyTrays(world, assets, tableRoot, instantiateItem);
       yield supplyTrays.dispose;
 
-      port?.start();
-      if (port) yield serveRecordedAudio(port, async (cue) => {
-        const clip = (await assets.load(config.audio[cue], 'audio')).unwrap();
-        try {
-          const source = assets.read(clip).unwrap();
-          if (!source.bytes) throw new Error('Missing buffered audio for ' + cue);
-          return { cue, mime: source.mediaType, bytes: new Uint8Array(source.bytes).buffer };
-        } finally {
-          assets.release(clip).unwrap();
-        }
-      });
       // 发牌闸门（对齐兼容层 `whenReadyForDeal` 3613-3638）：枪放平、镜头回到桌面机位并落定、
       // 无特写、Boss 姿态归位；兜底 8 秒，任何异常都不能把发牌锁死。
       // 注册后引擎才会走 `queuePlayerAction(150 / 220)`（D12）并在枪弹出到位前挂起枪口选择（D3 前置）。
@@ -711,7 +785,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const readyWaiters: ReadyWaiter[] = [];
       /** D3/D13 共用最新快照：拾取命中后按槽位解析道具，不缓存过期语义。 */
       let latestState: GameSnapshot | null = null;
-      let corridorActive = true;
+
       let targetPickActive = false;
       let targetArmed = false;
       let stealTargeting = false;
@@ -1139,7 +1213,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         itemGrid.setHover(hover);
         postScene({ channel: sceneChannel, type: 'itemHover', hover });
       };
-      let platformPaused = false;
+
       let resumeTable = false;
       const onSceneControl = ({ data }: MessageEvent<unknown>) => {
         if (data && typeof data === 'object' && 'channel' in data && data.channel === 'blood-ante.platform'
@@ -1198,20 +1272,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         rotation: bossQuatBuf,
         airWeight: 0,
       };
-      world.addSystem(Update, {
-        name: 'blood-ante-compatibility-pose',
-        before: [PROPAGATE_TRANSFORMS_SYSTEM],
-        queries: [],
-        fn: () => {
-          if (platformPaused) return;
-          const delta = world.getResource(Time).delta;
-          if (corridor.update(delta)) {
-            openingProps.update(corridor.opening,corridor.doorwayGlow);
-            updateCorridorLamp(corridor.lampScale);
-            corridorActive = true;
-            return;
-          }
-          corridorActive = false;
+      updateTable = (delta) => {
           if(latestState?.paused&&!narrativePausedEngine)return;
           if(glow){
             glow=Math.min(1,glow+delta/2);
@@ -1371,9 +1432,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           // 腿部骨骼与链环要等 Boss 整体姿态写完再算，链条末端才不会拖后一帧。
           legs.update(sample, rig.weight);
           stage.updateChains();
-        },
-      }).unwrap();
-      yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
+      };
 
       // D3 / D13 场景拾取：输入坐标已是 drawing-buffer 像素、左上原点 y-down；
       // 道具只检测栏格与模型，其他场景交互沿用全场拾取。
@@ -1389,11 +1448,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       let hoverSample: { state: GameSnapshot; x: number; y: number; steal: boolean; w: number; h: number } | undefined;
       const pointerDowns = new Map<number, { readonly x: number; readonly y: number; readonly pointerType: string; readonly pick: TablePick | undefined }>();
-      world.addSystem(Update, {
-        name: 'blood-ante-scene-picking',
-        after: [PROPAGATE_TRANSFORMS_SYSTEM, FRAME_START_SCAN_SYSTEM_NAME],
-        queries: [],
-        fn: () => {
+      pickTable = () => {
           // 兼容层 updatePlayerButtonPress / updateBossButtonPress 在场景循环里逐帧推进，
           // 只按机位 / 特写 / 道具演出收起；叙事期间同样要跑完在途按压并按机位隐藏。
           if (platformPaused) return;
@@ -1535,17 +1590,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
             if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:{type:'item'}});
             else session.dispatch({ type: 'item', item });
           }
-        },
-      }).unwrap();
-      yield () => {
-        pointerDowns.clear();
-        world.removeSystem(Update, 'blood-ante-scene-picking').unwrap();
       };
-      const unregister = gameHost.gameProjection?.registerRead({
-        id: 'blood-ante.compatibility',
-        title: 'Blood Ante import check',
-        description: 'Original rig pieces and input-triggered original character pose',
-        read: () => ({
+      yield () => pointerDowns.clear();
+      readTable = () => ({
           heads: heads.length, headPitch: pose.sample().headPitch,
           trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
           lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,
@@ -1554,16 +1601,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
           sawAppearance: saw.appearance, sawBoost: latestState?.player.sawBoost ?? 0,
           playerHp: latestState?.player.hp ?? 0, total: latestState?.player.hand.total ?? 0,
           goal: latestState?.roundTarget ?? 21, round: latestState?.round ?? 0,
-          contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
-          gripClosed: corridor.opening?.paper?.close===1,
-          ratAtHole: corridor.opening?.rat?.duck===1,
-          corridorShadow: corridor.shadow, spotLighting,
-          corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
           bossTrump: latestState?.bossTrump?.trump ?? null, resolvingTrump: !!finishTrump,
           shot: cameraRig.shot, cameraY: cameraRig.position[1], recoveryMs: closeup.playerElapsedMs,
-        }),
       });
-      if (unregister) yield unregister;
+      if (earlySeed) session?.dispatch(earlySeed);
+      tableReady = true;
+      };
+      port.addEventListener('message', warmTable);
+      port.start();
+
     });
   },
 };
@@ -1582,6 +1628,7 @@ export default definePack({
         roomScene: { $asset: sources.room },
         props: Object.fromEntries(Object.entries(sources.props).map(([key, guid]) => [key, { $asset: guid }])),
         tableScene: { $asset: sources.table },
+        mobileTableScene: { $asset: sources.mobileTable },
         corridorScene: { $asset: sources.corridor },
         audio: Object.fromEntries(Object.entries(sources.audio).map(([cue, guid]) => [cue, { $asset: guid }])),
         cards: Object.fromEntries(Object.entries(cards).map(([card, guid]) => [card, { $asset: guid }])),

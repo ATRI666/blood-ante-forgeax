@@ -2,8 +2,10 @@ export const director = String.raw`
 const html=doc.documentElement,meter=shell.querySelector('.flight-meter'),button=shell.querySelector('button');
 const prompt=shell.querySelector('[data-return-prompt]');
 let awaitingClick=returning||!!music,slow=false;
+const touch=win.matchMedia('(pointer:coarse)').matches;
 const reduced=win.matchMedia('(prefers-reduced-motion:reduce)').matches;
 let canvas=shell.querySelector('canvas'),worker=null,url=null,send,menu,waiting=0;
+let landingTimeout=0;
 let maxProgress=-1,delivered=false,ended=false,entered=false;
 const aspect=()=>shell.clientWidth/Math.max(1,shell.clientHeight);
 function onSize(){send({aspect:aspect()})}
@@ -21,7 +23,9 @@ function updateMeter(){
 }
 function continueFlight(){
   if(!menu||awaitingClick||ended)return;
-  if(reduced){end();return}
+  if(reduced||touch){end();return}
+  // A suspended OffscreenCanvas must never trap the player at 100%.
+  if(win.setTimeout&&!landingTimeout)landingTimeout=win.setTimeout(end,10500);
   meter.style.opacity='0';
   send({finish:true});
 }
@@ -48,6 +52,7 @@ function releaseWorker(){
 }
 function end(){
   if(ended)return;
+  if(landingTimeout)win.clearTimeout(landingTimeout);
   ended=true;win.cancelAnimationFrame(waiting);
   html.removeAttribute('data-ba-return');
   shell.removeEventListener('click',enterGame);
@@ -85,7 +90,7 @@ function begin(){
       worker=new win.Worker(url,{name:'Blood Ante · Paper'});
       worker.onmessage=e=>reply(e.data);
       worker.onerror=e=>{e.preventDefault();local()};
-      send=msg=>worker.postMessage(msg);
+      send=msg=>worker?.postMessage(msg);
       const surface=canvas.transferControlToOffscreen();
       worker.postMessage({canvas:surface,aspect:aspect()},[surface]);
       shell.dataset.mode='worker';
@@ -104,9 +109,12 @@ function arrive(){
     if(ended)return;
     menu=doc.querySelector('#game-ui .ba-title');
     if(!menu){
-      if(now>deadline&&!returning){end();return}
+      if(now>deadline){end();return}
       waiting=win.requestAnimationFrame(check);return;
     }
+    // Touch devices often suppress autoplay, including in an embedded player.
+    // The title's first gesture can unlock audio without another cover tap.
+    if(touch&&!returning)awaitingClick=false;
     continueFlight();
   }
   waiting=win.requestAnimationFrame(check);

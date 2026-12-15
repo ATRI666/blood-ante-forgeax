@@ -4,7 +4,7 @@ import type { World, EntityHandle } from '@forgeax/engine/ecs';
 import { attachCorridorMotion, corridorChannel, readyFlicker, type CorridorAction, type CorridorEvent } from '../corridor-motion.ts';
 import { changedScene, watchCorridorFrame } from '../resume-frame.ts';
 
-function readyFixture(reducedMotion:boolean) {
+function readyFixture(reducedMotion:boolean, canEnter=()=>true) {
   const nodes=['DoorPivotL','DoorPivotR','DoorPlateRuntimeL','RightDoorSealRuntime',
     'ResumePlateRuntime1','ResumePlateRuntime2','ResumePlateRuntime3','SilhouetteRuntime','RushRuntime','Opal.001'];
   const camera=99 as EntityHandle;
@@ -25,7 +25,7 @@ function readyFixture(reducedMotion:boolean) {
   const port=Object.assign(messages,{postMessage:({event}:{event:CorridorEvent})=>events.push(event)}) as unknown as MessagePort;
   const send=(action:CorridorAction)=>messages.dispatchEvent(new MessageEvent('message',{data:{channel:corridorChannel,action}}));
   const enter=vi.fn();
-  const motion=attachCorridorMotion(world,camera,0 as EntityHandle,port,enter);
+  const motion=attachCorridorMotion(world,camera,0 as EntityHandle,port,enter,canEnter);
   send({type:'sync',resumeLevel:3,reducedMotion});
   const phase=()=>events.filter(e=>e.type==='phase').at(-1)?.phase;
   const cues=()=>events.filter(e=>e.type==='audio');
@@ -317,4 +317,18 @@ describe('走廊向房间移交镜头',()=>{
     expect(enter).toHaveBeenCalledOnce();
     motion.dispose();
   });
+});
+
+it('牌桌仍在后台加载时不切换镜头，就绪后仅续档一次',()=>{
+  let ready=false;
+  const {motion,send,phase,enter}=readyFixture(false,()=>ready);
+  send({type:'resume'});
+  expect(motion.update(10)).toBe(true);
+  expect(enter).not.toHaveBeenCalled();
+  ready=true;
+  motion.update(.016);
+  motion.update(.016);
+  expect(phase()).toBe('done');
+  expect(enter).toHaveBeenCalledOnce();
+  motion.dispose();
 });

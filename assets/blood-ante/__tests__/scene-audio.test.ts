@@ -3,7 +3,7 @@ import scenes from '../probe-scenes.json' with { type: 'json' };
 import { expect, it, vi } from 'vitest';
 import { SoundEngine } from '../original/audio/SoundEngine.ts';
 import { readSettings, tableAudio } from '../scene-audio.ts';
-import { attachCorridorControls, supportsTableSpots } from '../corridor-controls.ts';
+import { attachCorridorControls, supportsTableSpots, usesMobileTable } from '../corridor-controls.ts';
 import { corridorChannel } from '../corridor-motion.ts';
 import { mainMenu } from '../main-menu.ts';
 
@@ -131,4 +131,13 @@ it('优先按实际渲染后端选灯，网页无法获取设备时才参考浏�
   expect(supportsTableSpots('webgpu', true)).toBe(true);
   expect(supportsTableSpots(undefined, false)).toBe(false);
   expect(supportsTableSpots(undefined, true)).toBe(true);
+});
+
+it('手机与 iPad 只选轻量贴图，触控电脑与普通浏览器保留原画质', () => {
+  expect(usesMobileTable('Mozilla/5.0 (Linux; Android 14; wv)', 0)).toBe(true);
+  expect(usesMobileTable('Mozilla/5.0 (iPhone; CPU iPhone OS)', 5)).toBe(true);
+  expect(usesMobileTable('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 5)).toBe(true);
+  expect(usesMobileTable('Mozilla/5.0 (Windows NT 10.0; Win64)', 10)).toBe(false);
+  expect(usesMobileTable('Mozilla/5.0 (Macintosh; Intel Mac OS X)', 0)).toBe(false);
+  expect(usesMobileTable('', 0)).toBe(false);
 });
