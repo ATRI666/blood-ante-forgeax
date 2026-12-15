@@ -152,6 +152,12 @@ export function attachHoldToSkip(
   button.oncontextmenu = (e) => e.preventDefault();
   button.onblur = () => end('enter');
 
+  // The held button can disappear before touchend. Suppress the synthetic
+  // click that WebViews may then send to a newly revealed door underneath.
+  const preventTouchClick = (event: TouchEvent) => {
+    if (event.cancelable) event.preventDefault();
+  };
+  button.addEventListener('touchstart', preventTouchClick, { passive: false });
   win.addEventListener('keydown', key);
   win.addEventListener('keyup', key);
   win.addEventListener('blur', cancel);
@@ -172,6 +178,7 @@ export function attachHoldToSkip(
     },
     dispose() {
       cancel();
+      button.removeEventListener('touchstart', preventTouchClick);
       win.removeEventListener('keydown', key);
       win.removeEventListener('keyup', key);
       win.removeEventListener('blur', cancel);

@@ -37,7 +37,7 @@ function makeHoldHarness(initialHidden = false) {
     createElementNS: () => makeNode(),
   });
   const base = makeNode();
-  const button = Object.assign(base, {
+  const button = Object.assign(new EventTarget(), base, {
     ownerDocument: doc,
     hidden: initialHidden,
     dataset: {} as Record<string, string>,
@@ -76,6 +76,15 @@ function makeHoldHarness(initialHidden = false) {
 }
 
 describe('holdToSkip 长按空格跳过圆环', () => {
+  it('阻止长按跳过后松手误点下层门，销毁时解除拦截', () => {
+    const { button } = makeHoldHarness();
+    const handle = attachHoldToSkip(button, vi.fn());
+    const touch = () => button.dispatchEvent(new Event('touchstart', { cancelable: true }));
+    expect(touch()).toBe(false);
+    handle.dispose();
+    expect(touch()).toBe(true);
+  });
+
   it('长按空格满 650ms 触发跳过，短按松手后自动回退归零', () => {
     const { button, step, key } = makeHoldHarness(false);
     const complete = vi.fn();
