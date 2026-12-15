@@ -680,31 +680,12 @@ export function attachTableControls(
     }
   };
 
-  const addMobileButton = (label: string, action: () => void, disabled = false) => {
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.textContent = label;
-    button.disabled = disabled;
-    button.className = 'metal-btn' + (label.startsWith('王牌') ? ' metal-btn--ghost' : label.startsWith('射向') ? ' metal-btn--primary' : '') + (disabled ? ' is-disabled' : '');
-    button.addEventListener('click', action);
-    mobileBar.append(button);
-  };
-  // Player turns use the same scene picks on touch and desktop. Keep the
-  // separate targeting phase accessible without covering the table controls.
-  const renderMobile = (state: GameSnapshot | null) => {
+  // 触屏与桌面统一走 3D 实体点选（要牌/停牌/王牌、点枪瞄准、点血袋架），
+  // 底部不再渲染任何浮动按钮条，避免遮挡桌面实体按键与霰弹枪。
+  const renderMobile = (_state: GameSnapshot | null) => {
     mobileBar.replaceChildren();
-    const show = touchMode && !portrait && !trial.active && state?.started &&
-      state.phase === 'targeting' && state.pendingShot === 'player' && !state.paused &&
-      !directorActive && !film.active && !stealTargeting;
-    mobileBar.hidden = !show;
-    mobileBar.style.display = show ? 'flex' : 'none';
-    if (!show) return;
-    if (!pickReady || !targetArmed) {
-      addMobileButton('点枪选目标', () => postScene({ channel: sceneChannel, type: 'armTarget' }), !pickReady);
-    } else {
-      addMobileButton('射向它', () => send({ type: 'target', actor: 'boss' }));
-      addMobileButton('射向自己', () => send({ type: 'target', actor: 'player' }));
-    }
+    mobileBar.hidden = true;
+    mobileBar.style.display = 'none';
   };
   // Input mode changes on interaction. Media queries also cover rotation before the first tap.
   const coarse = doc.defaultView?.matchMedia('(pointer: coarse)');

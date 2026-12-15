@@ -434,9 +434,24 @@ export const probe: Plugin.Object<ProbeConfig> = {
       });
       if (unregister) yield unregister;
 
-      let loading = false, disposed = false;
+      let loading = false, disposed = false, syncReceived = false, loadFailed = false;
       const reportRoom = (state: 'ready' | 'failed') => {
         if (!disposed) port.postMessage({channel: corridorChannel, event: {type:'room', state} satisfies CorridorEvent});
+      };
+      const startTableWarmup = () => {
+        if (loading || tableReady || disposed) return;
+        loading = true;
+        loadFailed = false;
+        void Promise.resolve(ctx.effect(setupTable)).then(() => {
+          if (disposed || !syncReceived) return;
+          if (coveredByFlight) preview = 'table';
+          else reportRoom('ready');
+        }, error => {
+          loading = false;
+          loadFailed = true;
+          console.error('Blood Ante table', error);
+          if (syncReceived) reportRoom('failed');
+        });
       };
       const warmTable = ({ data }: MessageEvent) => {
         if (!tableReady && isTableMessage(data) && 'action' in data && data.action.type === 'localSeed') earlySeed = data.action;
@@ -448,48 +463,49 @@ export const probe: Plugin.Object<ProbeConfig> = {
           if (preview === 'table') preview = 'restore';
         }
         if (data.action?.type === 'sync') {
+          syncReceived = true;
           mobileTable = data.action.mobileTable ?? mobileTable;
           if (mobileTable) {
             // 仅在 WebGL2 兼容回落后端移除 6 面体阴影通道，WebGPU 手机完整保留阴影精度
             const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
             if (backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false)) {
               if (world.get(chandelier, PointLightShadow).ok) world.removeComponent(chandelier, PointLightShadow).unwrap();
-              if (!loading) coveredByFlight = !!data.action.flying;
+              if (!preview) coveredByFlight = !!data.action.flying;
             }
             // Prepare under the loading film, before the first walking frame.
             if (corridorActive) world.set(camera, Camera, { exposure: .63 }).unwrap();
           }
         } else return;
-        if (tableReady) return preview ? undefined : reportRoom('ready');
-        if (loading) return;
-        loading = true;
-        void Promise.resolve(ctx.effect(setupTable)).then(() => {
-          if (coveredByFlight && !disposed) preview = 'table';
-          else reportRoom('ready');
-        }, error => {
-          console.error('Blood Ante table', error);
-          reportRoom('failed');
-        });
+        if (tableReady) {
+          if (coveredByFlight && !preview && !disposed) {
+            preview = 'table';
+            return;
+          }
+          return preview ? undefined : reportRoom('ready');
+        }
+        startTableWarmup();
       };
       // Opening the port after setupTable is defined also handles queued sync.
       yield () => { disposed = true; port.removeEventListener('message', warmTable); };
 
       const setupTable = async function* () {
-      // 并行预加载核心首屏资产（房间、牌桌、双雕像、武器、6 个首领部件、23 张牌面），消除 42 次串行 await 瀑布。
-      // 双端均完整保留左右两尊雕像（已无损减面 4.5 倍、保留原高清贴图）与全部光影，仅将非试局 7 件重型道具改为进桌后并行流式预载。
+      // 并行预加载关键路径资产（房间、牌桌、武器、6 个首领部件、23 张牌面），消除串行 await 瀑布。
+      // 手机端将静态背景双雕像（2.9 MB）与非试局 7 件道具从进门屏障拆入后台并行流式挂载（进门黑屏掀开前已落位，100% 零画质妥协）。
       const roomSpec = mobileTable ? config.mobileRoomScene : config.roomScene;
       const tableSpec = mobileTable ? config.mobileTableScene : config.tableScene;
       const propSpecs = [
         ['gothic_statue',1.74,[-3.35,0,-4.35],.55],
         ['marble_bust_01',.51,[2.15,1.48,-5.05],.5],
       ] as const;
+      const eagerProps = mobileTable ? [] : propSpecs;
+      const deferredProps = mobileTable ? propSpecs : [];
       const eagerItems: readonly ItemId[] = mobileTable ? ['sedative'] : ITEM_IDS;
       const deferredItems: readonly ItemId[] = mobileTable ? ITEM_IDS.filter(id => id !== 'sedative') : [];
 
       const [roomAsset, tableAsset, propAssets, weaponAsset, bossAssets, loadedCards, loadedEagerItems] = await Promise.all([
         assets.load(roomSpec, 'scene').then(r => r.unwrap()),
         assets.load(tableSpec, 'scene').then(r => r.unwrap()),
-        Promise.all(propSpecs.map(([key]) => assets.load(config.props[key], 'scene').then(r => r.unwrap()))),
+        Promise.all(eagerProps.map(([key]) => assets.load(config.props[key], 'scene').then(r => r.unwrap()))),
         assets.load(config.weaponScene, 'scene').then(r => r.unwrap()),
         Promise.all(config.bossScenes.map(scene => assets.load(scene, 'scene').then(r => r.unwrap()))),
         Promise.all(cardModels.map(async model => [model, (await assets.load(config.cards[model], 'mesh')).unwrap()] as const)),
@@ -512,20 +528,58 @@ export const probe: Plugin.Object<ProbeConfig> = {
         yield () => worldDespawnScene(world, roomRoot).unwrap();
       }
 
-      // SceneManager.refreshProps: place on the floor and the shelf using local mesh bounds (desktop only).
-      for (let pi = 0; pi < propSpecs.length; pi += 1) {
-        const [key,height,pos,yaw] = propSpecs[pi]!;
+      const mountProp = (
+        spec: (typeof propSpecs)[number],
+        asset: AssetHandle<'scene'>,
+        cleanup: (() => void)[],
+      ) => {
+        const [key, height, pos, yaw] = spec;
         const anchor = world.spawn({component:Transform,data:{pos,quat:flatRotation(0,yaw)}},tableParent).unwrap();
-        yield () => world.despawn(anchor).unwrap();
         const fit = world.spawn({component:ChildOf,data:{parent:anchor}},{component:Transform,data:{}}).unwrap();
-        yield () => world.despawn(fit).unwrap();
-        const model = assets.instantiate(propAssets[pi]!,world,fit).unwrap();
-        yield () => worldDespawnScene(world,model).unwrap();
+        const model = assets.instantiate(asset,world,fit).unwrap();
         const b = subtreeBounds(world,assets,model);
-        if (!b || b[4]!<=b[1]!) throw new Error('Missing prop bounds: '+key);
+        if (!b || b[4]!<=b[1]!) {
+          worldDespawnScene(world, model).unwrap();
+          world.despawn(fit).unwrap();
+          world.despawn(anchor).unwrap();
+          throw new Error('Missing prop bounds: '+key);
+        }
         const k=height/(b[4]!-b[1]!);
         world.set(fit,Transform,{scale:[k,k,k],pos:[-(b[0]!+b[3]!)*k/2,-b[1]!*k,-(b[2]!+b[5]!)*k/2]}).unwrap();
+        cleanup.push(() => {
+          worldDespawnScene(world, model).unwrap();
+          world.despawn(fit).unwrap();
+          world.despawn(anchor).unwrap();
+        });
+      };
+      let tableDisposed = false;
+      yield () => { tableDisposed = true; };
+      const propCleanups: (() => void)[] = [];
+      const deferredPropAssets: AssetHandle<'scene'>[] = [];
+      yield () => {
+        for (let i = propCleanups.length - 1; i >= 0; i -= 1) propCleanups[i]!();
+        propCleanups.length = 0;
+        for (const handle of deferredPropAssets) assets.release(handle).unwrap();
+        deferredPropAssets.length = 0;
+      };
+      // SceneManager.refreshProps: place on the floor and the shelf using local mesh bounds.
+      for (let pi = 0; pi < eagerProps.length; pi += 1) {
+        mountProp(eagerProps[pi]!, propAssets[pi]!, propCleanups);
       }
+      const startDeferredProps = () => {
+        if (deferredProps.length === 0) return;
+        void Promise.all(deferredProps.map(async (spec) => {
+          const res = await assets.load(config.props[spec[0]], 'scene');
+          if (!res.ok) return;
+          const handle = res.value;
+          if (tableDisposed) {
+            assets.release(handle).unwrap();
+            return;
+          }
+          deferredPropAssets.push(handle);
+          mountProp(spec, handle, propCleanups);
+        }));
+      };
 
       const boss = world.spawn(
         { component: Name, data: { value: 'Blood Ante Boss' } },
@@ -789,9 +843,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
 
       // 道具模型：桌面端已全量并行加载；手机端先持镇定剂，其余 7 件在 tableReady 后后台并行流式加载。
       const itemAssets = new Map<ItemId, AssetHandle<'scene'>>(loadedEagerItems);
-      let tableDisposed = false;
       yield () => {
-        tableDisposed = true;
         for (const handle of itemAssets.values()) assets.release(handle).unwrap();
         itemAssets.clear();
       };
@@ -1753,10 +1805,17 @@ export const probe: Plugin.Object<ProbeConfig> = {
       });
       if (earlySeed) session?.dispatch(earlySeed);
       tableReady = true;
+      startDeferredProps();
       void startDeferredItems();
       };
       port.addEventListener('message', warmTable);
       port.start();
+      // 走廊场景实例化完成后，确定平台（手机 UA 或非 Mac 桌面）立刻并行起跑牌桌预备，
+      // 消除等待 UI 挂载与 sync 消息往返的 3–5 秒空窗期（Mac 因可能为 iPadOS 等 sync 确认触控点）。
+      const ua = nav?.userAgent ?? '';
+      if (mobileTable || (ua.length > 0 && !/Macintosh/i.test(ua))) {
+        startTableWarmup();
+      }
 
     });
   },

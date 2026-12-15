@@ -84,4 +84,19 @@ describe('移动端极致性能优化约束', () => {
     expect(() => sound.releaseCorridorBuffers()).not.toThrow();
     sound.dispose();
   });
+
+  it('引擎 BundleStore 补丁与触屏实体交互约束保持生效', () => {
+    const patchText = readFileSync(resolve(process.cwd(), 'patches/@forgeax__engine@0.5.0.patch'), 'utf8');
+    expect(patchText).toContain('bytes.subarray(window.offset, window.offset + window.length)');
+    expect(patchText).toContain('stored.byteLength <= 512 * 1024 && this.bytes <= 64 * 1024 * 1024');
+    expect(patchText).toContain('bloodAnteMobileGLSL');
+
+    const controlsText = readFileSync(resolve(process.cwd(), 'assets/blood-ante/table-controls.ts'), 'utf8');
+    expect(controlsText).not.toContain('addMobileButton(');
+    expect(controlsText).toContain('mobileBar.hidden = true');
+
+    const packText = readFileSync(resolve(process.cwd(), 'assets/blood-ante/probe.pack.ts'), 'utf8');
+    expect(packText).toContain('startTableWarmup()');
+    expect(packText).toContain('startDeferredProps()');
+  });
 });

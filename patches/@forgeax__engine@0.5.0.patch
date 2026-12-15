@@ -84,22 +84,65 @@ index 1fa4240f22a1170dd7376725b6d2a962b7a7ff55..dc6a1073dc466c2e9967d8d6e2d9f110
 diff --git a/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs b/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
 --- a/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
 +++ b/node_modules/@forgeax/engine-assets-runtime/dist/index.mjs
-@@ -1436,6 +1436,15 @@ var BundleStore = class {
+@@ -1413,34 +1413,39 @@ var BundleStore = class {
+   }
+   async extract(bundle, request) {
+     let stored = this.take(bundle, request.range);
+-    if (stored === void 0 && this.fetched.has(bundle) && !this.loading.has(bundle)) {
+-      this.transfers.count(bundle, "rereads");
+-      const fetched = await request.fetch(true);
+-      if (!fetched.ok) return fetched;
+-      if (fetched.value.byteLength === request.range.length) return request.finish(fetched.value);
+-      const admitted = this.admit(bundle, fetched.value, request);
+-      if (!admitted.ok) return admitted;
+-      stored = this.take(bundle, request.range);
+-    } else if (stored === void 0) {
++    if (stored === void 0) {
++      // Coalesce concurrent reads even on reread after eviction so parallel
++      // scene loads never trigger duplicate whole-bundle transfers.
++      if (this.fetched.has(bundle) && !this.loading.has(bundle)) {
++        this.transfers.count(bundle, "rereads");
++      }
+       const loaded = await this.load(bundle, request);
+       if (!loaded.ok) return loaded;
+       stored = this.take(bundle, request.range);
+     }
+     if (stored === void 0)
+       return err$1(request.invalid(`no Bundle entry at offset ${request.range.offset}`));
+     if (stored.byteLength !== request.range.length)
+       return err$1(request.invalid(`Bundle entry length ${stored.byteLength}`));
+     return request.finish(stored);
+   }
+   take(bundle, range) {
      const resident = this.resident.get(bundle);
      const stored = resident?.entries.get(range.offset);
      if (resident === void 0 || stored === void 0) return void 0;
      this.transfers.count(bundle, "residentHits");
-+    // Shared shader entries are reused by many scene packs. Keep the small
-+    // stored windows across GC, with a copy for a potentially transferring
-+    // decoder. Large unique payloads retain the original one-shot behavior.
-+    // Admission accounts for these bytes and memory pressure still trims them.
-+    if (stored.byteLength <= 128 * 1024 && this.bytes <= 10 * 1024 * 1024) {
++    // Shared shader/material/group entries are reused across many scene packs.
++    // Retain them under a bounded LRU cap and hand decoders an isolated slice
++    // to prevent O(N^2) bundle reread storms during concurrent startup.
++    if (stored.byteLength <= 512 * 1024 && this.bytes <= 64 * 1024 * 1024) {
 +      this.resident.delete(bundle);
 +      this.resident.set(bundle, resident);
 +      return stored.slice();
 +    }
      resident.entries.delete(range.offset);
      resident.bytes -= stored.byteLength;
+     this.bytes -= stored.byteLength;
+     this.resident.delete(bundle);
+     if (resident.entries.size > 0) this.resident.set(bundle, resident);
+-    return stored;
++    return stored.slice();
+   }
+@@ -1472,7 +1474,7 @@ var BundleStore = class {
+       if (settled && extracted.deref() !== void 0) continue;
+       resident.entries.set(
+         window.offset,
+-        bytes.slice(window.offset, window.offset + window.length)
++        bytes.subarray(window.offset, window.offset + window.length)
+       );
+       resident.bytes += window.length;
+     }
 diff --git a/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js b/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
 --- a/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
 +++ b/node_modules/@forgeax/engine-wgpu-wasm/pkg/wgpu_wasm.js
