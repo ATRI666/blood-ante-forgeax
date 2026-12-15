@@ -1,4 +1,4 @@
-import { ITEM_ACTION_SPECS } from './item-action-config.ts';
+import type { ItemOutcome } from './item-actions.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 // `table-voxel.ts` 只提供体素化的盒 / 柱 / 球 / 环面工厂，没有 `create2dRingGeometry`；
@@ -6,7 +6,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
   createBoxGeometry,
-  createCylinderGeometry,
+  createCylinderGeometry, createMergedBoxesGeometry, type StaticBoxPart,
   createSphereGeometry,
   createTorusGeometry,
 } from './table-voxel.ts';
@@ -415,15 +415,12 @@ export function tableItemGrid(
   assets: AssetRegistry,
   parent: EntityHandle,
   instantiate?: ItemModelInstantiate,
-  handMotion?:(item:ItemId,pos:Vector,t:number,tilt:number)=>void,
-  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number,reading:Chamber|null)=>void,
+  onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number,reading:Chamber|null,outcome:ItemOutcome)=>void,
 ) {
   const kit = propKit(world, assets);
   type Slot = { readonly actor: ActorId; readonly index: number };
   const bases = new Map<EntityHandle, Slot>();
   const baseMesh = kit.mesh(createBoxGeometry(ITEM_GRID.slotSize, 0.006, ITEM_GRID.slotSize).unwrap());
-  const horizontalMesh = kit.mesh(createBoxGeometry(ITEM_GRID.slotSize, 0.004, 0.006).unwrap());
-  const verticalMesh = kit.mesh(createBoxGeometry(0.006, 0.004, ITEM_GRID.slotSize).unwrap());
   const baseMat = kit.material(Materials.standard({
     baseColor: [...linearColor(0x1c1714), 1], metallic: 0.35, roughness: 0.9,
     emissive: linearColor(0x050403), emissiveIntensity: 0.14,
@@ -435,13 +432,18 @@ export function tableItemGrid(
   const edge = ITEM_GRID.slotSize / 2 - 0.003;
   for (const actor of ['player', 'boss'] as const) {
     const grid = ITEM_GRID[actor];
+    const trim: StaticBoxPart[] = [];
     for (let index = 0; index < ITEM_GRID.columns * 2; index += 1) {
-      const slot = kit.group(parent, { pos: itemSlotPosition(actor, index) });
-      const base = kit.spawn(slot, baseMesh, baseMat, { pos: [0, -0.003, 0] });
+      // Retain each base as a pick target, batch only the decorative rails.
+      const [x,y,z] = itemSlotPosition(actor, index);
+      const base = kit.spawn(parent, baseMesh, baseMat, { pos: [x, y - 0.003, z] });
       bases.set(base, { actor, index });
-      for (const z of [-edge, edge]) kit.spawn(slot, horizontalMesh, barMat, { pos: [0, 0.002, z] });
-      for (const x of [-edge, edge]) kit.spawn(slot, verticalMesh, barMat, { pos: [x, 0.002, 0] });
+      for (const d of [-edge, edge]) {
+        trim.push({pos:[x,y+.002,z+d],size:[ITEM_GRID.slotSize,.004,.006]});
+        trim.push({pos:[x+d,y+.002,z],size:[.006,.004,ITEM_GRID.slotSize]});
+      }
     }
+    kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(trim).unwrap()),barMat,{});
     kit.light(
       parent,
       [
@@ -459,8 +461,6 @@ export function tableItemGrid(
   const itemRoot = kit.group(parent, {});
   const entries = new Map<string, GridEntry>();
   let hovered: GridEntry | undefined;
-  const actions:{entry:GridEntry;actor:ActorId;time:number;target?:Vector}[]=[];
-  const waiters:(()=>void)[]=[];
   const held=new Set<GridEntry>();
   /** 外部动作模块的空闲判定（道具演出进行中返回 false） */
   let externalIdle: (() => boolean) | null = null;
@@ -476,8 +476,6 @@ export function tableItemGrid(
   const hintMaterial = kit.material(Materials.unlit([...linearColor(0x6f2010), 1], { blendMode: 'additive' }));
   const hintQuat = asQuat(quat.fromEuler(quat.create(), -Math.PI / 2, 0, 0, 'XYZ'));
   function clearActions(){
-    for(const action of actions.splice(0)) action.entry.model.dispose();
-    for(const done of waiters.splice(0)) done();
     for(const entry of held) entry.settled=false;
     held.clear();
   }
@@ -504,7 +502,7 @@ export function tableItemGrid(
      * 兼容层 `playItemUse`（SceneManager.ts:2475-2499）：把槽位里的道具交出去播特写。
      * 动作本体在 `item-actions.ts`（兼容层 `ItemActions`），这里只负责腾出槽位。
      */
-    use(actor: ActorId, item: ItemId, state:GameSnapshot) {
+    use(actor: ActorId, item: ItemId, state:GameSnapshot, result:{stolen?:ItemId;discarded?:Chamber;debt?:'gain'|'loss'}={}) {
       const take=(owner:ActorId,id:ItemId)=>{
         const entry=[...entries.values()].find(e=>e.actor===owner && e.item===id);
         if(entry){
@@ -513,27 +511,26 @@ export function tableItemGrid(
         }
         return entry;
       };
-      const source=take(actor,item) ?? ((item==='magnifier'||item==='saw'||item==='sedative') && instantiate && onUse
-        ? {model:spawnItemModel(world,assets,instantiate,item,actor,itemRoot),base:itemSlotPosition(actor,0)}
+      if(!onUse) return;
+      const acquire=(owner:ActorId,id:ItemId)=>take(owner,id) ?? (instantiate
+        ? {model:spawnItemModel(world,assets,instantiate,id,owner,itemRoot),base:itemSlotPosition(owner,0)}
         : undefined);
+      const source=acquire(actor,item);
+      if(!source) return;
       const other=actor==='player'?'boss':'player';
-      const stolen=item==='gloves' ? removedItem([...entries.values()].filter(e=>e.actor===other).map(e=>e.item),state[other].items) : undefined;
-      const victim=stolen ? take(other,stolen) : undefined;
-      // 手套偷走的那件跟着飞向使用方（兼容层 `ItemActions` 只演手套本体）
-      if(victim) actions.push({entry:victim,actor,time:-ITEM_ACTION_SPECS.gloves.timings.contact});
-      if(source){
-        const from=source.base;
-        source.model.detach();
-        onUse?.(actor,item,source.model.group,from,state.round,state.levelIndex,
-          actor==='player' && item==='magnifier' ? state.cylinder.revealed : null);
-      }
+      const stolen=item==='gloves' ? result.stolen ??
+        removedItem([...entries.values()].filter(e=>e.actor===other).map(e=>e.item),state[other].items) : undefined;
+      const victim=stolen && stolen!=='gloves' ? acquire(other,stolen) : undefined;
+      source.model.detach();
+      victim?.model.detach();
+      onUse(actor,item,source.model.group,source.base,state.round,state.levelIndex,
+        actor==='player' && (stolen??item)==='magnifier' ? state.cylinder.revealed : null,
+        {discarded:result.discarded,debt:result.debt,
+         next:victim && stolen ? {item:stolen,model:victim.model.group,from:victim.base}:undefined});
     },
-    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
-    /** 道具演出闸门：等被偷道具飞完，再等外部动作模块（`item-actions.ts`）收尾。 */
+    /** A theft and the following use hold the same presentation lock. */
     waitForAction() {
-      const pending = !actions.length
-        ? new Promise<void>(resolve=>setTimeout(resolve,460))
-        : new Promise<void>(resolve=>waiters.push(resolve));
+      const pending = new Promise<void>(resolve=>setTimeout(resolve,460));
       if(!externalIdle) return pending;
       // 兼容层 `whenReady()`：动作播完才放行，轮询到空闲为止
       return pending.then(()=>new Promise<void>(resolve=>{
@@ -613,39 +610,6 @@ export function tableItemGrid(
     },
     /** 落格补间（0.34s 落下 + 放大）与槽位补间（0.3s）。 */
     update(delta: number) {
-      for(let i=actions.length-1;i>=0;i--){
-        const action=actions[i]!;
-        action.time+=delta;
-        if(action.time<0) continue;
-        const {entry,actor,time,target}=action;
-        const timing=ITEM_ACTION_SPECS[entry.item].timings;
-        const t=time/timing.end;
-        if(t>=1){
-          if(actor==='player')handMotion?.(entry.item,entry.base,1,0);
-          entry.model.dispose();
-          actions.splice(i,1);
-          continue;
-        }
-        const span=(start:number,end:number)=>clamp01((time-start)/(end-start));
-        const phase=time<timing.contact?.5*span(0,timing.contact):
-          time<timing.release?.5+.32*span(timing.contact,timing.release):.82+.18*span(timing.release,timing.end);
-        const pose=actionPose(entry.item,actor,entry.base,phase,target);
-        const {scale}=pose;
-        let {pos,tilt}=pose;
-        if(entry.item==='hammer'){
-          const k=span(0,.7)*(1-span(1.05,1.35));
-          pos=[pos[0],pos[1]+.52*k+.14*Math.sin(Math.PI*span(1.35,1.8)),pos[2]];
-          tilt=-.55*k;
-        }
-        if(entry.item==='handcuffs')tilt=Math.PI/2*span(.7,1.4);
-        if(entry.item==='saw'&&time>.7&&time<2.6)pos=[pos[0]+.1*Math.sin((time-.7)*Math.PI*3.2),pos[1],pos[2]];
-        if(actor==='player'&&i===actions.length-1)handMotion?.(entry.item,pos,t,tilt);
-        const yaw=(entry.actor==='player'?0:Math.PI)+(entry.item==='saw'?Math.PI*.25:
-          entry.item==='hammer'||entry.item==='magnifier'?-Math.PI*.75:0);
-        world.set(entry.model.group,Transform,{pos,scale:[scale,scale,scale],
-          quat:asQuat(quat.fromEuler(quat.create(),tilt,yaw,0,'YXZ'))}).unwrap();
-      }
-      if(!actions.length) for(const done of waiters.splice(0)) done();
       for (const entry of entries.values()) {
         if(held.has(entry)) continue;
         const target = entry === hovered ? 1.18 : 1;

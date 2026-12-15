@@ -1,3 +1,4 @@
+import { TableMusic } from '../../table-music.ts'
 import type { SawCue } from '../../saw-motion.ts'
 import type { SyringeCue } from '../../syringe-motion.ts'
 
@@ -23,18 +24,18 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
 
-/**
- * Fully synthesised soundscape built on the native Web Audio API.
- * No audio files, buffers from disk, or third-party libraries are used.
- */
+/** Native Web Audio graph for recorded effects and synthesized ambience. */
 export class SoundEngine {
   private ctx: AudioContext | null = null
+  tableMusic?: TableMusic
   private input: AudioNode | null = null
   private master: GainNode | null = null
   private noiseBuffer: AudioBuffer | null = null
   private ambient: AmbientGraph | null = null
   private roomTone: RoomToneGraph | null = null
   private roomToneBuffer: AudioBuffer | null = null
+  private readonly activeCorridorClips = new Map<AudioBufferSourceNode, GainNode>()
+  private readonly corridorClips = new Map<'paper' | 'rat', AudioBuffer>()
   private introDoorBuffer: AudioBuffer | null = null
   private introDoorUrl: string | null = null
   private emptyClickBuffer: AudioBuffer | null = null
@@ -207,6 +208,36 @@ export class SoundEngine {
     this.noiseHit(t,.085,1500,1.2,.032,'bandpass')
     this.tone(t,.29,1090,1072,.027,'sine')
     this.tone(t+.006,.21,1632,1611,.011,'sine')
+  }
+
+  playItemContact(item: string): void {
+    if (!this.ctx || this.ctx.state !== 'running' || !this.volume) return
+    const t=this.ctx.currentTime+.004
+    switch(item){
+      case 'hammer':
+        this.tone(t,.24,153,41,.26,'sine')
+        this.noiseHit(t,.13,780,1.1,.19,'bandpass')
+        this.tone(t+.006,.32,1370,1290,.039,'triangle')
+        this.noiseHit(t+.26,.33,510,1.2,.06,'bandpass')
+        break
+      case 'aegis':
+        this.playLensFocus()
+        this.tone(t+.3,.4,830,643,.041,'sine')
+        break
+      case 'handcuffs':
+        for(const d of [0,.086,.14]) this.noiseHit(t+d,.052,3150,2.1,.12,'bandpass')
+        this.tone(t+.14,.12,905,586,.056,'triangle')
+        break
+      case 'iou':
+        this.noiseHit(t,.17,1540,1.5,.04,'bandpass')
+        this.tone(t+.535,.135,167,61,.19,'sine')
+        this.noiseHit(t+.535,.12,560,.95,.12,'bandpass')
+        break
+      case 'gloves':
+        this.noiseHit(t,.37,960,1.3,.085,'bandpass')
+        this.noiseHit(t+.18,.32,480,1.1,.06,'bandpass')
+        break
+    }
   }
 
   playSaw(cue: SawCue): void {
@@ -551,6 +582,97 @@ export class SoundEngine {
     }
   }
 
+  private async loadCorridorClip(key: 'paper' | 'rat', url: string): Promise<boolean> {
+    const ctx = this.ensureContext()
+    try {
+      const response = await fetch(url)
+      if (!response.ok) return false
+      const clip = await ctx.decodeAudioData(await response.arrayBuffer())
+      if (ctx !== this.ctx) return false
+      this.corridorClips.set(key, clip)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async preloadTableMusic(bytes: ArrayBuffer): Promise<boolean> {
+    const ctx = this.ensureContext()
+    try {
+      // Keep a 150 s stereo buffer under 39 MB on touch devices. Decode
+      // asynchronously, without allocating a second copy at device rate.
+      const compact = window.matchMedia?.('(pointer: coarse)').matches && ctx.sampleRate > 32000
+      const decoder = compact && typeof OfflineAudioContext !== 'undefined'
+        ? new OfflineAudioContext(2, 1, 32000) : ctx
+      const clip = await decoder.decodeAudioData(bytes)
+      if (ctx !== this.ctx || !this.tableMusic) return false
+      this.tableMusic.load(clip)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  async preloadEndingMusic(url: string): Promise<boolean> {
+    const ctx = this.ensureContext()
+    try {
+      const response = await fetch(url)
+      if (!response.ok) return false
+      const clip = await ctx.decodeAudioData(await response.arrayBuffer())
+      if (ctx !== this.ctx || !this.tableMusic) return false
+      this.tableMusic.loadEnding(clip)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  preloadPaperPickup(url: string) { return this.loadCorridorClip('paper', url) }
+  preloadRatCrossing(url: string) { return this.loadCorridorClip('rat', url) }
+
+  playPaperPickup(): void {
+    this.playCorridorClip('paper', .82)
+  }
+
+  playRatCrossing(direction: number, distant: boolean): void {
+    this.playCorridorClip('rat', distant ? .28 : .36, direction)
+  }
+
+  private playCorridorClip(key: 'paper' | 'rat', volume: number, direction?: number): void {
+    const buffer = this.corridorClips.get(key)
+    const ctx = this.ctx
+    if (!buffer || !ctx || ctx.state !== 'running') return
+    const t = ctx.currentTime
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const gain = ctx.createGain()
+    gain.gain.value = volume
+    source.connect(gain)
+    if (direction !== undefined) {
+      // Pause at the opening before crossing the camera.
+      const pan = ctx.createStereoPanner()
+      pan.pan.setValueAtTime(-.4 * direction, t)
+      pan.pan.setValueAtTime(-.4 * direction, t + .32)
+      pan.pan.linearRampToValueAtTime(.28 * direction, t + 1.07)
+      gain.connect(pan).connect(this.inputNode)
+    } else {
+      gain.connect(this.inputNode)
+    }
+    this.activeCorridorClips.set(source, gain)
+    source.onended = () => { this.activeCorridorClips.delete(source) }
+    source.start(t)
+  }
+
+  stopCorridorClips(): void {
+    if (!this.ctx) return
+    const t = this.ctx.currentTime
+    for (const [source, gain] of this.activeCorridorClips) {
+      gain.gain.setTargetAtTime(0, t, .008)
+      source.stop(t + .04)
+    }
+    this.activeCorridorClips.clear()
+  }
+
   /** 预解码实录门轴声（fetch→decode），点门时零延迟触发；失败时门无声 */
   async preloadIntroDoor(url: string): Promise<boolean> {
     if (this.introDoorBuffer && this.introDoorUrl === url) return true
@@ -856,10 +978,14 @@ export class SoundEngine {
   }
 
   dispose(): void {
+    this.tableMusic?.stop()
+    this.tableMusic = undefined
     this.stopAmbient(0.05)
     this.stopCorridorDrone(0.05)
     this.stopRoomTone(0.05)
     this.roomToneBuffer = null
+    this.activeCorridorClips.clear()
+    this.corridorClips.clear()
     this.introDoorBuffer = null
     this.introDoorUrl = null
     this.emptyClickBuffer = null
@@ -901,6 +1027,7 @@ export class SoundEngine {
     master.connect(ctx.destination)
 
     this.ctx = ctx
+    this.tableMusic = new TableMusic(ctx, compressor)
     this.input = compressor
     this.master = master
     return ctx

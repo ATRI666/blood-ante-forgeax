@@ -32,6 +32,8 @@ export interface BossPoseSample {
   legL: number
   legR: number
   lookWeight: number
+  /** Only present during a nonlethal suspended hit. Spine angles in radians, hand weights in [0,1]. */
+  strain?: { curl: number; twist: number; lean: number; guard: number; reach: number; grasp: number }
 }
 
 export interface BossPoseDurations {
@@ -516,7 +518,7 @@ export class BossPoseController {
         this.stateDuration = this.durationOf('settle')
         break
       case 'struggle':
-        this.target = this.suspendedStrugglePose()
+        this.target = this.suspendedStillPose()
         this.stateDuration = SUSPENDED_STRUGGLE_DURATION * this.timeScale()
         break
       case 'still':
@@ -721,28 +723,43 @@ export class BossPoseController {
       return
     }
 
+    // Score in nominal seconds so the accessibility setting preserves the same contacts.
+    const time = t * SUSPENDED_STRUGGLE_DURATION
+    const ramp = (a: number, b: number) => {
+      const u = remap01(time, a, b)
+      return u * u * (3 - 2 * u)
+    }
+    const pulse = (a: number, b: number, c: number, d: number) => ramp(a, b) - ramp(c, d)
     const motion = this.reducedMotionValue ? 0.28 : 1
-    const coil = easeOutCubic(remap01(t, 0, 0.22))
-    const current = lerpSample(this.from, this.target, coil)
-    const time = this.stateTime
-    current.pitch += (Math.sin(time * 15.5) * 0.13 + Math.sin(time * 25.3) * 0.035) * motion
-    current.yaw += Math.sin(time * 12.7 + 0.4) * 0.17 * motion
-    current.roll += Math.sin(time * 18.1 + 1.1) * 0.2 * motion
-    current.y += Math.sin(time * 21.7) * 0.045 * motion
-    current.z += Math.sin(time * 10.9 + 0.8) * 0.08 * motion
-    current.headPitch += Math.sin(time * 23.3) * 0.18 * motion
-    current.headRoll += Math.sin(time * 19.7 + 0.3) * 0.28 * motion
-    current.headYaw = lerp(
-      this.from.headYaw,
-      Math.PI,
-      easeOutCubic(remap01(t, 0, 0.42)),
-    ) + Math.sin(time * 17.1) * 0.07 * motion
-    current.armL = this.target.armL + Math.sin(time * 19.4) * 0.62 * motion
-    current.armR = this.target.armR + Math.sin(time * 17.2 + 1.7) * 0.68 * motion
-    current.forearmL = this.target.forearmL + Math.sin(time * 24.6 + 0.5) * 0.72 * motion
-    current.forearmR = this.target.forearmR + Math.sin(time * 21.8 + 2.1) * 0.78 * motion
-    current.legL = this.target.legL + Math.sin(time * 14.2) * 0.42 * motion
-    current.legR = this.target.legR + Math.sin(time * 16.7 + 1.2) * 0.46 * motion
+    const current = lerpSample(this.from, this.target, ramp(0.10, 0.49))
+    // Let the recoil catch before folding. One failed reach, a locked hold,
+    // a smaller contraction, then the open hand releases before the guarding hand.
+    const jolt = pulse(0, 0.07, 0.13, 0.31)
+    const fold = ramp(0.12, 0.42) - 0.38 * ramp(0.47, 0.78) - 0.62 * ramp(1.22, 1.49)
+    const spasm = pulse(0.96, 1.065, 1.10, 1.29)
+    const twist = pulse(0.30, 0.60, 0.63, 0.78)
+    const brace = pulse(0.13, 0.38, 1.29, 1.53)
+    const pull = pulse(0.20, 0.46, 1.21, 1.45)
+    const reach = pulse(0.36, 0.54, 0.57, 0.78)
+    current.strain = {
+      curl: motion * (0.57 * fold + 0.25 * spasm - 0.065 * jolt),
+      twist: motion * (0.13 * fold + 0.24 * twist - 0.12 * spasm),
+      lean: motion * (-0.12 * fold + 0.23 * twist - 0.09 * spasm),
+      guard: motion * brace,
+      reach: motion * pull,
+      grasp: reach,
+    }
+    // Keep the chain end quiet. The rib cage, not the suspended root, takes the strain.
+    current.armL += motion * (0.36 * jolt + 0.22 * brace)
+    current.armR += motion * (0.42 * jolt + 0.32 * pull)
+    current.forearmL += motion * 0.46 * brace
+    current.forearmR += motion * 0.32 * pull
+    current.legL += motion * 0.16 * pulse(0.23, 0.42, 0.48, 0.71)
+    current.legR += motion * (0.13 * twist + 0.105 * spasm)
+    current.headYaw = lerp(this.from.headYaw, this.target.headYaw, ramp(0.28, 0.83))
+    current.headRoll += motion * (0.18 * fold - 0.12 * twist + 0.07 * spasm)
+    current.headPitch += motion * (-0.09 * jolt + 0.19 * pulse(0.16, 0.43, 0.53, 0.75)
+      - 0.11 * pulse(1.01, 1.13, 1.20, 1.36) + 0.075 * pulse(1.28, 1.43, 1.44, 1.55))
     current.lookWeight = 0
     this.current = current
   }
@@ -759,25 +776,6 @@ export class BossPoseController {
     this.current.headYaw = lerp(Math.PI + 0.08, 0, turn)
   }
 
-  private suspendedStrugglePose(): BossPoseSample {
-    return {
-      pitch: 0.08,
-      yaw: 0.04,
-      roll: -0.14,
-      y: 0.035,
-      z: 0.08,
-      headPitch: -0.24,
-      headYaw: Math.PI,
-      headRoll: 0.2,
-      armL: 0.92,
-      armR: 0.82,
-      forearmL: 0.58,
-      forearmR: 0.64,
-      legL: 0.3,
-      legR: 0.22,
-      lookWeight: 0,
-    }
-  }
 
   private suspendedStillPose(): BossPoseSample {
     return {

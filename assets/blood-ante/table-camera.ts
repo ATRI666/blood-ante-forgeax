@@ -90,11 +90,13 @@ export function shotFraming(shot: CameraShot, focus: CameraFocus): ShotFraming |
       };
     case 'bloodPlayer': {
       const lookAt = focus.bloodFocus('player');
-      return lookAt === null ? null : { position: offset(lookAt, [0.26, 0.1, 0.56]), lookAt, fov: 34 };
+      return lookAt === null ? null : { position: offset(lookAt, [0.19, 0.096, 0.64]), lookAt, fov: 34 };
     }
     case 'bloodBoss': {
       const lookAt = focus.bloodFocus('boss');
-      return lookAt === null ? null : { position: offset(lookAt, [0.42, 0.02, 0.67]), lookAt, fov: 34 };
+      // Keep the five-bag rack inside the frame without pulling back on shorter racks.
+      const distance = focus.chapterIndex >= 2 ? 1.34 : focus.chapterIndex === 1 ? 0.94 : 0.77;
+      return lookAt === null ? null : { position: offset(lookAt, [distance * 0.27, 0.045, distance]), lookAt, fov: 34 };
     }
     case 'bossHead': {
       const lookAt = focus.bossHeadFocus() ?? BOSS_HEAD_FALLBACK;

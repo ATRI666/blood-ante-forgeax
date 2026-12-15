@@ -320,7 +320,7 @@ describe('血契试局', () => {
     await tick();
     expect(state().trial).toBeUndefined();
     expect(state().roundTarget).toBe(21);
-    expect(state().player.hp).toBe(2);
+    expect(state().player.hp).toBe(3);
     expect(state().runRounds).toBe(1);
     expect(events.slice(n).some(e => e.type === 'state' && e.snapshot.trial)).toBe(false);
     dispose();

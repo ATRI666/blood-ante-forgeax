@@ -27,7 +27,7 @@ function crossing(t:number,walk:boolean,dir:number){
   const duck=ease(Math.abs(x),.76,burrows.lip);
   const cycle=t*19, move=Math.sin(Math.PI*emerge)+Math.sin(Math.PI*dash);
   const pos:V=[x,.006,(walk?burrows.walk:burrows.menu)+.05*Math.sin(cycle*.26)*(1-duck)];
-  return {pos,cycle,move,dir,duck};
+  return {pos,cycle,move,dir,duck,age:t};
 }
 
 // The opening and the original walk share a camera. Blend view directions
@@ -40,8 +40,9 @@ export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
   const lean=ramp(.22,1.66),pinch=ramp(.41,1.69),close=ramp(1.56,1.85);
   const draw=ramp(1.86,2.99),release=ramp(3.43,4.52),lift=ramp(3.25,4.8);
   const idle=idleClock%9.4-1.6;
+  const pass=Math.floor(idleClock/9.4);
   // Finish any visible crossing on Start, but don't spawn a new rat mid-read.
-  const rat=reduce||phase==='contract'&&idle<time?null:walk?crossing(t-2.54,true,1):crossing(idle,false,Math.floor(idleClock/9.4)%2?-1:1);
+  const rat=reduce||phase==='contract'&&idle<time?null:walk?crossing(t-2.54,true,1):crossing(idle,false,pass%2?-1:1);
   const follow=walk&&!reduce?ease(t,2.47,3.8)*(1-ease(t,4.2,5.94)):0;
   const strength=reduce?.25:1;
   const settle=phase==='ready'?(arrival===undefined?ease(idleClock,0,.8):0):1;
@@ -86,6 +87,7 @@ export function entryFrame(phase:string,t:number,elapsed:number,reduce:boolean,
   }
   const target:V=[eye[0]+Math.sin(azimuth)*Math.cos(down),eye[1]-Math.sin(down),eye[2]-Math.cos(azimuth)*Math.cos(down)];
   return {eye,target,approaching,entryLight,roll:walk?originalRoll*(1-.82*follow)*strength:0,rat,hand,paper,
+    audiblePass:walk||pass%3===0,
     warmth:1-ease(time,3.62,4.8),follow};
 }
 export type EntryFrame=NonNullable<ReturnType<typeof entryFrame>>;

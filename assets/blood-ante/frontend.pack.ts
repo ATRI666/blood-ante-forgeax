@@ -7,7 +7,8 @@ import { ok } from '@forgeax/engine/types';
 import { SoundEngine } from './original/audio/SoundEngine.ts';
 import { attachTableControls } from './table-controls.ts';
 import { connectRecordedAudio } from './recorded-audio.ts';
-import { attachCorridorControls } from './corridor-controls.ts';
+import { attachCorridorControls, usesMobileTable } from './corridor-controls.ts';
+import { installBudget } from './render-budget.ts';
 import { tableChannel, type TableMessage } from './table-session.ts';
 
 export const frontend: Plugin = {
@@ -22,9 +23,23 @@ export const frontend: Plugin = {
 
     ctx.effect(function* () {
       yield attachLandscapeHint(root, host.controlMode);
-      const { muted, volume } = readSettings(root.ownerDocument.defaultView);
+      const { muted, volume, quality } = readSettings(root.ownerDocument.defaultView);
       const audio = new SoundEngine({ masterVolume: muted ? 0 : volume });
       yield () => audio.dispose();
+      const doc = root.ownerDocument;
+      const nav = doc.defaultView?.navigator;
+      const mobile = usesMobileTable(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0);
+      const execution = 'execution' in host.app ? host.app.execution : undefined;
+      yield installBudget(doc, port, mobile, quality, fps => execution?.setFrameRateLimit(fps));
+      const syncPlatform = () => {
+        const paused = doc.documentElement.hasAttribute('data-ba-platform-paused');
+        port.postMessage({ channel: 'blood-ante.platform', paused });
+        if (paused) audio.suspend();
+        else if (!doc.hidden && audio.isReady) audio.resume();
+      };
+      doc.addEventListener('ba-platform-change', syncPlatform);
+      if (doc.documentElement.hasAttribute('data-ba-platform-paused')) syncPlatform();
+      yield () => doc.removeEventListener('ba-platform-change', syncPlatform);
       const recordings = connectRecordedAudio(port, audio);
       yield recordings.dispose;
       // Only the local acceptance server opts into reproducible gameplay.
@@ -36,14 +51,16 @@ export const frontend: Plugin = {
         }
       }
       let removeTable: (() => void) | undefined;
+      const backend = host.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
-        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
+        if (!mobile) void recordings.prepareEnding().catch(() => {});
+        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start', recordings.prepareTable, mobile ? recordings.prepareEnding : undefined);
         if (audio.isReady) audio.startAmbient();
         if (action.type !== 'start') {
           // 续档：直接进对应层，不重播入场
           port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
         }
-      });
+      }, backend);
       yield () => {
         removeTable?.();
       };

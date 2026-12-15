@@ -17,8 +17,9 @@ import {
  * 尺寸逐条对照兼容层 `src/scene/ItemActions.ts` 的 `setup`（474-532）。
  */
 export const ITEM_PART_GEOMETRY = {
-  // 重锤特写的独立道具。
-  barrelWorkpiece: () => createCylinderGeometry(0.022, 0.022, 0.17, 16, 1, true),
+  shadow: () => createCylinderGeometry(.016, .034, 1, 8),
+  echo: () => createCylinderGeometry(.034, .037, .14, 12),
+  rim: () => createCylinderGeometry(.041, .041, .014, 12),
   /** 兼容层 ItemActions.ts:298-306：针帽 */
   sedativeCap: () => createCylinderGeometry(0.025, 0.025, 0.12, 12),
   /** 兼容层 ItemActions.ts:298-306：针孔 */

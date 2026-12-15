@@ -1,4 +1,5 @@
 import type {} from '@forgeax/engine/devkit/plugin-build';
+import { music } from './flight/piano.ts';
 import type { Plugin } from '@forgeax/engine/plugin';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import { ok } from '@forgeax/engine/types';
@@ -8,9 +9,19 @@ import { flight } from './flight/screen.ts';
 export const loading: Plugin = {
   name: 'blood-ante/flight',
   apply(ctx) {
+    // StartupUi is inline and precedes the engine's asset catalog.
+    const html = flight.html + '<audio hidden loop id="ba-opening-music" data-src="data:audio/mpeg;base64,' + music + '"></audio>';
+    // Avoid pulling late-game music with a corridor sound or scene.
+    ctx.provide('devkitDelivery', {bundles:{
+      desktop: ['assets/blood-ante/models/table_gothic.glb'],
+      mobile: ['assets/blood-ante/models/table_mobile.glb'],
+      corridor: ['assets/blood-ante/models/corridor-original-runtime.glb'],
+      tableMusic: ['assets/blood-ante/audio/mystery-go-brrrr.mp3'],
+      ending: ['assets/blood-ante/audio/regret.mp3'],
+    }});
     ctx.provide('devkitAppOptions', {
       loadingLabels: {lang:'zh-CN'},
-      startupUi: {loading:flight},
+      startupUi: {loading:{...flight,html}},
     });
   },
 };

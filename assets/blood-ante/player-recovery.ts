@@ -1,6 +1,8 @@
 // The camera, fill light and UI all sample the same pausable scene clock.
 const flashMs = 100;
 const blackoutMs = 1500;
+// Begin bringing the table beat back in the last 300 ms of the blackout.
+export const musicReturnMs = flashMs + blackoutMs - 300;
 const wakeMs = 2000;
 export const visionEndMs = flashMs + wakeMs;
 export const downMs = 200;

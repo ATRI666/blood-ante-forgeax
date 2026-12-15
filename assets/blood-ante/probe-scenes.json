@@ -6,6 +6,7 @@
   },
   "shotgun": "01a25f9a-85f7-747d-9684-0f2074975019",
   "room": "01a260b7-4184-730d-9fc5-063af00c086d",
+  "mobileTable": "cf8b65f7-d639-43ad-a074-99e44e16f072",
   "table": "01a260b7-598d-7c6f-ab7b-057fcfb82b8a",
   "corridor": "01a262ac-de0f-773b-a3e8-37b9a79c3201",
   "audio": {
@@ -14,7 +15,11 @@
     "supply-tray-slide": "01a260c8-98b7-79e0-aa59-989f9fee1cad",
     "chamber-click": "01a260c8-2f1a-7eb5-8095-b4597f1effc0",
     "plate-drop": "01a260c8-62b2-718b-b836-0b23d73e7585",
-    "rush-scare": "01a260c8-7de1-7802-b5cd-08c5afe948b5"
+    "rush-scare": "01a260c8-7de1-7802-b5cd-08c5afe948b5",
+    "paper-pickup": "01a27468-6e0d-7fa6-9a01-a4f17999fad9",
+    "mystery-go-brrrr": "01a277fa-74ae-7989-b30d-ecdec21491ef",
+    "regret": "019bc4a3-2ecd-79e9-9ee1-bbf832c86781",
+    "rat-crossing": "01a27468-a867-7719-9251-1a9517a779f3"
   },
   "items": {
     "magnifier": "01a267e8-3fd9-780d-ae40-f568191ee8bd",

@@ -102,7 +102,7 @@ export default async function trial(play) {
       if (!state.trial && state.phase==='playerTurn') {
         assert.equal(state.goal,21);
         assert.equal(state.round,1);
-        assert.equal(state.playerHp,2);
+        assert.equal(state.playerHp,3);
         return;
       }
       if (state.trial && await page.locator('[data-trial-black] + div').evaluate(el => getComputedStyle(el).pointerEvents === 'auto')) {

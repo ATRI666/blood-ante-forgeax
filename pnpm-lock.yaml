@@ -163,7 +163,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@forgeax/engine@0.5.0': f4a467b2668d2d57f89542c7dac49ef84fe2ee11f35c75979a4bdb71d0ea67f1
+  '@forgeax/engine@0.5.0': ea488a70d605a84c6a222d943cd92b8c83f7a498e919e4a26553b5f71f68591b
 
 importers:
 
@@ -171,7 +171,7 @@ importers:
     dependencies:
       '@forgeax/engine':
         specifier: 0.5.0
-        version: 0.5.0(patch_hash=f4a467b2668d2d57f89542c7dac49ef84fe2ee11f35c75979a4bdb71d0ea67f1)(f396ef0fb51bb1f45411ccf52e9f321a)
+        version: 0.5.0(patch_hash=ea488a70d605a84c6a222d943cd92b8c83f7a498e919e4a26553b5f71f68591b)(f396ef0fb51bb1f45411ccf52e9f321a)
       zaohua-platform-sdk:
         specifier: file:./vendor/zaohua-platform-sdk
         version: file:vendor/zaohua-platform-sdk
@@ -1710,7 +1710,7 @@ snapshots:
 
   '@fontsource-variable/noto-sans-sc@5.3.0': {}
 
-  '@forgeax/engine@0.5.0(patch_hash=f4a467b2668d2d57f89542c7dac49ef84fe2ee11f35c75979a4bdb71d0ea67f1)(f396ef0fb51bb1f45411ccf52e9f321a)':
+  '@forgeax/engine@0.5.0(patch_hash=ea488a70d605a84c6a222d943cd92b8c83f7a498e919e4a26553b5f71f68591b)(f396ef0fb51bb1f45411ccf52e9f321a)':
     dependencies:
       '@bokuweb/zstd-wasm': 0.0.27
       '@deepseek-ai/cosmokit': 1.8.5

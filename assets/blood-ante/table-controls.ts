@@ -1,3 +1,4 @@
+import { qualityChange } from './render-budget.ts';
 import { readSettings, settingsKey, tableAudio } from './scene-audio.ts';
 import type { developerPanel } from './dev-panel.ts';
 import { attachHoldToSkip } from './hold-skip.ts';
@@ -9,6 +10,7 @@ import { itemFlavor } from './table-copy.ts';
 import { guide, type GuidePage } from './table-guide.ts';
 import { playerVision } from './player-recovery.ts';
 import { trialDialogue } from './trial-dialogue.ts';
+import { tablePrompts } from './table-prompts.ts';
 import { trialRule } from './trial-rule.ts';
 import { trialStep } from './trial.ts';
 import { tableNotice, tutorialHistory } from './table-tips.ts';
@@ -31,7 +33,7 @@ export interface TableControlHost {
 }
 
 const phases: Record<Phase, string> = {
-  idle: '待机', reloading: '装弹', dealing: '发牌', playerTurn: '你的行动',
+  idle: '待机', reloading: '装弹', preparing: '准备中', dealing: '发牌', playerTurn: '你的行动',
   bossTurn: '它在行动', resolving: '结算', targeting: '选择枪口',
   execution: '处决', roundEnd: '回合结束', levelClear: '层已净空',
   supply: '门前补给', bossSupply: '它在收补给', gameOver: '血契已收', victory: '赎契成功',
@@ -43,6 +45,8 @@ export function attachTableControls(
   prepareAudio: () => Promise<void>,
   host: TableControlHost = {},
   introPending = false,
+  prepareTableMusic?: () => Promise<void>,
+  prepareEnding?: () => Promise<void>,
 ) {
   const doc = root.ownerDocument;
   const style=doc.createElement('style');
@@ -58,24 +62,24 @@ export function attachTableControls(
   const title = doc.createElement('span'), round = doc.createElement('span');
   header.append(title, round);
   for (const el of [heading, player, dealer]) el.className = 'ba-live';
-  const hint = doc.createElement('div');
-  hint.setAttribute('aria-live', 'polite');
-  hint.className='ba-hint';
-  const notice = doc.createElement('div');
-  notice.className='ba-notice';
-  notice.setAttribute('aria-live', 'polite');
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  const showNotice = (message: string) => {
-    clearTimeout(noticeTimer);
-    notice.textContent = message;
-    if (message) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
-  };
+  const prompts = tablePrompts(doc);
+  const { hint, notice, showNotice } = prompts;
 
   const flash=doc.createElement('div');
   flash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:61;opacity:0';
   root.append(flash);
   const vision = playerVision(root);
   // The real glass is centred for the duration of the optical effect.
+  const flip = doc.createElement('div');
+  flip.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:53;background:radial-gradient(circle,#202027,#060609 45%)';
+  const shadow=doc.createElement('div');
+  shadow.style.cssText='position:absolute;width:14vh;height:33vh;left:50%;top:50%;background:#07070a;border:.46vh solid #c0bdb4;border-radius:48% 48% 8% 8% / 25% 25% 3% 3%;box-shadow:0 0 2vh #f0ede426,inset 0 0 3vh #eeeeed17';
+  const rim=doc.createElement('div');
+  rim.style.cssText='position:absolute;bottom:2%;left:-7%;width:114%;height:8%;background:#09090d;border:.4vh solid #c0bdb4;border-radius:10%';
+  shadow.append(rim);
+  flip.append(shadow);
+  flip.hidden=true;
+  root.append(flip);
   const lensShade = doc.createElement('div');
   lensShade.style.cssText = 'position:fixed;inset:0;z-index:52;pointer-events:none;background:radial-gradient(circle,transparent 21vh,#100d0a38 25vh,#09060488 40vh,#040302cd 78vh)';
   const lensBlur = doc.createElement('div');
@@ -397,8 +401,6 @@ export function attachTableControls(
   let pendingClue: readonly NarrationLine[] | null = null;
   /** 兜底放行：table 事件先于场景 `narrative` 消息到达时，导演画面还没开，不能让对白一直卡着 */
   let pendingClueTimer: ReturnType<typeof setTimeout> | undefined;
-  /** ch3 线索句延半拍（兼容层 `App.tsx:1024` 的 3000ms） */
-  let delayedClueTimer: ReturnType<typeof setTimeout> | undefined;
   let typeRaf = 0;
   let typedLast = -1;
   let subtitleReceivedAt = 0;
@@ -738,42 +740,20 @@ export function attachTableControls(
     syncTrialSkip();
   };
 
-  const begin = async (action: TableAction) => {
-    if (starting) return;
+  // Audio startup is best-effort. Some WebViews keep resume() pending
+  // indefinitely after a transition consumes the original user gesture.
+  const beginWithAudio = (run: () => void) => {
+    if (starting || !active) return;
     starting = true;
-    try {
-      await audio.unlock();
-      await prepareAudio();
-    } catch (error) {
-      notice.textContent = '音频准备失败：' + String(error);
-    } finally {
-      starting = false;
-      if (active) {
-        send(action);
-        if (audio.isReady) audio.startAmbient();
-      }
-    }
+    void audio.unlock().then(() => {
+      if (!active) return;
+      if (audio.isReady) audio.startAmbient();
+      return prepareAudio();
+    }).catch(() => {});
+    try { run(); } finally { starting = false; }
   };
-  /**
-   * 开播叙事段落（入场 / 重开）：先解锁音频，再让场景导演接管。
-   * 入场结束后由界面接管试局选择，重开仍走导演原有流程。
-   */
-  const beginScene = async (mode: NarrativeMode) => {
-    if (starting) return;
-    starting = true;
-    try {
-      await audio.unlock();
-      await prepareAudio();
-    } catch (error) {
-      notice.textContent = '音频准备失败：' + String(error);
-    } finally {
-      starting = false;
-      if (active) {
-        startNarrative(mode);
-        if (audio.isReady) audio.startAmbient();
-      }
-    }
-  };
+  const begin = (action: TableAction) => beginWithAudio(() => send(action));
+  const beginScene = (mode: NarrativeMode) => beginWithAudio(() => startNarrative(mode));
   const overlays = tableOverlays(panel, {
     resume: () => send({ type: 'resume' }),
     restart: () => {
@@ -788,6 +768,7 @@ export function attachTableControls(
       quality = mode;
       writeSettings({ muted, volume });
       atmosphere.apply(quality);
+      doc.dispatchEvent(new CustomEvent(qualityChange, { detail: quality }));
     },
   });
   let lastShadeLevel = -1;
@@ -796,9 +777,9 @@ export function attachTableControls(
   let lastHeading = '';
   let lastPlayerText = '';
   let lastDealerText = '';
-  let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
+    flip.style.visibility=state.paused ? 'hidden' : 'visible';
     lensShade.style.visibility=state.paused ? 'hidden' : 'visible';
     if (trial.sync(state, targetArmed)) {
       tutorial.mark('trial');
@@ -809,7 +790,12 @@ export function attachTableControls(
     if (hand.visible && (state.phase!=='playerTurn'||state.paused||state.inputLocked)) hand.clear();
     syncAudio();
     syncHeartbeat(state);
-    if (state.started) {
+    if (state.started && prepareEnding && (state.levelIndex >= 2 || state.player.hp <= 2)) {
+      const load = prepareEnding;
+      prepareEnding = undefined;
+      void load().catch(() => { prepareEnding = load; });
+    }
+    if (state.started && !touchMode) {
       if (state.levelIndex === 0 || state.levelIndex === 1) film.preloadChapter(state.levelIndex + 1);
       if (state.levelIndex === 2) film.preloadEnding(true);
       if (state.player.hp <= 2) film.preloadEnding(false);
@@ -820,8 +806,7 @@ export function attachTableControls(
       panel.style.setProperty("--shade",String(.31+.06*state.levelIndex));
     }
     syncLayout();
-    const nextHint = sceneHint ?? '';
-    if (nextHint !== lastHintText) { lastHintText = nextHint; hint.textContent = nextHint; }
+    prompts.setHint(panel.hidden || state.paused ? '' : sceneHint ?? '');
     const nextTitle = 'BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
     if (nextTitle !== lastTitle) { lastTitle = nextTitle; title.textContent = nextTitle; }
     const nextRound = '回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
@@ -915,6 +900,11 @@ export function attachTableControls(
     if (isSceneMessage(data)) {
       let changed = false;
       switch (data.type) {
+        case 'tallyLine':
+          narrativeActive = !!data.text;
+          showLine(data.speaker, data.text);
+          if (latest) render(latest);
+          return;
         case 'shotTrace': console.info('BA_TRACE ' + data.line); return;
         case 'trialArrived': trial.arrived(data.id); return;
         case 'trialPick': trial.pick(data.pick); return;
@@ -923,6 +913,7 @@ export function attachTableControls(
           placeEnemy();
           return;
         case 'recovery':
+          audio.tableMusic?.recover(data.elapsedMs);
           if (!motion?.matches) vision.seek(data.elapsedMs);
           break;
         case 'targetPickReady':
@@ -945,6 +936,20 @@ export function attachTableControls(
           changed = sceneHint !== data.text;
           sceneHint = data.text;
           break;
+        case 'hammerFlip': {
+          const t=data.time;
+          flip.hidden=t<1.6 || t>=2.3;
+          if (!flip.hidden) {
+            const k=Math.max(0,Math.min(1,(t-1.75)/.367));
+            flip.style.opacity=String(Math.min(1,(t-1.6)/.07,(2.3-t)/.08));
+            shadow.style.opacity=String(Math.max(0,Math.min(1,(t-1.68)/.066,(2.219-t)/.083)));
+            shadow.style.transform='translate(-50%,-50%) rotate('+180*k*k*(3-2*k)+'deg)';
+          }
+          return;
+        }
+        case 'itemCue':
+          if(!doc.hidden && audio.isReady) audio.playItemContact(data.item);
+          return;
         case 'lensEffect':
           lensEffect(data.shade,data.focus);
           return;
@@ -989,6 +994,7 @@ export function attachTableControls(
       case 'supplyOffer': break;
       case 'bossSupply': break;
       case 'shot':
+        audio.tableMusic?.hit(event, !!motion?.matches);
         if(event.chamber==='live'){
           flash.style.background=event.target==='player' && !motion?.matches
             ?'radial-gradient(circle 30vmin at 24% 20%,#680000ee,transparent 72%),radial-gradient(circle 24vmin at 76% 68%,#4e0000dd,transparent 76%),radial-gradient(ellipse,transparent 35%,#470000e0)'
@@ -1007,18 +1013,6 @@ export function attachTableControls(
           if (!openingCluePlayed) queueClue(openingClue);
           openingCluePlayed = false;
         }
-        // 兼容层 `App.tsx:1024`：ch3 首回合线索句延 3000ms，让场景的刻痕扫镜先落
-        if (event.level === 3 && event.round === 1) {
-          if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
-          delayedClueTimer = setTimeout(() => {
-            delayedClueTimer = undefined;
-            queueClue([
-              { text: '看到最下面的名字了吗？你再熟悉不过', ms: 1515, channel: 'enemy' },
-              { text: '接下来的招数，你会很熟悉的', ms: 1295, channel: 'player' },
-              { text: '现在，我就是她', ms: 965, channel: 'enemy' },
-            ]);
-          }, 3000);
-        }
         break;
       case 'bossBark':
         // 兼容层 `App.tsx:992`：叙事占用期间不插话
@@ -1032,7 +1026,7 @@ export function attachTableControls(
             try { doc.defaultView?.localStorage.removeItem(seenKey); } catch { /* optional */ }
           } else film.chapter(event.levelIndex);
         }
-        writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, runRounds: event.runRounds });
+        writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, bossCarryOver: event.bossCarryOver, runRounds: event.runRounds });
         break;
       case 'gameOver':
         writeCheckpoint(doc.defaultView, null);
@@ -1128,7 +1122,18 @@ export function attachTableControls(
   };
 
   const updateAudio = tableAudio(audio, () => send({ type: 'pause' }));
-  const syncAudio = () => updateAudio(latest, doc.hidden, directorActive || film.active || trial.active || openingBook);
+  let requestedMusic = false;
+  const syncAudio = () => {
+    const cinematic = directorActive || film.active;
+    updateAudio(latest, doc.hidden, cinematic || trial.active || openingBook);
+    const music = audio.tableMusic;
+    music?.sync(latest, trial.active, cinematic, narrativeActive, openingBook);
+    if (music?.needsClip && prepareTableMusic && !requestedMusic && !doc.hidden && !latest?.paused) {
+      requestedMusic = true;
+      // The first deal, trial and scene transitions never await the download.
+      void prepareTableMusic().catch(() => { requestedMusic = false; });
+    }
+  };
   const onResize = () => syncLayout();
   coarse?.addEventListener('change', onResize);
   vertical?.addEventListener('change', onResize);
@@ -1170,6 +1175,7 @@ export function attachTableControls(
   return () => {
     motion?.removeEventListener('change', syncMotion);
     active = false;
+    audio.tableMusic?.stop();
     film.dispose();
     dev.dispose();
     overlays.dispose();
@@ -1182,7 +1188,6 @@ export function attachTableControls(
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
     if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer);
     if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
-    if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
     stopTyping();
     coarse?.removeEventListener('change', onResize);
     vertical?.removeEventListener('change', onResize);
@@ -1192,11 +1197,12 @@ export function attachTableControls(
     doc.defaultView?.removeEventListener('resize', onResize);
     doc.defaultView?.removeEventListener('orientationchange', onResize);
     doc.removeEventListener('visibilitychange', syncAudio);
-    clearTimeout(noticeTimer);
+    prompts.dispose();
     doc.removeEventListener('pointermove', onSurface, true);
     surface?.removeEventListener('pointerleave', leave);
     doc.defaultView?.removeEventListener('blur', leave);
     lensEffect(0,0);
+    flip.remove();
     lensShade.remove();
     flash.remove();vision.clear();
     tooltip.remove();

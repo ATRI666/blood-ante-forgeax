@@ -1,3 +1,5 @@
+import { budgetChannel } from './render-budget.ts';
+import { stackSpawner } from './card-stack.ts';
 import { sawStage } from './saw-stage.ts';
 import { sawView } from './saw-motion.ts';
 import { magnifierTiming } from './magnifier-motion.ts';
@@ -11,7 +13,7 @@ import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSn
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import { viewportToWorld } from '@forgeax/engine/picking';
 import type { Plugin } from '@forgeax/engine/plugin';
-import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
+import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, ShadowParticipation, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Name, PROPAGATE_TRANSFORMS_SYSTEM, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import { ok, type AssetHandle } from '@forgeax/engine/types';
 import { BossPoseController, BOSS_POSE_PROFILES, shouldRespawnBossPose } from './BossPose.ts';
@@ -34,14 +36,15 @@ import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
 import { tableIntroHands } from './table-hands.ts';
 import { tableTrumpDecks } from './table-trump-deck.ts';
 import { tableSupplyTrays } from './table-supply-tray.ts';
-import { createTableSession, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
+import { tableDeal } from './table-deal.ts';
+import { createTableSession, isTableMessage, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
 import { trialRewardCue, trialStep } from './trial.ts';
 import { tableNarrative, type NarrativeGrade, type NarrativeMode } from './table-narrative.ts';
 import type { GameSnapshot, ItemId } from './original/game/GameEngine.ts';
 import { ITEM_IDS } from './original/game/GameEngine.ts';
 import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
 import { corridorProps } from './corridor-props.ts';
-import { attachCorridorMotion } from './corridor-motion.ts';
+import { attachCorridorMotion, corridorChannel, type CorridorEvent } from './corridor-motion.ts';
 import cards from './card-meshes.json' with { type: 'json' };
 import { tableTrumps } from "./table-trumps.ts";
 import { cardInk } from './table-card-ink.ts';
@@ -85,6 +88,7 @@ interface ProbeConfig {
   readonly roomScene: string;
   readonly props: Record<keyof typeof sources.props,string>;
   readonly tableScene: string;
+  readonly mobileTableScene: string;
   readonly corridorScene: string;
   readonly audio: Record<RecordedCue, string>;
   readonly cards: Record<CardModel, string>;
@@ -159,9 +163,18 @@ export const probe: Plugin.Object<ProbeConfig> = {
       ).unwrap();
       yield () => world.despawn(corridorRoot).unwrap();
       const corridorAsset = (await assets.load(config.corridorScene, 'scene')).unwrap();
-      yield () => assets.release(corridorAsset).unwrap();
+      let released = false;
+      yield () => { if (!released) assets.release(corridorAsset).unwrap(); };
       const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
-      yield () => worldDespawnScene(world, corridorScene).unwrap();
+      yield () => { if (!released) worldDespawnScene(world, corridorScene).unwrap(); };
+      // The outer floor and plaster receive the moving silhouettes, but
+      // projecting the shell back onto itself costs six cube-map passes.
+      for (const entity of world.iterDescendants(corridorScene)) {
+        const name = world.get(entity, Name);
+        if (!name.ok || !/^(Floor • staggered walnut|Spalled plaster • -?1)$/.test(name.value.value)) continue;
+        if (world.get(entity, ShadowParticipation).ok) world.set(entity, ShadowParticipation, {cast:false}).unwrap();
+        else world.addComponent(entity,{component:ShadowParticipation,data:{cast:false,receive:true}}).unwrap();
+      }
       // The palette-baked corridor has higher diffuse reflectance than the source walls.
       // Table exposure, fog and lights are restored separately by the entrance callback.
       const corridorLights = [
@@ -171,7 +184,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { pos: [1, 2.02, -6.8], hex: 0x86b6c4, intensity: 2.6, range: 4.5 },
         { pos: [0, 2.3, -13.5], hex: 0xffb066, intensity: 2, range: 3.6 },
       ] as const;
-      const chapterLights: { entity: EntityHandle; intensity: number; kind: 'point' | 'spot' }[] = [];
+      const chapterLights: { entity: EntityHandle; intensity: number }[] = [];
       const introLights = corridorLights.map(({ pos, hex, ...light }) => world.spawn(
         { component: Transform, data: { pos } },
         { component: PointLight, data: { ...light, color: linearColor(hex) } },
@@ -179,23 +192,24 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const chandelier = introLights[0]!;
       world.addComponent(chandelier, { component: PointLightShadow, data: { mapSize: 512, depthBias: 0.002 } }).unwrap();
       for (const light of introLights) yield () => world.despawn(light).unwrap();
+      let tableReady = false, mobileTable = false;
       const corridor = attachCorridorMotion(world, camera, corridorScene, port, (side) => {
         world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
         for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
-        world.removeComponent(chandelier, PointLightShadow).unwrap();
-        for (const { entity, intensity, kind } of chapterLights) {
-          if (kind === 'spot') world.set(entity, SpotLight, { intensity }).unwrap();
-          else world.set(entity, PointLight, { intensity }).unwrap();
-        }
+        if (world.get(chandelier, PointLightShadow).ok) world.removeComponent(chandelier, PointLightShadow).unwrap();
+        for (const { entity, intensity } of chapterLights) world.set(entity, PointLight, { intensity }).unwrap();
+        const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
+        const useSpots = !mobileTable && (backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2');
+        enableRoomLights(useSpots);
         world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
         // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
         cameraRig.snap(side==='L'?'introTable':'table');
         world.set(fog, Fog, { color: tableColor, density: 0.042 }).unwrap();
-      });
+      }, () => tableReady);
       yield corridor.dispose;
       const openingProps=corridorProps(world,assets,corridorRoot);
-      yield openingProps.dispose;
+      yield () => { if (!released) openingProps.dispose(); };
 
       // The voxel pendant (Opal.001) shares its imported material with the wall sconce (Opal).
       // Imported GLB materials live in another asset scope, so create a plugin-owned material instead of assets.copy().
@@ -236,7 +250,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           { component: Transform, data: { pos } },
           { component: PointLight, data: { ...data, intensity: 0, color: linearColor(hex) } },
         ).unwrap();
-        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'point' });
+        chapterLights.push({ entity: light, intensity: data.intensity });
         yield () => world.despawn(light).unwrap();
       }
 
@@ -245,32 +259,159 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { pos: [-1.85, 1.15, -2.05], target: [0, 2.05, -3.4], hex: 0xffb98a, intensity: 30, range: 8, angle: 0.4, penumbra: 0.55, castShadow: false },
         { pos: [0, 4.8, -0.9], target: [0, 2.2, -5.6], hex: 0xc98f65, intensity: 20, range: 16, angle: 1.25, penumbra: 1, castShadow: false },
       ] as const;
-      /** 叙事调色用：主灯（第一盏聚光）实体与其基准位置 / 强度 */
-      let lampSpot: EntityHandle | null = null;
-      let lampBase: { readonly pos: readonly number[]; readonly intensity: number } | null = null;
-      for (const { pos, target, hex, angle, penumbra, ...data } of spots) {
-        const light = world.spawn(
-          { component: Transform, data: { pos } },
-          { component: SpotLight, data: {
-            ...data,
-            intensity: 0,
-            color: linearColor(hex),
-            direction: lightDirection(pos, target),
-            outerConeDeg: angle * 180 / Math.PI,
-            innerConeDeg: angle * (1 - penumbra) * 180 / Math.PI,
-          } },
-        ).unwrap();
-        if (lampSpot === null) {
-          lampSpot = light;
-          lampBase = { pos, intensity: data.intensity };
-        }
-        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'spot' });
-        yield () => world.despawn(light).unwrap();
-      }
+      // WebGL2 spot lighting saturates imported PBR surfaces even with shadows off.
+      // Keep the original textures and aim the local fill at the same three areas.
+      const fills = [
+        { pos: [0, 3.23, -0.05], intensity: 55, range: 4.1 },
+        { pos: [-1.24, 2.12, -2.08], intensity: 17, range: 2.75 },
+        { pos: [0, 3.52, -4.2], intensity: 4, range: 3.3 },
+      ] as const;
+      const roomLights = spots.map(() => world.spawn({ component: Transform, data: {} }).unwrap());
+      for (const entity of roomLights) yield () => world.despawn(entity).unwrap();
+      const lamp = roomLights[0]!;
+      let lampBase: { readonly pos: readonly number[]; readonly intensity: number } = spots[0];
+      let spotLighting = false;
+      const enableRoomLights = (useSpots: boolean) => {
+        spotLighting = useSpots;
+        lampBase = useSpots ? spots[0] : fills[0];
+        spots.forEach(({ pos, target, hex, angle, penumbra, ...data }, i) => {
+          const entity = roomLights[i]!;
+          const fill = fills[i]!;
+          const color = linearColor(hex);
+          world.set(entity, Transform, { pos: useSpots ? pos : fill.pos }).unwrap();
+          if (useSpots) {
+            world.addComponent(entity, { component: SpotLight, data: {
+              ...data, color, direction: lightDirection(pos, target),
+              outerConeDeg: angle * 180 / Math.PI,
+              innerConeDeg: angle * (1 - penumbra) * 180 / Math.PI,
+            } }).unwrap();
+          } else {
+            world.addComponent(entity, { component: PointLight, data: {
+              color, intensity: fill.intensity, range: fill.range,
+            } }).unwrap();
+          }
+        });
+      };
+      const setLamp = (change: { color?: ReturnType<typeof linearColor>; intensity?: number }) => {
+        if (spotLighting) world.set(lamp, SpotLight, change).unwrap();
+        else world.set(lamp, PointLight, change).unwrap();
+      };
 
+      yield serveRecordedAudio(port, async (cue) => {
+        const clip = (await assets.load(config.audio[cue], 'audio')).unwrap();
+        try {
+          const source = assets.read(clip).unwrap();
+          if (!source.bytes) throw new Error('Missing buffered audio for ' + cue);
+          return { cue, mime: source.mediaType, bytes: new Uint8Array(source.bytes).buffer };
+        } finally {
+          assets.release(clip).unwrap();
+        }
+      });
+
+      // The scheduler and read projection must exist before the first frame.
+      // Scene creation stays in a separate, disposable effect. The corridor
+      // owns the camera until every table callback has been installed.
+      let corridorActive = true, platformPaused = false;
+      let sampleSeconds = 0, sampleFrames = 0;
+      let updateTable: ((delta: number) => void) | undefined;
+      let pickTable: (() => void) | undefined;
+      let readTable: (() => object) | undefined;
+      let earlySeed: TableAction | undefined;
+      world.addSystem(Update, {
+        name: 'blood-ante-compatibility-pose',
+        before: [PROPAGATE_TRANSFORMS_SYSTEM],
+        queries: [],
+        fn: () => {
+          if (platformPaused) return;
+          const delta = world.getResource(Time).delta;
+          if (delta > 0 && delta < .5) {
+            sampleSeconds += delta;
+            sampleFrames++;
+            if (sampleSeconds >= 1) {
+              port.postMessage({ channel: budgetChannel, corridorActive, fps: sampleFrames / sampleSeconds });
+              sampleSeconds = sampleFrames = 0;
+            }
+          }
+          if (corridor.update(delta)) {
+            openingProps.update(corridor.opening,corridor.doorwayGlow);
+            updateCorridorLamp(corridor.lampScale);
+            corridorActive = true;
+            return;
+          }
+          // Once the door animation is over there is no route back without reloading.
+          if (mobileTable && !released) {
+            openingProps.dispose();
+            worldDespawnScene(world, corridorScene).unwrap();
+            assets.release(corridorAsset).unwrap();
+            released = true;
+          }
+          corridorActive = false;
+          updateTable?.(delta);
+        },
+      }).unwrap();
+      yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
+      world.addSystem(Update, {
+        name: 'blood-ante-scene-picking',
+        after: [PROPAGATE_TRANSFORMS_SYSTEM, FRAME_START_SCAN_SYSTEM_NAME],
+        queries: [],
+        fn: () => {
+          if (tableReady && !corridorActive) pickTable?.();
+        },
+      }).unwrap();
+      yield () => world.removeSystem(Update, 'blood-ante-scene-picking').unwrap();
+      const unregister = gameHost.gameProjection?.registerRead({
+        id: 'blood-ante.compatibility',
+        title: 'Blood Ante import check',
+        description: 'Original rig pieces and input-triggered original character pose',
+        read: () => ({
+          tableReady, corridorActive, mobileTable,
+          contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
+          gripClosed: corridor.opening?.paper?.close===1,
+          ratAtHole: corridor.opening?.rat?.duck===1,
+          corridorShadow: corridor.shadow, spotLighting,
+          corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
+          ...(readTable?.() ?? { phase: 'idle', locked: true, trial: null }),
+        }),
+      });
+      if (unregister) yield unregister;
+
+      let loading = false, disposed = false;
+      const reportRoom = (state: 'ready' | 'failed') => {
+        if (!disposed) port.postMessage({channel: corridorChannel, event: {type:'room', state} satisfies CorridorEvent});
+      };
+      const warmTable = ({ data }: MessageEvent) => {
+        if (!tableReady && isTableMessage(data) && 'action' in data && data.action.type === 'localSeed') earlySeed = data.action;
+        if (!tableReady && data?.channel === 'blood-ante.platform') platformPaused = data.paused;
+        if (data?.channel !== corridorChannel) return;
+        if (data.action?.type === 'sync') {
+          mobileTable = data.action.mobileTable ?? mobileTable;
+          if (mobileTable) {
+            // Six shadow-map passes for a moving view are expensive on phone WebGL.
+            // Keep the animated lights, fog and silhouette geometry.
+            const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
+            if ((backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))
+              && world.get(chandelier, PointLightShadow).ok) {
+              world.removeComponent(chandelier, PointLightShadow).unwrap();
+            }
+            // Prepare under the loading film, before the first walking frame.
+            if (corridorActive) world.set(camera, Camera, { exposure: .63 }).unwrap();
+          }
+        } else return;
+        if (tableReady) return reportRoom('ready');
+        if (loading) return;
+        loading = true;
+        void Promise.resolve(ctx.effect(setupTable)).then(() => reportRoom('ready'), error => {
+          console.error('Blood Ante table', error);
+          reportRoom('failed');
+        });
+      };
+      // Opening the port after setupTable is defined also handles queued sync.
+      yield () => { disposed = true; port.removeEventListener('message', warmTable); };
+
+      const setupTable = async function* () {
       for (const { scene, scale } of [
         { scene: config.roomScene, scale: [1, 1, 1] as const },
-        { scene: config.tableScene, scale: tableScale },
+        { scene: mobileTable ? config.mobileTableScene : config.tableScene, scale: tableScale },
       ]) {
         const anchor = world.spawn({ component: Transform, data: { scale } }, tableParent).unwrap();
         yield () => world.despawn(anchor).unwrap();
@@ -524,7 +665,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const renderedCards = tableCards(world, tableRoot, spawnCard);
       yield renderedCards.dispose;
-      const deckPile = tableDeckPile(world, tableRoot, spawnCard);
+      const stack = stackSpawner(world, assets, cardAssets.get('BossHole')!, ink.materials('BossHole'));
+      const deckPile = tableDeckPile(world, tableRoot, spawnCard, stack);
       yield deckPile.dispose;
       const activeTrumps = tableTrumps(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
       yield activeTrumps.dispose;
@@ -594,6 +736,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const itemActions = tableItemActions(world, assets, tableRoot, {
         focus: (point, _actor, item) => {
           // 兼容层 `focusItemAction`：沿固定方向退 `distance`，用该件的 fov
+          if(item==='gloves'){
+            cameraRig.frame({position:[1.15,3.8,3.45],lookAt:[1.15,1.08,0],fov:46},.46);
+            return;
+          }
           if(item==='saw'){
             cameraRig.frame({position:[point[0]+sawView[0],point[1]+sawView[1],point[2]+sawView[2]],lookAt:point,fov:34},.7);
             return;
@@ -613,8 +759,29 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }, item === 'sedative' ? .76 : .55);
         },
         rest: () => { setShot('table', 0.8); },
-        contact: () => {},
-        commit: () => {},
+        contact(item) {
+          if (item==='hammer' && !reducedMotion) cameraRig.shake(.021,.15);
+          if (item!=='saw' && item!=='sedative' && item!=='magnifier')
+            postScene({channel:sceneChannel,type:'itemCue',item});
+        },
+        flip: time=>postScene({channel:sceneChannel,type:'hammerFlip',time}),
+        commit(item) {
+          if (latestState && (item==='iou'||item==='sedative')) closeup.syncBlood(latestState);
+        },
+        bossFocus(point,item,landing) {
+          if(item==='handcuffs' && landing){
+            // Follow the throw to the player's resting wrist.
+            cameraRig.frame({position:[.28,2.14,3.26],lookAt:point,fov:36},.58);
+            return;
+          }
+          const low=item==='iou'||item==='saw';
+          const high=item==='gloves';
+          cameraRig.frame({
+            position:high?[.72,3.8,3.45]:[point[0]+.16,low?2.54:1.93,point[2]+(low?1.49:2.08)],
+            lookAt:high?[.95,1.08,0]:[point[0],low?1.15:1.48,point[2]],
+            fov:high?46:low?36:39,
+          },.57);
+        },
         // 原生没有独立 ActionHand：直接复用前景双手，所以演出期间保持可见
         restHands: () => {},
         handMotion: (item, grip, support, reach) => introHands.handleItem(item, grip, support, reach),
@@ -631,8 +798,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield itemActions.dispose;
 
       // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
-      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem, undefined,
-        (actor, item, model, from, round, level, reading) => itemActions.start(actor, item, model, from, round, level, reading));
+      const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem,
+        (actor, item, model, from, round, level, reading, outcome) => itemActions.start(actor, item, model, from, round, level, reading, outcome));
       itemGrid.setExternalIdle(() => !itemActions.busy);
       const bulletTray = tableBulletTray(world, assets, tableRoot);
       yield () => {
@@ -643,24 +810,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
       let trayHoldLeft: number | null = null;
       /** 兼容层 `waitFree`：血袋特写期间到达的 `reload` 先挂起，特写结束后再开镜。 */
       let pendingReload: { readonly live: number; readonly blank: number } | null = null;
-      const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
+      const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent), stack);
       yield trumpDecks.dispose;
 
       // 补给托盘：桌面左侧两只（玩家左前 / Boss 左后），快照驱动开合。
       const supplyTrays = tableSupplyTrays(world, assets, tableRoot, instantiateItem);
       yield supplyTrays.dispose;
 
-      port?.start();
-      if (port) yield serveRecordedAudio(port, async (cue) => {
-        const clip = (await assets.load(config.audio[cue], 'audio')).unwrap();
-        try {
-          const source = assets.read(clip).unwrap();
-          if (!source.bytes) throw new Error('Missing buffered audio for ' + cue);
-          return { cue, mime: source.mediaType, bytes: new Uint8Array(source.bytes).buffer };
-        } finally {
-          assets.release(clip).unwrap();
-        }
-      });
       // 发牌闸门（对齐兼容层 `whenReadyForDeal` 3613-3638）：枪放平、镜头回到桌面机位并落定、
       // 无特写、Boss 姿态归位；兜底 8 秒，任何异常都不能把发牌锁死。
       // 注册后引擎才会走 `queuePlayerAction(150 / 220)`（D12）并在枪弹出到位前挂起枪口选择（D3 前置）。
@@ -671,7 +827,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       const readyWaiters: ReadyWaiter[] = [];
       /** D3/D13 共用最新快照：拾取命中后按槽位解析道具，不缓存过期语义。 */
       let latestState: GameSnapshot | null = null;
-      let corridorActive = true;
+
       let targetPickActive = false;
       let targetArmed = false;
       let stealTargeting = false;
@@ -717,6 +873,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if(token===grantGeneration && focus && (cameraRig.shot==='supply'||cameraRig.shot==='supplyBoss')) setShot('table',.65);
       };
       const sceneSettled = () =>
+        !pendingReload && trayHoldLeft === null && !bulletTray.active &&
         !reloadGrant && !supplyTrays.granting &&
         !gunMotion.motionActive && !saw.restoring &&
         cameraRig.shot === 'table' &&
@@ -818,8 +975,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       /** 兼容层 `setChapterMood`：换章节压力档位（雾 / 暗角 / 抖幅 / 灯下沉 + 牌桌 fov） */
       const setMood = (levelIndex: number) => {
         const index=Math.min(CHAPTER_MOOD.length-1,Math.max(0,levelIndex));
-        if(index!==moodIndex && lampSpot){
-          world.set(lampSpot,SpotLight,{color:linearColor([0xffb066,0xff965a,0xff7951][index]!)}).unwrap();
+        if(index!==moodIndex){
+          setLamp({color:linearColor([0xffb066,0xff965a,0xff7951][index]!)});
         }
         moodIndex=index;
         cameraFocus.chapterIndex = moodIndex;
@@ -830,20 +987,23 @@ export const probe: Plugin.Object<ProbeConfig> = {
         lampClock += delta;
         const k = Math.min(1, delta * 2.2);
         door.update(moodIndex,k);
-        gradeFog += (gradeFogTarget - gradeFog) * k;
+        if (gradeFog !== gradeFogTarget) {
+          gradeFog += (gradeFogTarget - gradeFog) * k;
+          if (Math.abs(gradeFogTarget - gradeFog) < 1e-6) gradeFog = gradeFogTarget;
+          world.set(fog, Fog, { density: gradeFog }).unwrap();
+        }
         gradeLamp += (gradeLampTarget - gradeLamp) * k;
         gradeFlicker += (gradeFlickerTarget - gradeFlicker) * k;
         gradeSway += (gradeSwayTarget - gradeSway) * k;
         lampDrop += (lampDropTarget - lampDrop) * k;
-        world.set(fog, Fog, { density: gradeFog }).unwrap();
         cameraRig.setSway(gradeSway);
-        if (lampSpot && lampBase) {
+        {
           // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动
           const flicker = Math.sin(lampClock * 7.1) * 0.028 + Math.sin(lampClock * 17.3) * 0.018;
           const fade = 0.94 + flicker * gradeFlicker;
           trialFlicker = Math.max(0, trialFlicker - delta);
-          world.set(lampSpot, SpotLight, { intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) }).unwrap();
-          world.set(lampSpot, Transform, {
+          setLamp({ intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) });
+          world.set(lamp, Transform, {
             pos: [
               Math.sin(lampClock * 0.42) * 0.035,
               (lampBase.pos[1] ?? 0) - lampDrop,
@@ -918,8 +1078,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (closeup.active) queuedNarrative = mode;
         else narrative.start(mode);
       };
-      /** 第三层首回合：刻痕名单扫镜再回桌面（兼容层 App.tsx:1021-1027 的 setTimeout 序列） */
-      let tallyPlan: { time: number; stage: number } | null = null;
+      const deal = tableDeal({
+        ready: () => !narrative.active && !queuedNarrative && sceneSettled(),
+        cardsBusy: () => renderedCards.busy,
+        frame: setShot,
+        atTally: () => cameraRig.shot === 'tally' && cameraRig.settled,
+        say: (speaker, text) => postScene({ channel:sceneChannel, type:'tallyLine', speaker, text } satisfies SceneMessage),
+      });
 
       let sceneMs = 0, lastTrace = -Infinity;
       let tracing = false, lastKey = '';
@@ -950,7 +1115,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (event.type === 'roundStart' || event.type === 'checkpoint') trace(event.type);
         if (event.type === 'checkpoint') {
           releaseTrump();
-          tallyPlan=null;
+          deal.reset();
+          pendingReload = null;
+          trayHoldLeft = null;
           queuedNarrative = null;
           closeup.cancel();
           cameraRig.cancelExecution(0);
@@ -968,7 +1135,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         }
         saw.event(event,state);
         if(event.type==='itemUsed'){
-          itemGrid.use(event.actor,event.item,state);
+          itemGrid.use(event.actor,event.item,state,event);
           // 兼容层 App.tsx:1141：偷取成功才退出手套选择态（失败时保持可重选）
           if(event.actor==='player'&&event.item==='gloves') setSteal(false);
         }
@@ -1014,14 +1181,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           supplyTrays.sync(state);
         }
         // 机位触发映射对齐兼容层 GameCanvas / SceneManager；取景主体尚未就位的机位先不接。
-        // 兼容层 GameCanvas:150：血袋特写期间不重置机位，避免打断在途特写。
-        if (event.type === 'roundStart') {
-          if (!closeup.active) cameraRig.resetShot(0.85);
-          // 兼容层 App.tsx:1021-1027：第三层首回合先扫刻痕名单，再回桌面
-          if (event.level === 3 && event.round === 1) tallyPlan = { time: 0, stage: 0 };
-        }
         if (event.type === 'execution') {
-          tallyPlan = null;
           closeup.cancel();
           cameraRig.playExecution(event.lethal && event.target === 'player', reducedMotion);
           traceTarget = event.target;
@@ -1072,6 +1232,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       }, {
         onSkip: () => { cameraRig.cancelExecution(0.85); trace('skip'); },
         presentation: whenReadyForDeal,
+        dealPresentation: deal.wait,
         itemPresentation: itemGrid.waitForAction,
         bossTrumpPresentation: () => new Promise<void>(resolve => { finishTrump = resolve; }),
         grantPresentation: presentGrant,
@@ -1083,6 +1244,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         rewardCue?.release();
         rewardCue = undefined;
         releaseTrump();
+        deal.reset();
         for (const entry of [...readyWaiters]) releaseWaiter(entry);
       };
       if (session) yield () => session.dispose();
@@ -1099,7 +1261,22 @@ export const probe: Plugin.Object<ProbeConfig> = {
         itemGrid.setHover(hover);
         postScene({ channel: sceneChannel, type: 'itemHover', hover });
       };
+
+      let resumeTable = false;
       const onSceneControl = ({ data }: MessageEvent<unknown>) => {
+        if (data && typeof data === 'object' && 'channel' in data && data.channel === 'blood-ante.platform'
+            && 'paused' in data && typeof data.paused === 'boolean') {
+          if (platformPaused === data.paused) return;
+          platformPaused = data.paused;
+          if (platformPaused) {
+            resumeTable = !!latestState && !latestState.paused && latestState.phase !== 'idle';
+            if (resumeTable) sessionRef?.dispatch({ type: 'pause' });
+          } else if (resumeTable) {
+            resumeTable = false;
+            sessionRef?.dispatch({ type: 'resume' });
+          }
+          return;
+        }
         if (!isSceneControlMessage(data)) return;
         if (data.type === 'trialMove') {
           guideCamera.move(data.shot, data.id, viewportAspect(), reducedMotion);
@@ -1143,19 +1320,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         rotation: bossQuatBuf,
         airWeight: 0,
       };
-      world.addSystem(Update, {
-        name: 'blood-ante-compatibility-pose',
-        before: [PROPAGATE_TRANSFORMS_SYSTEM],
-        queries: [],
-        fn: () => {
-          const delta = world.getResource(Time).delta;
-          if (corridor.update(delta)) {
-            openingProps.update(corridor.opening,corridor.doorwayGlow);
-            updateCorridorLamp(corridor.lampScale);
-            corridorActive = true;
-            return;
-          }
-          corridorActive = false;
+      updateTable = (delta) => {
           if(latestState?.paused&&!narrativePausedEngine)return;
           if(glow){
             glow=Math.min(1,glow+delta/2);
@@ -1187,7 +1352,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
           // 实弹命中反馈逐帧推进（闪白衰减 / 血珠重力 / 血雾扩散 / 命中红光）。
           hitFeedback.update(delta);
-          if(reloadGrant && !pendingReload && trayHoldLeft===null && !closeup.active && cameraRig.shot==='table'){
+          if(reloadGrant && !pendingReload && trayHoldLeft===null && !bulletTray.active &&
+            !closeup.active && cameraRig.shot==='table' && cameraRig.settled){
             const grant=reloadGrant;
             reloadGrant=undefined;
             void presentGrant(grant);
@@ -1220,18 +1386,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
             queuedNarrative = null;
           }
           narrative.update(delta);
-          if (tallyPlan) {
-            tallyPlan.time += delta;
-            if (tallyPlan.stage === 0 && tallyPlan.time >= 0.15) {
-              tallyPlan.stage = 1;
-              setShot('tally', 1.2);
-            } else if (tallyPlan.stage === 1 && tallyPlan.time >= 2.9) {
-              tallyPlan.stage = 2;
-              setShot('table', 1.2);
-            } else if (tallyPlan.stage === 2 && tallyPlan.time >= 3.0) {
-              tallyPlan = null;
-            }
-          }
           // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
           closeup.update(delta);
           if (closeup.playerElapsedMs !== null) showRecovery(closeup.playerElapsedMs);
@@ -1244,6 +1398,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           saw.update(latestState?.paused ? 0 : delta, !closeup.active && cameraRig.settled && cameraRig.shot !== 'execute');
           gunMotion.update(delta);
           refreshPickState();
+          deal.update(delta);
           if (readyWaiters.length > 0) {
             const settled = sceneSettled();
             for (let i = readyWaiters.length - 1; i >= 0; i -= 1) {
@@ -1265,13 +1420,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
           buttons.setSuspension(third?rig.weight:0);
           const angle=rig.weight*Math.PI;
           const breath=.009*Math.sin(lampClock*1.7);
+          const gesture=itemActions.bossPose;
           const tilt=pitch+angle;
           const pivot = BOSS_POSE_PROFILES[BOSS_VISUAL_LEVEL]!.pivotY;
           quat.fromEuler(tmpBodyQ, tilt, angle + sample.yaw, sample.roll, 'XYZ');
           const x = tmpBodyQ[0]!, qy = tmpBodyQ[1]!, qz = tmpBodyQ[2]!, w = tmpBodyQ[3]!;
           bossPosBuf[0] = rig.sway;
           bossPosBuf[1] = bossPosition[1]+y+breath+rig.lift+2*pivot*(x*x+qz*qz);
-          bossPosBuf[2] = bossPosition[2]+z-2*pivot*(qy*qz+w*x);
+          bossPosBuf[2] = bossPosition[2]+z+(gesture?.lean??0)-2*pivot*(qy*qz+w*x);
           bossQuatBuf[0] = x; bossQuatBuf[1] = qy; bossQuatBuf[2] = qz; bossQuatBuf[3] = w;
           world.set(boss, Transform, { pos: bossPosBuf, quat: bossQuatBuf }).unwrap();
           const curPoseState = pose.state();
@@ -1286,14 +1442,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
             latestState?.levelIndex === 0,
             bossCapHeight,
             armCtxBuf,
-            armPoseBuf);
+            armPoseBuf,gesture);
           const second=latestState?.levelIndex===1 && alive;
           const idle=curPoseState==='idle';
           const tiltRoll=affliction.update(delta,second,idle&&!reducedMotion&&!closeup.active);
           const t=lampClock;
           const sweep=Math.sin(t*.37)*.55+Math.sin(t*.19+2.3)*.45;
           const glance=Math.max(0,Math.sin(t*.165-.6))**6;
-          const scan=second&&!reducedMotion;
+          const scan=second&&!reducedMotion&&!gesture;
           const gazeYaw=scan?sweep*(1-glance)*.20+Math.sin(t*.83)*.012:0;
           const gazePitch=third&&alive&&idle?-.025:scan?Math.cos(t*.29)*.045-glance*.05:0;
           const snapOffset = snap > 0 ? .27*Math.sin(Math.PI*snap/.38) : 0;
@@ -1307,16 +1463,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
             world.set(head.entity, Transform, {
               pos: headPosBuf,
               quat: headAfterInto(headQuatBuf, head.rest,
-                headPitch-snapOffset+(gazePitch-angle)*sample.lookWeight,
+                headPitch-snapOffset+(gesture?.reach??0)*.13+(gazePitch-angle)*sample.lookWeight,
                 sample.headYaw+(gazeYaw-angle)*sample.lookWeight,sample.headRoll+tiltRoll),
             }).unwrap();
           }
           // 腿部骨骼与链环要等 Boss 整体姿态写完再算，链条末端才不会拖后一帧。
           legs.update(sample, rig.weight);
           stage.updateChains();
-        },
-      }).unwrap();
-      yield () => world.removeSystem(Update, 'blood-ante-compatibility-pose').unwrap();
+      };
 
       // D3 / D13 场景拾取：输入坐标已是 drawing-buffer 像素、左上原点 y-down；
       // 道具只检测栏格与模型，其他场景交互沿用全场拾取。
@@ -1332,13 +1486,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       let hoverSample: { state: GameSnapshot; x: number; y: number; steal: boolean; w: number; h: number } | undefined;
       const pointerDowns = new Map<number, { readonly x: number; readonly y: number; readonly pointerType: string; readonly pick: TablePick | undefined }>();
-      world.addSystem(Update, {
-        name: 'blood-ante-scene-picking',
-        after: [PROPAGATE_TRANSFORMS_SYSTEM, FRAME_START_SCAN_SYSTEM_NAME],
-        queries: [],
-        fn: () => {
+      pickTable = () => {
           // 兼容层 updatePlayerButtonPress / updateBossButtonPress 在场景循环里逐帧推进，
           // 只按机位 / 特写 / 道具演出收起；叙事期间同样要跑完在途按压并按机位隐藏。
+          if (platformPaused) return;
           const dt = latestState?.paused ? 0 : world.getResource(Time).delta;
           // 兼容层 updatePlayerButtonPress:4971-4975 只判机位 / 特写；updateBoss:3962-3966 额外判姿态
           const atTable = cameraRig.shot === 'table' && !closeup.active;
@@ -1477,18 +1628,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
             if (lesson) postScene({channel:sceneChannel,type:'trialPick',pick:{type:'item'}});
             else session.dispatch({ type: 'item', item });
           }
-        },
-      }).unwrap();
-      yield () => {
-        pointerDowns.clear();
-        world.removeSystem(Update, 'blood-ante-scene-picking').unwrap();
       };
-      const unregister = gameHost.gameProjection?.registerRead({
-        id: 'blood-ante.compatibility',
-        title: 'Blood Ante import check',
-        description: 'Original rig pieces and input-triggered original character pose',
-        read: () => ({
+      yield () => pointerDowns.clear();
+      readTable = () => ({
           heads: heads.length, headPitch: pose.sample().headPitch,
+          cameraSettled: cameraRig.settled, cardsBusy: renderedCards.busy,
+          reloadBusy: !!pendingReload || trayHoldLeft !== null || bulletTray.active,
+          grantBusy: !!reloadGrant || supplyTrays.granting, dealPending: deal.active,
+          bossPose: pose.state(), bossProgress: pose.stateProgress(), levelIndex: latestState?.levelIndex,
           trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
           lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,
           items: latestState?.player.items.slice() ?? [], itemAction: itemActions.presentation,
@@ -1496,16 +1643,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
           sawAppearance: saw.appearance, sawBoost: latestState?.player.sawBoost ?? 0,
           playerHp: latestState?.player.hp ?? 0, total: latestState?.player.hand.total ?? 0,
           goal: latestState?.roundTarget ?? 21, round: latestState?.round ?? 0,
-          contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
-          gripClosed: corridor.opening?.paper?.close===1,
-          ratAtHole: corridor.opening?.rat?.duck===1,
-          corridorShadow: corridor.shadow,
-          corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
           bossTrump: latestState?.bossTrump?.trump ?? null, resolvingTrump: !!finishTrump,
           shot: cameraRig.shot, cameraY: cameraRig.position[1], recoveryMs: closeup.playerElapsedMs,
-        }),
       });
-      if (unregister) yield unregister;
+      if (earlySeed) session?.dispatch(earlySeed);
+      tableReady = true;
+      };
+      port.addEventListener('message', warmTable);
+      port.start();
+
     });
   },
 };
@@ -1524,6 +1670,7 @@ export default definePack({
         roomScene: { $asset: sources.room },
         props: Object.fromEntries(Object.entries(sources.props).map(([key, guid]) => [key, { $asset: guid }])),
         tableScene: { $asset: sources.table },
+        mobileTableScene: { $asset: sources.mobileTable },
         corridorScene: { $asset: sources.corridor },
         audio: Object.fromEntries(Object.entries(sources.audio).map(([cue, guid]) => [cue, { $asset: guid }])),
         cards: Object.fromEntries(Object.entries(cards).map(([card, guid]) => [card, { $asset: guid }])),
