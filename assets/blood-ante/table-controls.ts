@@ -32,7 +32,7 @@ export interface TableControlHost {
 }
 
 const phases: Record<Phase, string> = {
-  idle: '待机', reloading: '装弹', dealing: '发牌', playerTurn: '你的行动',
+  idle: '待机', reloading: '装弹', preparing: '准备中', dealing: '发牌', playerTurn: '你的行动',
   bossTurn: '它在行动', resolving: '结算', targeting: '选择枪口',
   execution: '处决', roundEnd: '回合结束', levelClear: '层已净空',
   supply: '门前补给', bossSupply: '它在收补给', gameOver: '血契已收', victory: '赎契成功',
@@ -398,8 +398,6 @@ export function attachTableControls(
   let pendingClue: readonly NarrationLine[] | null = null;
   /** 兜底放行：table 事件先于场景 `narrative` 消息到达时，导演画面还没开，不能让对白一直卡着 */
   let pendingClueTimer: ReturnType<typeof setTimeout> | undefined;
-  /** ch3 线索句延半拍（兼容层 `App.tsx:1024` 的 3000ms） */
-  let delayedClueTimer: ReturnType<typeof setTimeout> | undefined;
   let typeRaf = 0;
   let typedLast = -1;
   let subtitleReceivedAt = 0;
@@ -893,6 +891,11 @@ export function attachTableControls(
     if (isSceneMessage(data)) {
       let changed = false;
       switch (data.type) {
+        case 'tallyLine':
+          narrativeActive = !!data.text;
+          showLine(data.speaker, data.text);
+          if (latest) render(latest);
+          return;
         case 'shotTrace': console.info('BA_TRACE ' + data.line); return;
         case 'trialArrived': trial.arrived(data.id); return;
         case 'trialPick': trial.pick(data.pick); return;
@@ -998,18 +1001,6 @@ export function attachTableControls(
         if (event.level === 1 && event.round === 1 && !trial.active) {
           if (!openingCluePlayed) queueClue(openingClue);
           openingCluePlayed = false;
-        }
-        // 兼容层 `App.tsx:1024`：ch3 首回合线索句延 3000ms，让场景的刻痕扫镜先落
-        if (event.level === 3 && event.round === 1) {
-          if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
-          delayedClueTimer = setTimeout(() => {
-            delayedClueTimer = undefined;
-            queueClue([
-              { text: '看到最下面的名字了吗？你再熟悉不过', ms: 1515, channel: 'enemy' },
-              { text: '接下来的招数，你会很熟悉的', ms: 1295, channel: 'player' },
-              { text: '现在，我就是她', ms: 965, channel: 'enemy' },
-            ]);
-          }, 3000);
         }
         break;
       case 'bossBark':
@@ -1179,7 +1170,6 @@ export function attachTableControls(
     if (narrationTimer !== undefined) clearTimeout(narrationTimer);
     if (heartbeatTimer !== undefined) clearInterval(heartbeatTimer);
     if (pendingClueTimer !== undefined) clearTimeout(pendingClueTimer);
-    if (delayedClueTimer !== undefined) clearTimeout(delayedClueTimer);
     stopTyping();
     coarse?.removeEventListener('change', onResize);
     vertical?.removeEventListener('change', onResize);

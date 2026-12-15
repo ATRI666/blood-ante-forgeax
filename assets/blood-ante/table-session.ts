@@ -49,6 +49,7 @@ export interface ItemHover {
 }
 
 export type SceneMessage =
+  | { readonly channel: typeof sceneChannel; readonly type: 'tallyLine'; readonly text: string; readonly speaker: 'player' | 'enemy' }
   | { readonly channel: typeof sceneChannel; readonly type: 'trialArrived'; readonly id: number }
   | { readonly channel: typeof sceneChannel; readonly type: 'trialPick'; readonly pick: TrialPick }
   | { readonly channel: typeof sceneChannel; readonly type: 'shotTrace'; readonly line: string }
@@ -72,7 +73,7 @@ export type SceneMessage =
    */
   | { readonly channel: typeof sceneChannel; readonly type: 'narrative'; readonly visual: NarrativeVisual; readonly vignette: number };
 
-const sceneMessageTypes = new Set(['trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'hammerFlip', 'itemCue', 'lensEffect', 'sawCue', 'syringeCue', 'audioCue', 'narrative']);
+const sceneMessageTypes = new Set(['tallyLine','trialArrived','trialPick','shotTrace','dialogueAnchor','recovery','openTrump', 'itemHover', 'targetPickReady', 'targetArmed', 'stealTargeting', 'hint', 'hammerFlip', 'itemCue', 'lensEffect', 'sawCue', 'syringeCue', 'audioCue', 'narrative']);
 
 export function isSceneMessage(data: unknown): data is SceneMessage {
   return typeof data === 'object' && data !== null && 'channel' in data
@@ -102,13 +103,14 @@ export function isSceneControlMessage(data: unknown): data is SceneControlMessag
 }
 
 /**
- * 引擎的三个表现闸门（`GameEngine.ts:1250 / 1259 / 1269`）。
+ * 发牌前后、道具与回合衔接的场景确认。
  *
  * - `presentation`：发牌闸门。注册后 `hit()` / `stand()` 才会走 `queuePlayerAction(150 / 220)`
  *   并置 `inputLocked`（D12），`enterTargeting` 才会挂起枪口选择直到枪弹出到位（D3 前置）。
  * - `itemPresentation` / `grantPresentation`：分别等待道具使用与托盘发放动画结束。
  */
 export interface TableGates {
+  readonly dealPresentation?: import('./original/game/GameEngine.ts').GameEngineOptions['dealPresentation'];
   readonly onSkip?: () => void;
   readonly presentation?: () => Promise<void>;
   readonly itemPresentation?: () => Promise<void>;
@@ -122,6 +124,7 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
   let canSeed = true;
   const createGame = (trial: boolean) => {
     const engine = new GameEngine({ dealDelayMs: 340, thinkDelayMs: 800, trial,
+      dealPresentation: gates.dealPresentation,
       bossTrumpPresentation: gates.bossTrumpPresentation,
       rng: trial ? createSeededRandom(24) : () => random() });
     engine.setPresentationGate(gates.presentation ?? null);

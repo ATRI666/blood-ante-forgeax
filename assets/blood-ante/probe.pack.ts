@@ -34,6 +34,7 @@ import { flatRotation, tableButtons, type TablePick } from './table-buttons.ts';
 import { tableIntroHands } from './table-hands.ts';
 import { tableTrumpDecks } from './table-trump-deck.ts';
 import { tableSupplyTrays } from './table-supply-tray.ts';
+import { tableDeal } from './table-deal.ts';
 import { createTableSession, isTableMessage, isSceneControlMessage, sceneChannel, type ItemHover, type SceneMessage, type TableAction } from './table-session.ts';
 import { trialRewardCue, trialStep } from './trial.ts';
 import { tableNarrative, type NarrativeGrade, type NarrativeMode } from './table-narrative.ts';
@@ -831,6 +832,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if(token===grantGeneration && focus && (cameraRig.shot==='supply'||cameraRig.shot==='supplyBoss')) setShot('table',.65);
       };
       const sceneSettled = () =>
+        !pendingReload && trayHoldLeft === null && !bulletTray.active &&
         !reloadGrant && !supplyTrays.granting &&
         !gunMotion.motionActive && !saw.restoring &&
         cameraRig.shot === 'table' &&
@@ -1032,8 +1034,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (closeup.active) queuedNarrative = mode;
         else narrative.start(mode);
       };
-      /** 第三层首回合：刻痕名单扫镜再回桌面（兼容层 App.tsx:1021-1027 的 setTimeout 序列） */
-      let tallyPlan: { time: number; stage: number } | null = null;
+      const deal = tableDeal({
+        ready: () => !narrative.active && !queuedNarrative && sceneSettled(),
+        cardsBusy: () => renderedCards.busy,
+        frame: setShot,
+        atTally: () => cameraRig.shot === 'tally' && cameraRig.settled,
+        say: (speaker, text) => postScene({ channel:sceneChannel, type:'tallyLine', speaker, text } satisfies SceneMessage),
+      });
 
       let sceneMs = 0, lastTrace = -Infinity;
       let tracing = false, lastKey = '';
@@ -1064,7 +1071,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (event.type === 'roundStart' || event.type === 'checkpoint') trace(event.type);
         if (event.type === 'checkpoint') {
           releaseTrump();
-          tallyPlan=null;
+          deal.reset();
+          pendingReload = null;
+          trayHoldLeft = null;
           queuedNarrative = null;
           closeup.cancel();
           cameraRig.cancelExecution(0);
@@ -1128,14 +1137,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           supplyTrays.sync(state);
         }
         // 机位触发映射对齐兼容层 GameCanvas / SceneManager；取景主体尚未就位的机位先不接。
-        // 兼容层 GameCanvas:150：血袋特写期间不重置机位，避免打断在途特写。
-        if (event.type === 'roundStart') {
-          if (!closeup.active) cameraRig.resetShot(0.85);
-          // 兼容层 App.tsx:1021-1027：第三层首回合先扫刻痕名单，再回桌面
-          if (event.level === 3 && event.round === 1) tallyPlan = { time: 0, stage: 0 };
-        }
         if (event.type === 'execution') {
-          tallyPlan = null;
           closeup.cancel();
           cameraRig.playExecution(event.lethal && event.target === 'player', reducedMotion);
           traceTarget = event.target;
@@ -1186,6 +1188,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       }, {
         onSkip: () => { cameraRig.cancelExecution(0.85); trace('skip'); },
         presentation: whenReadyForDeal,
+        dealPresentation: deal.wait,
         itemPresentation: itemGrid.waitForAction,
         bossTrumpPresentation: () => new Promise<void>(resolve => { finishTrump = resolve; }),
         grantPresentation: presentGrant,
@@ -1197,6 +1200,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         rewardCue?.release();
         rewardCue = undefined;
         releaseTrump();
+        deal.reset();
         for (const entry of [...readyWaiters]) releaseWaiter(entry);
       };
       if (session) yield () => session.dispose();
@@ -1304,7 +1308,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
           }
           // 实弹命中反馈逐帧推进（闪白衰减 / 血珠重力 / 血雾扩散 / 命中红光）。
           hitFeedback.update(delta);
-          if(reloadGrant && !pendingReload && trayHoldLeft===null && !closeup.active && cameraRig.shot==='table'){
+          if(reloadGrant && !pendingReload && trayHoldLeft===null && !bulletTray.active &&
+            !closeup.active && cameraRig.shot==='table' && cameraRig.settled){
             const grant=reloadGrant;
             reloadGrant=undefined;
             void presentGrant(grant);
@@ -1337,18 +1342,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
             queuedNarrative = null;
           }
           narrative.update(delta);
-          if (tallyPlan) {
-            tallyPlan.time += delta;
-            if (tallyPlan.stage === 0 && tallyPlan.time >= 0.15) {
-              tallyPlan.stage = 1;
-              setShot('tally', 1.2);
-            } else if (tallyPlan.stage === 1 && tallyPlan.time >= 2.9) {
-              tallyPlan.stage = 2;
-              setShot('table', 1.2);
-            } else if (tallyPlan.stage === 2 && tallyPlan.time >= 3.0) {
-              tallyPlan = null;
-            }
-          }
           // 特写序列逐帧推进（兼容层用 `setTimeout` 轮询）；放在相机更新之前，本帧即可生效。
           closeup.update(delta);
           if (closeup.playerElapsedMs !== null) showRecovery(closeup.playerElapsedMs);
@@ -1361,6 +1354,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           saw.update(latestState?.paused ? 0 : delta, !closeup.active && cameraRig.settled && cameraRig.shot !== 'execute');
           gunMotion.update(delta);
           refreshPickState();
+          deal.update(delta);
           if (readyWaiters.length > 0) {
             const settled = sceneSettled();
             for (let i = readyWaiters.length - 1; i >= 0; i -= 1) {
@@ -1594,6 +1588,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => pointerDowns.clear();
       readTable = () => ({
           heads: heads.length, headPitch: pose.sample().headPitch,
+          cameraSettled: cameraRig.settled, cardsBusy: renderedCards.busy,
+          reloadBusy: !!pendingReload || trayHoldLeft !== null || bulletTray.active,
+          grantBusy: !!reloadGrant || supplyTrays.granting, dealPending: deal.active,
           bossPose: pose.state(), bossProgress: pose.stateProgress(), levelIndex: latestState?.levelIndex,
           trial: latestState?.trial ?? null, phase: latestState?.phase ?? 'idle',
           lesson: latestState ? trialStep(latestState) : null, targetPickActive, targetArmed,

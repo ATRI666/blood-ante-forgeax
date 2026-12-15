@@ -6,6 +6,7 @@ export type ActorId = 'player' | 'boss'
 export type Phase =
   | 'idle'
   | 'reloading'
+  | 'preparing'
   | 'dealing'
   | 'playerTurn'
   | 'bossTurn'
@@ -279,6 +280,8 @@ export type GameEventListener = (event: GameEvent, snapshot: GameSnapshot) => vo
 export type RandomSource = () => number
 
 export interface GameEngineOptions {
+  /** Before the first card is issued and after the last card lands. */
+  readonly dealPresentation?: (stage: 'before' | 'after', levelIndex: number, round: number) => Promise<void>
   /** The table resolves this after the visible effects of a confirmed card finish. */
   readonly bossTrumpPresentation?: () => Promise<void>
   readonly trial?: boolean
@@ -583,7 +586,8 @@ export class GameEngine {
   /** 场景演出闸门：枪放平、镜头回位后才允许重新发牌；测试/无场景时为 null */
   private presentationGate: (() => Promise<void>) | null = null
   private itemPresentationGate: (() => Promise<void>) | null = null
-  /** 满点补给的单方托盘特写闸门；平局/重装由场景按事件自行排队，不阻塞引擎 */
+  private readonly dealPresentation: GameEngineOptions['dealPresentation']
+  /** 满点和平局直接等待托盘，重装补给由发牌前的场景确认统一等待。 */
   private grantPresentationGate: ((grant: ItemGrant) => Promise<void>) | null = null
   private itemPresentationPending = false
   private itemPresentationFinished = false
@@ -612,6 +616,7 @@ export class GameEngine {
   private logLines: string[] = []
 
   constructor(options: GameEngineOptions = {}) {
+    this.dealPresentation = options.dealPresentation
     this.bossTrumpPresentation = options.bossTrumpPresentation
     this.trial = options.trial === true
     this.rng = options.rng ?? Math.random
@@ -982,7 +987,7 @@ export class GameEngine {
     if (!this.alive(token)) return
     this.round += 1
     this.runRounds += 1
-    this.phase = 'dealing'
+    this.phase = 'preparing'
     this.clearReveals()
     this.pendingShot = 'player'
     this.roundTarget = 21
@@ -1012,6 +1017,15 @@ export class GameEngine {
     this.boss.standing = false
     this.boss.stayed = false
     this.ensureCylinder()
+    // A new reload can be queued here, after the previous round's recovery.
+    if (this.dealPresentation) {
+      this.publish()
+      await this.dealPresentation('before', this.levelIndex, this.round)
+      if (!this.alive(token)) return
+      await this.waitUntilResumed()
+      if (!this.alive(token)) return
+    }
+    this.phase = 'dealing'
     // 所有层每个回合都重新洗牌，Boss 只能根据本回合剩余牌靴算牌
     this.deck = shuffle(createDeck(), this.rng)
     if (this.trial) {
@@ -1043,6 +1057,12 @@ export class GameEngine {
     this.boss.hand = withHoleCard(this.boss.hand, !this.holeRevealed)
 
     this.publish()
+    if (this.dealPresentation) {
+      await this.dealPresentation('after', this.levelIndex, this.round)
+      if (!this.alive(token)) return
+      await this.waitUntilResumed()
+      if (!this.alive(token)) return
+    }
 
     this.phase = 'playerTurn'
     this.dispatch({ type: 'turn', actor: 'player' })
