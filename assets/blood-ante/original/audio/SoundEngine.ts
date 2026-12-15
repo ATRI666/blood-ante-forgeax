@@ -596,6 +596,23 @@ export class SoundEngine {
     }
   }
 
+  async preloadTableMusic(bytes: ArrayBuffer): Promise<boolean> {
+    const ctx = this.ensureContext()
+    try {
+      // Keep a 150 s stereo buffer under 39 MB on touch devices. Decode
+      // asynchronously, without allocating a second copy at device rate.
+      const compact = window.matchMedia?.('(pointer: coarse)').matches && ctx.sampleRate > 32000
+      const decoder = compact && typeof OfflineAudioContext !== 'undefined'
+        ? new OfflineAudioContext(2, 1, 32000) : ctx
+      const clip = await decoder.decodeAudioData(bytes)
+      if (ctx !== this.ctx || !this.tableMusic) return false
+      this.tableMusic.load(clip)
+      return true
+    } catch {
+      return false
+    }
+  }
+
   async preloadEndingMusic(url: string): Promise<boolean> {
     const ctx = this.ensureContext()
     try {

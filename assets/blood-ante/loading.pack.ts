@@ -16,6 +16,7 @@ export const loading: Plugin = {
       desktop: ['assets/blood-ante/models/table_gothic.glb'],
       mobile: ['assets/blood-ante/models/table_mobile.glb'],
       corridor: ['assets/blood-ante/models/corridor-original-runtime.glb'],
+      tableMusic: ['assets/blood-ante/audio/mystery-go-brrrr.mp3'],
       ending: ['assets/blood-ante/audio/regret.mp3'],
     }});
     ctx.provide('devkitAppOptions', {

@@ -8,6 +8,7 @@ export const recordedCues = {
   'plate-drop': 'preloadPlateDrop',
   'rush-scare': 'preloadRushScare',
   'paper-pickup': 'preloadPaperPickup',
+  'mystery-go-brrrr': 'preloadTableMusic',
   'regret': 'preloadEndingMusic',
   'rat-crossing': 'preloadRatCrossing',
 } as const;
@@ -25,15 +26,17 @@ const response = 'blood-ante:recorded-audio';
 
 type ReadClip = (cue: RecordedCue) => Promise<RecordedClip>;
 
-type Group = 'effects' | 'ending';
+type Group = 'effects' | 'ending' | 'table';
+const groupOf = (cue: RecordedCue): Group =>
+  cue === 'regret' ? 'ending' : cue === 'mystery-go-brrrr' ? 'table' : 'effects';
 const cues = Object.keys(recordedCues) as RecordedCue[];
 
 export function serveRecordedAudio(port: MessagePort, read: ReadClip) {
   let active = true;
   const receive = async ({ data }: MessageEvent) => {
-    if (data?.kind !== request || (data.group !== 'effects' && data.group !== 'ending')) return;
+    if (data?.kind !== request || (data.group !== 'effects' && data.group !== 'ending' && data.group !== 'table')) return;
     const {group,id} = data;
-    const selected = cues.filter(cue => (cue === 'regret') === (group === 'ending'));
+    const selected = cues.filter(cue => groupOf(cue) === group);
     try {
       const clips = await Promise.all(selected.map(read));
       // read() gives us private copies. Transfer them once and release the
@@ -80,6 +83,8 @@ export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
       port.postMessage({kind:request, group, id});
     }).then(async clips => {
       const failed = await Promise.all(clips.map(async ({ cue, mime, bytes }) => {
+        // Decode the large table track directly from its transferred buffer.
+        if (cue === 'mystery-go-brrrr') return (await sound.preloadTableMusic(bytes)) ? null : cue;
         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
         try {
           return (await sound[recordedCues[cue]](url)) ? null : cue;
@@ -97,6 +102,7 @@ export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
   };
   return {
     prepare: () => prepareGroup('effects'),
+    prepareTable: () => prepareGroup('table'),
     prepareEnding: () => prepareGroup('ending'),
     dispose: () => controller.abort(),
   };

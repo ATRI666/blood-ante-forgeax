@@ -49,7 +49,7 @@ export const frontend: Plugin = {
       const backend = host.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
         void recordings.prepareEnding().catch(() => {});
-        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
+        removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start', recordings.prepareTable);
         if (audio.isReady) audio.startAmbient();
         if (action.type !== 'start') {
           // 续档：直接进对应层，不重播入场

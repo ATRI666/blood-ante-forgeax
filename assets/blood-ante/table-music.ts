@@ -1,8 +1,13 @@
-import type { GameSnapshot } from './original/game/GameEngine.ts';
+import { musicReturnMs } from './player-recovery.ts';
+import type { GameEvent, GameSnapshot } from './original/game/GameEngine.ts';
 
 type State = Pick<GameSnapshot, 'started' | 'trial' | 'phase'> & { player: { hp: number } };
 type Track = { source: AudioBufferSourceNode; level: GainNode; mix: GainNode };
-const normal = .7;
+// The table track measures -11.2 LUFS before gain. Match the old table
+// level (~-30 LUFS) so dialogue and item effects stay in front.
+const normal = .11;
+const recoverySeconds = 3.2;
+type Shot = Pick<Extract<GameEvent, {type:'shot'}>, 'target' | 'damage' | 'chamber'>;
 
 function hold(param: AudioParam, now: number) {
   const current = param.value;
@@ -25,6 +30,11 @@ export class TableMusic {
   private clip?: AudioBuffer;
   private mix = normal;
   private wanted = false;
+  private waitingForVision = false;
+  private returnAt = 0;
+
+  get needsClip() { return this.wanted && !this.clip; }
+
   private endingClip?: AudioBuffer;
   private ending?: { source: AudioBufferSourceNode; level: GainNode };
   private endingWanted = false;
@@ -43,8 +53,7 @@ export class TableMusic {
     source.loop = true;
     source.connect(level).connect(this.output);
     const gain = level.gain;
-    // Regret is about 6 dB louder than the table loop.
-    const peak = normal / 2;
+    const peak = .35;
     fadeIn(gain, now, 3, peak);
     this.ending = { source, level };
     source.onended = () => {
@@ -89,7 +98,12 @@ export class TableMusic {
     };
     this.track = { source, level, mix };
     const now = this.ctx.currentTime;
-    fadeIn(level.gain, now, 3);
+    // A slow decode must not leak the beat into an ongoing blackout.
+    if (this.waitingForVision) level.gain.setValueAtTime(0, now);
+    else if (this.returnAt > now) {
+      level.gain.setValueAtTime(0, now);
+      fadeIn(level.gain, this.returnAt, recoverySeconds);
+    } else fadeIn(level.gain, now, 3);
     source.start(now);
   }
 
@@ -114,13 +128,23 @@ export class TableMusic {
     this.start();
   }
 
-  hit() {
+  hit(shot: Shot, reducedMotion: boolean) {
+    if (!this.wanted || shot.target !== 'player' || shot.chamber !== 'live' || shot.damage <= 0) return;
+    const now = this.ctx.currentTime;
+    // Reduced motion skips the recovery sequence entirely.
+    this.waitingForVision = !reducedMotion;
+    this.returnAt = reducedMotion ? now + musicReturnMs / 1000 : 0;
     if (!this.track) return;
     const gain = this.track.level.gain;
-    const now = this.ctx.currentTime;
     hold(gain, now);
-    gain.linearRampToValueAtTime(0, now + .01);
-    fadeIn(gain, now + .8, 3.2);
+    gain.linearRampToValueAtTime(0, now + .004);
+    if (reducedMotion) fadeIn(gain, this.returnAt, recoverySeconds);
+  }
+
+  recover(elapsedMs: number) {
+    if (!this.waitingForVision || elapsedMs < musicReturnMs) return;
+    this.waitingForVision = false;
+    if (this.track) fadeIn(this.track.level.gain, this.ctx.currentTime, recoverySeconds);
   }
 
   stop(duration = .01) {
@@ -130,6 +154,8 @@ export class TableMusic {
 
   private stopTable(duration: number) {
     this.wanted = false;
+    this.waitingForVision = false;
+    this.returnAt = 0;
     if (!this.track) return;
     const { level, source } = this.track;
     const now = this.ctx.currentTime;

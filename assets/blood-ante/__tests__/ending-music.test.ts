@@ -57,7 +57,7 @@ it('handles late decode and never plays in trial or after exit', () => {
   expect(late.sources[0].loop).toBe(true);
 });
 
-it('routes the ending cue without enabling table music', () => {
+it('routes the ending cue independently of the table loop', () => {
   expect(recordedCues.regret).toBe('preloadEndingMusic');
   expect(recordedCues).not.toHaveProperty('roulette-loop');
 });

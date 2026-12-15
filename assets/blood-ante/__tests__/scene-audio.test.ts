@@ -120,9 +120,10 @@ it('从菜单出发才叠加环境声，选门阶段响应后台切换，入桌�
   expect(sound.resume).toHaveBeenCalledOnce();
 });
 
-it('牌局不预载循环音乐，仍保留走廊和牌桌音效', () => {
+it('牌局音乐独立注册，仍保留走廊和牌桌音效', () => {
   expect(Object.keys(recordedCues).sort()).toEqual(Object.keys(scenes.audio).sort());
   expect(recordedCues).not.toHaveProperty('roulette-loop');
+  expect(recordedCues['mystery-go-brrrr']).toBe('preloadTableMusic');
   expect(recordedCues).toMatchObject({ 'intro-door':'preloadIntroDoor', 'card-place-1':'preloadCardDeal' });
 });
 

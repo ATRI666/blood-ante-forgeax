@@ -44,6 +44,7 @@ export function attachTableControls(
   prepareAudio: () => Promise<void>,
   host: TableControlHost = {},
   introPending = false,
+  prepareTableMusic?: () => Promise<void>,
 ) {
   const doc = root.ownerDocument;
   const style=doc.createElement('style');
@@ -904,6 +905,7 @@ export function attachTableControls(
           placeEnemy();
           return;
         case 'recovery':
+          audio.tableMusic?.recover(data.elapsedMs);
           if (!motion?.matches) vision.seek(data.elapsedMs);
           break;
         case 'targetPickReady':
@@ -984,6 +986,7 @@ export function attachTableControls(
       case 'supplyOffer': break;
       case 'bossSupply': break;
       case 'shot':
+        audio.tableMusic?.hit(event, !!motion?.matches);
         if(event.chamber==='live'){
           flash.style.background=event.target==='player' && !motion?.matches
             ?'radial-gradient(circle 30vmin at 24% 20%,#680000ee,transparent 72%),radial-gradient(circle 24vmin at 76% 68%,#4e0000dd,transparent 76%),radial-gradient(ellipse,transparent 35%,#470000e0)'
@@ -1111,10 +1114,17 @@ export function attachTableControls(
   };
 
   const updateAudio = tableAudio(audio, () => send({ type: 'pause' }));
+  let requestedMusic = false;
   const syncAudio = () => {
     const cinematic = directorActive || film.active;
     updateAudio(latest, doc.hidden, cinematic || trial.active || openingBook);
-    audio.tableMusic?.sync(latest, trial.active, cinematic, narrativeActive, openingBook);
+    const music = audio.tableMusic;
+    music?.sync(latest, trial.active, cinematic, narrativeActive, openingBook);
+    if (music?.needsClip && prepareTableMusic && !requestedMusic && !doc.hidden && !latest?.paused) {
+      requestedMusic = true;
+      // The first deal, trial and scene transitions never await the download.
+      void prepareTableMusic().catch(() => { requestedMusic = false; });
+    }
   };
   const onResize = () => syncLayout();
   coarse?.addEventListener('change', onResize);
