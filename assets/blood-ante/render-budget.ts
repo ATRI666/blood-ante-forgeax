@@ -48,7 +48,6 @@ export function installBudget(doc: Document, port: MessagePort, mobile: boolean,
   }
   const change = (event: Event) => {
     budget.select((event as CustomEvent<string>).detail);
-    limit(budget.limit());
     apply();
   };
   const measure = ({ data }: MessageEvent) => {
@@ -56,7 +55,8 @@ export function installBudget(doc: Document, port: MessagePort, mobile: boolean,
       || doc.documentElement.hasAttribute('data-ba-platform-paused')) return;
     if (budget.sample(data.fps, data.corridorActive)) apply();
   };
-  limit(budget.limit());
+  // Quality controls buffer dimensions only. Leave pacing to the host display.
+  limit(null);
   apply();
   doc.addEventListener(qualityChange, change);
   port.addEventListener('message', measure);
