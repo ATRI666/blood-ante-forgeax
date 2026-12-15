@@ -1,4 +1,6 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
+import {ChildOf,Transform} from '@forgeax/engine/scene';
+import {CARD_T,cardSlot,TABLE_TOP} from '../table-cards.ts';
 import type {EntityHandle} from '@forgeax/engine/ecs';
 import {fixture} from './item-action-fixture.ts';
 import {GameEngine,ITEM_IDS,type GameEvent} from '../original/game/GameEngine.ts';
@@ -12,6 +14,37 @@ beforeEach(()=>{
 afterEach(()=>vi.unstubAllGlobals());
 
 for(const actor of ['player','boss'] as const) {
+  for(const stolen of [false,true]){
+    it(actor+(stolen?' 偷取':' 使用')+'借据时，整张纸盖住牌面，结束或取消时移除',()=>{
+      for(const cancel of [false,true]){
+        const {actions,world,nodes}=fixture();
+        const model=1 as EntityHandle, victim=9 as EntityHandle;
+        const sign=actor==='player'?1:-1;
+        actions.start(actor,stolen?'gloves':'iou',model,[.78,1,sign*.92],1,2,null,
+          {debt:'gain',next:stolen?{item:'iou',model:victim,from:[.78,1,-sign*.92]}:undefined});
+        if(stolen) actions.update(ITEM_ACTION_SPECS.gloves.timings.end);
+        expect(actions.presentation?.item).toBe('iou');
+        // The paper mesh is parented to the animated sheet with the ink strokes.
+        const reparent=[...world.set.mock.calls].reverse().find(([id,c])=>c===ChildOf && id!==model && id!==victim);
+        const sheet=reparent![2].parent;
+        const top=cardSlot(actor,0,3).pos[1]+CARD_T/2;
+        let time=0;
+        for(const t of [.2,.7,1.3,2.1,2.8,3.54]){
+          actions.update(t-time);
+          time=t;
+          const frame=[...world.set.mock.calls].reverse().find(([id,c])=>id===sheet && c===Transform);
+          const pos=frame![2].pos as number[];
+          expect(TABLE_TOP+pos[1]!).toBeGreaterThan(top+.002);
+          expect(nodes.has(sheet as number)).toBe(true);
+          if(cancel && t===2.1) break;
+        }
+        if(cancel) actions.cancel();
+        else actions.update(ITEM_ACTION_SPECS.iou.timings.end-time+.001);
+        expect(nodes.size).toBe(0);
+        expect(actions.busy).toBe(false);
+      }
+    });
+  }
   for(const item of ITEM_IDS){
     it(actor+' uses '+item+' and releases its presentation once',()=>{
       const {actions,host,assets,nodes}=fixture();

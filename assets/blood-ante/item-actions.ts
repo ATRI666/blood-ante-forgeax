@@ -360,7 +360,7 @@ export function tableItemActions(
       }));
       const stroke = (make: () => ReturnType<typeof ITEM_PART_GEOMETRY.signatureStrokeLong>, pos: Vector, roll: number) => kit.spawn(signature,
         kit.mesh(make().unwrap()), ink,
-        { pos, quat: euler(0, 0, roll) });
+        { pos, quat: euler(-Math.PI / 2, 0, roll) });
       stroke(ITEM_PART_GEOMETRY.signatureStrokeLong, [0.025, 0, 0], 0);
       stroke(ITEM_PART_GEOMETRY.signatureStrokeMid, [0.018, 0, 0.012], -0.18);
       stroke(ITEM_PART_GEOMETRY.signatureStrokeShort, [0.01, 0, 0.023], 0.22);
@@ -535,7 +535,7 @@ export function tableItemActions(
       const signature = parts.get('signature');
       if (!sheet || !pen || !stampTool || !signature) return;
       const sheetPos=mix(action.from,target,take);
-      sheetPos[1]+=.17*Math.sin(Math.PI*take)+.005;
+      sheetPos[1]=Math.max(sheetPos[1],target[1])+.17*Math.sin(Math.PI*take);
       sheetPos[2]-=span(t,2.47,2.94)*.09;
       const wave=parts.get('sealWave')!;
       const pulse=span(t,2.1,2.82);
@@ -692,7 +692,7 @@ export function tableItemActions(
       setScale(model, spec.propScale);
       const from=localPoint(actor,fromWorld);
       const target:Vector=item==='handcuffs' && actor==='boss' ? [.16,.16,-.17]
-        :item==='iou' && actor==='boss' ? [0,.017,.06] : spec.target;
+        :item==='iou' && actor==='boss' ? [0,spec.target[1],.06] : spec.target;
       const action: Action = {
         item, actor, root, tool:model, from, target, outcome, reading, kit:propKit(world,assets),
         time: 0, contact: false, committed: false, round, level,

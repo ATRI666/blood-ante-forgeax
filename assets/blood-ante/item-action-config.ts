@@ -1,3 +1,4 @@
+import { CARD_FACE_Y, TABLE_TOP } from './table-cards.ts';
 import { sawTiming } from './saw-motion.ts';
 import { magnifierTiming } from './magnifier-motion.ts';
 import type { ActionVisualId } from './original/game/GameEngine.ts'
@@ -125,7 +126,8 @@ export const ITEM_ACTION_SPECS: Readonly<Record<ActionVisualId, ItemActionSpec>>
     { start: 0.7, contact: 1.55, commit: 2.1, end: 3.6, release: 2.92 },
     {
       hero: 'paper',
-      target: [-0.1, 0.006, -0.3],
+      // 动作根在桌面。借据落在手牌之上，留出深度间隙。
+      target: [-0.1, CARD_FACE_Y - TABLE_TOP + 0.006, -0.3],
       support: { offset: [-0.2, 0.04, 0.06], from: 'paper' },
       rightRotation: [0, -0.15, -0.35],
       remnant: 'round',

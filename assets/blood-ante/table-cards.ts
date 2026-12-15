@@ -38,6 +38,8 @@ export const cardModels = [
  */
 export const TABLE_TOP = 0.98;
 export const CARD_T = 0.012;
+const CARD_REST_Y = TABLE_TOP + CARD_T / 2 + 0.006;
+export const CARD_FACE_Y = CARD_REST_Y + CARD_T / 2;
 export const CARD_GAP = 0.0015;
 export const DECK_POS: Vector = [2.55, TABLE_TOP + 0.06, 0.16];
 export const MAX_VISIBLE_CARDS = 8;
@@ -68,7 +70,7 @@ export function cardSlot(actor: ActorId, index: number, count: number) {
   const offset = (index - (count - 1) / 2) * 0.335;
   const handShift = Math.max(0, ((count - 1) * 0.335) / 2 + 0.15 - 0.45);
   return {
-    pos: [offset - handShift, TABLE_TOP + CARD_T / 2 + 0.006, actor === 'player' ? 0.9 : -0.98] as const,
+    pos: [offset - handShift, CARD_REST_Y, actor === 'player' ? 0.9 : -0.98] as const,
     angle: offset * -0.14 + (actor === 'boss' ? Math.PI : 0),
   };
 }
