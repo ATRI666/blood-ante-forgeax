@@ -6,9 +6,11 @@
   },
   "shotgun": "01a25f9a-85f7-747d-9684-0f2074975019",
   "room": "01a260b7-4184-730d-9fc5-063af00c086d",
+  "mobileRoom": "01a27947-5234-7008-b6b1-923290d034e0",
   "mobileTable": "cf8b65f7-d639-43ad-a074-99e44e16f072",
   "table": "01a260b7-598d-7c6f-ab7b-057fcfb82b8a",
   "corridor": "01a262ac-de0f-773b-a3e8-37b9a79c3201",
+  "mobileCorridor": "01a27948-b7fe-7ff3-9361-3ae658993311",
   "audio": {
     "intro-door": "01a260c8-4978-7708-aa52-7616e697c04b",
     "card-place-1": "01a260c8-0a3a-7cdf-8cf0-223bf8a80fad",
@@ -28,7 +30,7 @@
     "handcuffs": "01a267e0-1f97-7b4f-9b0e-69c100e71e7f",
     "aegis": "01a267e9-65b2-79bb-b575-5f985d5a9573",
     "hammer": "01a267e9-830f-7c05-8592-53e048dce735",
-    "iou": "01a267e1-aa59-77eb-99e2-7ed843818c18",
+    "iou": "01a267e1-aa59-77eb-99e2-7ed9e9b741cf",
     "gloves": "01a267e1-c90a-7003-aea9-d4650afa5833"
   },
   "boss": [

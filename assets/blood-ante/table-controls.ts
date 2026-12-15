@@ -95,7 +95,7 @@ export function attachTableControls(
       audio.setLensFocus(visible);
     }
     lensShade.style.opacity=String(shade);
-    lensBlur.style.backdropFilter=focus<1 ? 'blur('+((1-focus)*10)+'px)' : 'none';
+    lensBlur.style.backdropFilter=!touchMode && focus<1 ? 'blur('+((1-focus)*10)+'px)' : 'none';
     if (!focused && focus===1 && !doc.hidden) audio.playLensFocus();
     focused = focus===1;
   };
@@ -168,7 +168,8 @@ export function attachTableControls(
   const nVignette = doc.createElement('div');
   nVignette.style.cssText = 'position:absolute;inset:0;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse 78% 70% at 50% 50%, rgba(0,0,0,0) 38%, rgba(0,0,0,.55) 72%, rgba(0,0,0,.9) 100%)';
   const nFocus = doc.createElement('div');
-  nFocus.style.cssText = 'position:absolute;inset:0;backdrop-filter:blur(0px);-webkit-backdrop-filter:blur(0px);transition:backdrop-filter 1.6s ease-out,-webkit-backdrop-filter 1.6s ease-out';
+  nFocus.hidden = true;
+  nFocus.style.cssText = 'position:absolute;inset:0;transition:backdrop-filter 1.6s ease-out,-webkit-backdrop-filter 1.6s ease-out';
   const nBarTop = doc.createElement('div');
   const nBarBottom = doc.createElement('div');
   nBarTop.style.cssText = 'position:absolute;inset-inline:0;top:0;background:#000;height:0;transition:height .7s';
@@ -522,9 +523,10 @@ export function attachTableControls(
       lastNVignette = vigOp;
       nVignette.style.opacity = String(vigOp);
     }
-    const effFocus = visual.active && visual.focus > 0 ? visual.focus : 0;
+    const effFocus = !touchMode && visual.active && visual.focus > 0 ? visual.focus : 0;
     if (effFocus !== lastNFocus) {
       lastNFocus = effFocus;
+      nFocus.hidden = effFocus <= 0;
       const blur = effFocus > 0 ? `blur(${effFocus}px)` : 'none';
       nFocus.style.backdropFilter = blur;
       nFocus.style.setProperty('-webkit-backdrop-filter', blur);

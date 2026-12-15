@@ -37,15 +37,26 @@ export function playerVision(root: HTMLElement) {
     layer('blackout', 'background:black;opacity:0', [
       { opacity: 1 }, { offset: .58, opacity: 1, easing: 'ease-out' }, { opacity: 0 },
     ], blackoutMs, flashMs);
-    const dazed = 'blur(22px) saturate(.35) brightness(.5)';
-    layer('dazed', '', [
-      { backdropFilter: dazed }, { offset: .58, backdropFilter: dazed, easing: 'ease-out' },
-      { backdropFilter: 'blur(0.01px) saturate(1) brightness(1)' },
-    ], blackoutMs, flashMs);
-    layer('wake', '', [
-      { backdropFilter: 'blur(16px)' }, { offset: .55, backdropFilter: 'blur(16px)', easing: 'ease-in-out' },
-      { backdropFilter: 'blur(0.01px)' },
-    ], wakeMs, flashMs);
+    const coarse = root.ownerDocument.defaultView?.matchMedia?.('(pointer: coarse)').matches ?? false;
+    if (coarse) {
+      // 移动端禁用双层全屏高斯模糊回读，改用零回读暗红晕眩遮罩保持 60fps。
+      layer('dazed', 'background:radial-gradient(ellipse at center,rgba(18,8,8,.35) 18%,rgba(6,2,2,.88) 100%);opacity:0', [
+        { opacity: 1 }, { offset: .58, opacity: .9, easing: 'ease-out' }, { opacity: 0 },
+      ], blackoutMs, flashMs);
+      layer('wake', 'background:radial-gradient(ellipse at center,rgba(12,10,9,.22) 25%,rgba(4,3,3,.72) 100%);opacity:0', [
+        { opacity: .88 }, { offset: .55, opacity: .6, easing: 'ease-in-out' }, { opacity: 0 },
+      ], wakeMs, flashMs);
+    } else {
+      const dazed = 'blur(22px) saturate(.35) brightness(.5)';
+      layer('dazed', '', [
+        { backdropFilter: dazed }, { offset: .58, backdropFilter: dazed, easing: 'ease-out' },
+        { backdropFilter: 'blur(0.01px) saturate(1) brightness(1)' },
+      ], blackoutMs, flashMs);
+      layer('wake', '', [
+        { backdropFilter: 'blur(16px)' }, { offset: .55, backdropFilter: 'blur(16px)', easing: 'ease-in-out' },
+        { backdropFilter: 'blur(0.01px)' },
+      ], wakeMs, flashMs);
+    }
   }
   function clear() {
     for (const track of tracks) track.cancel();

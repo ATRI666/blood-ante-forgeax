@@ -4,52 +4,16 @@
     "diagnostics": {
       "matrixTrsCoexistNodes": [],
       "nodeNames": [
-        "Barrel",
-        "BarrelBandA",
-        "BarrelBandB",
-        "ButtPlate",
-        "EjectionPort",
-        "Emblem1",
-        "Emblem-1",
-        "FrontBeadBase",
-        "FrontBeadEmber",
-        "GuardPlate",
-        "MagCap",
-        "MagTube",
-        "MuzzleBore",
-        "MuzzleCollar",
-        "MuzzlePoint",
         "PumpSlide",
-        "RearSight",
         "Receiver",
-        "ReceiverTop",
-        "Rib",
-        "RibPost0",
-        "RibPost1",
-        "RibPost2",
-        "RibPost3",
-        "Rivet1_0",
-        "Rivet1_1",
-        "Rivet1_2",
-        "Rivet-1_0",
-        "Rivet-1_1",
-        "Rivet-1_2",
-        "Safety",
-        "ShellBody0",
-        "ShellBody1",
-        "ShellBody2",
-        "ShellHead0",
-        "ShellHead1",
-        "ShellHead2",
-        "ShellRim0",
-        "ShellRim1",
-        "ShellRim2",
         "ShellStrap",
-        "SidePlate",
-        "SidePlate.001",
-        "Stock",
-        "Trigger",
-        "TriggerGuard"
+        "Shotgun_GunBarrelSteel",
+        "Shotgun_GunBore",
+        "Shotgun_GunBrass",
+        "Shotgun_GunDarkSteel",
+        "Shotgun_GunEmber",
+        "Shotgun_GunShellRed",
+        "Stock"
       ],
       "unsupportedExtensions": []
     }
@@ -97,7 +61,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.001"
+      "sourceKey": "mesh:ShotgunMesh_0"
     },
     {
       "payloadSchema": {
@@ -137,7 +101,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.002"
+      "sourceKey": "mesh:ShotgunMesh_1"
     },
     {
       "payloadSchema": {
@@ -177,7 +141,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.003"
+      "sourceKey": "mesh:ShotgunMesh_2"
     },
     {
       "payloadSchema": {
@@ -217,7 +181,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.019"
+      "sourceKey": "mesh:ShotgunMesh_3"
     },
     {
       "payloadSchema": {
@@ -257,7 +221,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.002"
+      "sourceKey": "mesh:ShotgunMesh_4"
     },
     {
       "payloadSchema": {
@@ -297,7 +261,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.007"
+      "sourceKey": "mesh:ShotgunMesh_5"
     },
     {
       "payloadSchema": {
@@ -337,7 +301,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.005"
+      "sourceKey": "mesh:ShotgunMesh_6"
     },
     {
       "payloadSchema": {
@@ -377,7 +341,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.006"
+      "sourceKey": "mesh:ShotgunMesh_7"
     },
     {
       "payloadSchema": {
@@ -417,7 +381,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.007"
+      "sourceKey": "mesh:ShotgunMesh_8"
     },
     {
       "payloadSchema": {
@@ -457,1411 +421,11 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.018"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.007"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.006"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.005"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.004"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:PumpSlide"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.003"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.001"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.008"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.009"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.010"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.011"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.012"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.003"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.004"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.005"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.001"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:球体.002"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.008"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.011"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.014"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.009"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.012"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.015"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.010"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.013"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:柱体.016"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.020"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.004"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.006"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:StockMesh"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:立方体.013"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:环体"
+      "sourceKey": "mesh:ShotgunMesh_9"
     }
   ],
   "sourceOverrides": {
-    "mesh:PumpSlide": {
+    "mesh:ShotgunMesh_0": {
       "materialSlots": [
         {
           "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1bc5da9fc3",
@@ -1875,250 +439,7 @@
         }
       ]
     },
-    "mesh:StockMesh": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1bc5da9fc3",
-          "slotName": "GunWalnut",
-          "sourceKey": "material:GunWalnut"
-        }
-      ]
-    },
-    "mesh:柱体": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.001": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1642a9ffc3",
-          "slotName": "GunBarrelSteel",
-          "sourceKey": "material:GunBarrelSteel"
-        }
-      ]
-    },
-    "mesh:柱体.002": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:柱体.003": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:柱体.004": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:柱体.005": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f19f98b45d2",
-          "slotName": "GunBore",
-          "sourceKey": "material:GunBore"
-        }
-      ]
-    },
-    "mesh:柱体.006": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1642a9ffc3",
-          "slotName": "GunBarrelSteel",
-          "sourceKey": "material:GunBarrelSteel"
-        }
-      ]
-    },
-    "mesh:柱体.007": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:柱体.008": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
-          "slotName": "GunShellRed",
-          "sourceKey": "material:GunShellRed"
-        }
-      ]
-    },
-    "mesh:柱体.009": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.010": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.011": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
-          "slotName": "GunShellRed",
-          "sourceKey": "material:GunShellRed"
-        }
-      ]
-    },
-    "mesh:柱体.012": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.013": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.014": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
-          "slotName": "GunShellRed",
-          "sourceKey": "material:GunShellRed"
-        }
-      ]
-    },
-    "mesh:柱体.015": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:柱体.016": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:环体": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:球体": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.001": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.002": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.003": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.004": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.005": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.006": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:球体.007": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1a889facaa",
-          "slotName": "GunEmber",
-          "sourceKey": "material:GunEmber"
-        }
-      ]
-    },
-    "mesh:立方体": {
+    "mesh:ShotgunMesh_1": {
       "materialSlots": [
         {
           "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1de56b0149",
@@ -2127,16 +448,25 @@
         }
       ]
     },
-    "mesh:立方体.001": {
+    "mesh:ShotgunMesh_2": {
       "materialSlots": [
         {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
+          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1f5bd076cb",
+          "slotName": "GunLeather",
+          "sourceKey": "material:GunLeather"
         }
       ]
     },
-    "mesh:立方体.002": {
+    "mesh:ShotgunMesh_3": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1642a9ffc3",
+          "slotName": "GunBarrelSteel",
+          "sourceKey": "material:GunBarrelSteel"
+        }
+      ]
+    },
+    "mesh:ShotgunMesh_4": {
       "materialSlots": [
         {
           "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f19f98b45d2",
@@ -2145,7 +475,7 @@
         }
       ]
     },
-    "mesh:立方体.003": {
+    "mesh:ShotgunMesh_5": {
       "materialSlots": [
         {
           "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
@@ -2154,16 +484,16 @@
         }
       ]
     },
-    "mesh:立方体.004": {
+    "mesh:ShotgunMesh_6": {
       "materialSlots": [
         {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
+          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
+          "slotName": "GunDarkSteel",
+          "sourceKey": "material:GunDarkSteel"
         }
       ]
     },
-    "mesh:立方体.005": {
+    "mesh:ShotgunMesh_7": {
       "materialSlots": [
         {
           "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1a889facaa",
@@ -2172,102 +502,21 @@
         }
       ]
     },
-    "mesh:立方体.006": {
+    "mesh:ShotgunMesh_8": {
       "materialSlots": [
         {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
+          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
+          "slotName": "GunShellRed",
+          "sourceKey": "material:GunShellRed"
         }
       ]
     },
-    "mesh:立方体.007": {
+    "mesh:ShotgunMesh_9": {
       "materialSlots": [
         {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1a889facaa",
-          "slotName": "GunEmber",
-          "sourceKey": "material:GunEmber"
-        }
-      ]
-    },
-    "mesh:立方体.008": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.009": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.010": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.011": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.012": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.013": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:立方体.018": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-          "slotName": "GunDarkSteel",
-          "sourceKey": "material:GunDarkSteel"
-        }
-      ]
-    },
-    "mesh:立方体.019": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-          "slotName": "GunBrass",
-          "sourceKey": "material:GunBrass"
-        }
-      ]
-    },
-    "mesh:立方体.020": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1f5bd076cb",
-          "slotName": "GunLeather",
-          "sourceKey": "material:GunLeather"
+          "defaultMaterialGuid": "01a25f9a-85f7-747d-9684-0f1bc5da9fc3",
+          "slotName": "GunWalnut",
+          "sourceKey": "material:GunWalnut"
         }
       ]
     }
@@ -2276,387 +525,142 @@
     {
       "guid": "01a25f9a-85f6-7433-910f-d151187e72d0",
       "kind": "mesh",
-      "name": "柱体.001",
+      "name": "ShotgunMesh_0",
       "sourceIndex": 0,
-      "sourceKey": "mesh:柱体.001"
+      "sourceKey": "mesh:ShotgunMesh_0"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eea8a473a86",
       "kind": "mesh",
-      "name": "柱体.002",
+      "name": "ShotgunMesh_1",
       "sourceIndex": 1,
-      "sourceKey": "mesh:柱体.002"
+      "sourceKey": "mesh:ShotgunMesh_1"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eebfeaa8e80",
       "kind": "mesh",
-      "name": "柱体.003",
+      "name": "ShotgunMesh_2",
       "sourceIndex": 2,
-      "sourceKey": "mesh:柱体.003"
+      "sourceKey": "mesh:ShotgunMesh_2"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eecde253c71",
       "kind": "mesh",
-      "name": "立方体.019",
+      "name": "ShotgunMesh_3",
       "sourceIndex": 3,
-      "sourceKey": "mesh:立方体.019"
+      "sourceKey": "mesh:ShotgunMesh_3"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eed7e88116a",
       "kind": "mesh",
-      "name": "立方体.002",
+      "name": "ShotgunMesh_4",
       "sourceIndex": 4,
-      "sourceKey": "mesh:立方体.002"
+      "sourceKey": "mesh:ShotgunMesh_4"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eee76426530",
       "kind": "mesh",
-      "name": "立方体.007",
+      "name": "ShotgunMesh_5",
       "sourceIndex": 5,
-      "sourceKey": "mesh:立方体.007"
+      "sourceKey": "mesh:ShotgunMesh_5"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0eefcbe3bc2e",
       "kind": "mesh",
-      "name": "立方体.005",
+      "name": "ShotgunMesh_6",
       "sourceIndex": 6,
-      "sourceKey": "mesh:立方体.005"
+      "sourceKey": "mesh:ShotgunMesh_6"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0ef0069edce2",
       "kind": "mesh",
-      "name": "球体.006",
+      "name": "ShotgunMesh_7",
       "sourceIndex": 7,
-      "sourceKey": "mesh:球体.006"
+      "sourceKey": "mesh:ShotgunMesh_7"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0ef19b9fd554",
       "kind": "mesh",
-      "name": "球体.007",
+      "name": "ShotgunMesh_8",
       "sourceIndex": 8,
-      "sourceKey": "mesh:球体.007"
+      "sourceKey": "mesh:ShotgunMesh_8"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0ef25332b10c",
       "kind": "mesh",
-      "name": "立方体.018",
+      "name": "ShotgunMesh_9",
       "sourceIndex": 9,
-      "sourceKey": "mesh:立方体.018"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef367666aec",
-      "kind": "mesh",
-      "name": "柱体.007",
-      "sourceIndex": 10,
-      "sourceKey": "mesh:柱体.007"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef466e9f90e",
-      "kind": "mesh",
-      "name": "柱体.006",
-      "sourceIndex": 11,
-      "sourceKey": "mesh:柱体.006"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef53c1e7f06",
-      "kind": "mesh",
-      "name": "柱体.005",
-      "sourceIndex": 12,
-      "sourceKey": "mesh:柱体.005"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef683b80423",
-      "kind": "mesh",
-      "name": "柱体.004",
-      "sourceIndex": 13,
-      "sourceKey": "mesh:柱体.004"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef747716b76",
-      "kind": "mesh",
-      "name": "PumpSlide",
-      "sourceIndex": 14,
-      "sourceKey": "mesh:PumpSlide"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef85a38468e",
-      "kind": "mesh",
-      "name": "立方体.003",
-      "sourceIndex": 15,
-      "sourceKey": "mesh:立方体.003"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0ef948bc107f",
-      "kind": "mesh",
-      "name": "立方体",
-      "sourceIndex": 16,
-      "sourceKey": "mesh:立方体"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0efaf5a1391f",
-      "kind": "mesh",
-      "name": "立方体.001",
-      "sourceIndex": 17,
-      "sourceKey": "mesh:立方体.001"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0efb3851a025",
-      "kind": "mesh",
-      "name": "立方体.008",
-      "sourceIndex": 18,
-      "sourceKey": "mesh:立方体.008"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0efcade22f6a",
-      "kind": "mesh",
-      "name": "立方体.009",
-      "sourceIndex": 19,
-      "sourceKey": "mesh:立方体.009"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0efd4e414722",
-      "kind": "mesh",
-      "name": "立方体.010",
-      "sourceIndex": 20,
-      "sourceKey": "mesh:立方体.010"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0efe8ad25f17",
-      "kind": "mesh",
-      "name": "立方体.011",
-      "sourceIndex": 21,
-      "sourceKey": "mesh:立方体.011"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0effed1ff5de",
-      "kind": "mesh",
-      "name": "立方体.012",
-      "sourceIndex": 22,
-      "sourceKey": "mesh:立方体.012"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0091fedf13",
-      "kind": "mesh",
-      "name": "球体.003",
-      "sourceIndex": 23,
-      "sourceKey": "mesh:球体.003"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f01fd7a05dc",
-      "kind": "mesh",
-      "name": "球体.004",
-      "sourceIndex": 24,
-      "sourceKey": "mesh:球体.004"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f02080d359b",
-      "kind": "mesh",
-      "name": "球体.005",
-      "sourceIndex": 25,
-      "sourceKey": "mesh:球体.005"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f033c2d79d2",
-      "kind": "mesh",
-      "name": "球体",
-      "sourceIndex": 26,
-      "sourceKey": "mesh:球体"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0407e3f584",
-      "kind": "mesh",
-      "name": "球体.001",
-      "sourceIndex": 27,
-      "sourceKey": "mesh:球体.001"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f05a2174498",
-      "kind": "mesh",
-      "name": "球体.002",
-      "sourceIndex": 28,
-      "sourceKey": "mesh:球体.002"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f069557969b",
-      "kind": "mesh",
-      "name": "柱体",
-      "sourceIndex": 29,
-      "sourceKey": "mesh:柱体"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f07ecf32ba4",
-      "kind": "mesh",
-      "name": "柱体.008",
-      "sourceIndex": 30,
-      "sourceKey": "mesh:柱体.008"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f089bb10a0a",
-      "kind": "mesh",
-      "name": "柱体.011",
-      "sourceIndex": 31,
-      "sourceKey": "mesh:柱体.011"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f09084e9613",
-      "kind": "mesh",
-      "name": "柱体.014",
-      "sourceIndex": 32,
-      "sourceKey": "mesh:柱体.014"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0a40420b81",
-      "kind": "mesh",
-      "name": "柱体.009",
-      "sourceIndex": 33,
-      "sourceKey": "mesh:柱体.009"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0b05c78f68",
-      "kind": "mesh",
-      "name": "柱体.012",
-      "sourceIndex": 34,
-      "sourceKey": "mesh:柱体.012"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0c9311ca18",
-      "kind": "mesh",
-      "name": "柱体.015",
-      "sourceIndex": 35,
-      "sourceKey": "mesh:柱体.015"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0db215c38a",
-      "kind": "mesh",
-      "name": "柱体.010",
-      "sourceIndex": 36,
-      "sourceKey": "mesh:柱体.010"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0e79e458c2",
-      "kind": "mesh",
-      "name": "柱体.013",
-      "sourceIndex": 37,
-      "sourceKey": "mesh:柱体.013"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f0f6b0c900e",
-      "kind": "mesh",
-      "name": "柱体.016",
-      "sourceIndex": 38,
-      "sourceKey": "mesh:柱体.016"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f104e83bac3",
-      "kind": "mesh",
-      "name": "立方体.020",
-      "sourceIndex": 39,
-      "sourceKey": "mesh:立方体.020"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f110107aead",
-      "kind": "mesh",
-      "name": "立方体.004",
-      "sourceIndex": 40,
-      "sourceKey": "mesh:立方体.004"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f1219e44985",
-      "kind": "mesh",
-      "name": "立方体.006",
-      "sourceIndex": 41,
-      "sourceKey": "mesh:立方体.006"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f138cdb89f8",
-      "kind": "mesh",
-      "name": "StockMesh",
-      "sourceIndex": 42,
-      "sourceKey": "mesh:StockMesh"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f14f26d2267",
-      "kind": "mesh",
-      "name": "立方体.013",
-      "sourceIndex": 43,
-      "sourceKey": "mesh:立方体.013"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f156f61e070",
-      "kind": "mesh",
-      "name": "环体",
-      "sourceIndex": 44,
-      "sourceKey": "mesh:环体"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f1642a9ffc3",
-      "kind": "material",
-      "name": "GunBarrelSteel",
-      "sourceIndex": 0,
-      "sourceKey": "material:GunBarrelSteel"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f17009edee9",
-      "kind": "material",
-      "name": "GunDarkSteel",
-      "sourceIndex": 1,
-      "sourceKey": "material:GunDarkSteel"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f1887520b71",
-      "kind": "material",
-      "name": "GunBrass",
-      "sourceIndex": 2,
-      "sourceKey": "material:GunBrass"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f19f98b45d2",
-      "kind": "material",
-      "name": "GunBore",
-      "sourceIndex": 3,
-      "sourceKey": "material:GunBore"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f1a889facaa",
-      "kind": "material",
-      "name": "GunEmber",
-      "sourceIndex": 4,
-      "sourceKey": "material:GunEmber"
+      "sourceKey": "mesh:ShotgunMesh_9"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0f1bc5da9fc3",
       "kind": "material",
       "name": "GunWalnut",
-      "sourceIndex": 5,
+      "sourceIndex": 0,
       "sourceKey": "material:GunWalnut"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0f1c812cee5a",
       "kind": "material",
       "name": "GunWalnutDark",
-      "sourceIndex": 6,
+      "sourceIndex": 1,
       "sourceKey": "material:GunWalnutDark"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0f1de56b0149",
       "kind": "material",
       "name": "GunReceiverSteel",
-      "sourceIndex": 7,
+      "sourceIndex": 2,
       "sourceKey": "material:GunReceiverSteel"
-    },
-    {
-      "guid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
-      "kind": "material",
-      "name": "GunShellRed",
-      "sourceIndex": 8,
-      "sourceKey": "material:GunShellRed"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0f1f5bd076cb",
       "kind": "material",
       "name": "GunLeather",
-      "sourceIndex": 9,
+      "sourceIndex": 3,
       "sourceKey": "material:GunLeather"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f1642a9ffc3",
+      "kind": "material",
+      "name": "GunBarrelSteel",
+      "sourceIndex": 4,
+      "sourceKey": "material:GunBarrelSteel"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f19f98b45d2",
+      "kind": "material",
+      "name": "GunBore",
+      "sourceIndex": 5,
+      "sourceKey": "material:GunBore"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f1887520b71",
+      "kind": "material",
+      "name": "GunBrass",
+      "sourceIndex": 6,
+      "sourceKey": "material:GunBrass"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f17009edee9",
+      "kind": "material",
+      "name": "GunDarkSteel",
+      "sourceIndex": 7,
+      "sourceKey": "material:GunDarkSteel"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f1a889facaa",
+      "kind": "material",
+      "name": "GunEmber",
+      "sourceIndex": 8,
+      "sourceKey": "material:GunEmber"
+    },
+    {
+      "guid": "01a25f9a-85f7-747d-9684-0f1edd5ed257",
+      "kind": "material",
+      "name": "GunShellRed",
+      "sourceIndex": 9,
+      "sourceKey": "material:GunShellRed"
     },
     {
       "guid": "01a25f9a-85f7-747d-9684-0f2074975019",

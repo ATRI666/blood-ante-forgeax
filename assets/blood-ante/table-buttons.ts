@@ -1,6 +1,6 @@
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
-import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry } from './table-voxel.ts';
+import { createBoxGeometry, createCapsuleGeometry, createSphereGeometry, createCylinderGeometry, createPlaneGeometry, mergeMeshCopies } from './table-voxel.ts';
 import { box3, quat, ray } from '@forgeax/engine/math';
 import { Materials, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
 import { GlobalTransform, Transform } from '@forgeax/engine/scene';
@@ -92,7 +92,11 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
   const brass = metal(0x947047,0.65,0.52);
   const base = box(.64,.05,.44), rim = box(.59,.018,.39), body = box(.53,.028,.33);
   const strip = box(.12,.012,.014);
-  const screw = kit.mesh(createCylinderGeometry(.014,.014,.008,8).unwrap());
+  const screwPair = kit.mesh(mergeMeshCopies(
+    createCylinderGeometry(.014,.014,.008,8).unwrap(),
+    [[-.282,.026,.165],[.282,.026,.165]],
+    false,
+  ).unwrap());
   const plane = kit.mesh(createPlaneGeometry(.525,.325).unwrap());
   const textures = { hit: label(assets,'hit'), stand: label(assets,'stand') };
   const lights = [.02,1.4,2.6,3.2,.02,3.2].map(emissiveIntensity => kit.material(Materials.standard({
@@ -114,7 +118,7 @@ export function tableButtons(world: World, assets: AssetRegistry, parent: Entity
       kit.spawn(cap,body,iron,{});
       const face = kit.spawn(cap,plane,labels[0]!,{pos:[0,.015,0],quat:flatRotation(-Math.PI/2,0)});
       const lamp = kit.spawn(root,strip,lights[0]!,{pos:[0,.034,-.189]});
-      for (const x of [-.282,.282]) kit.spawn(root,screw,brass,{pos:[x,.026,.165]});
+      kit.spawn(root,screwPair,brass,{});
       return {root,actor,action,cap,face,lamp,labels,mode:0,y:.044,remaining:0};
     });
   });

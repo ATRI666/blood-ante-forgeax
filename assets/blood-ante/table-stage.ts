@@ -91,8 +91,8 @@ type MutableV = [number, number, number];
 type MutableQ = [number, number, number, number];
 
 const SQRT1_2 = Math.SQRT1_2;
-const LINK_COUNT = 34;
-const INV_LINK_COUNT = 1 / LINK_COUNT;
+const DESKTOP_LINK_COUNT = 34;
+const MOBILE_LINK_COUNT = 20;
 
 /** 兼容层 `setFromUnitVectors(suspensionUp, direction)`，from 固定为 +Y，原地写入 out 零分配。 */
 function alignUpInto(out: MutableQ, dx: number, dy: number, dz: number): void {
@@ -117,8 +117,10 @@ function twistY90Into(out: MutableQ, q: Q): void {
   out[3] = (w - y) * SQRT1_2;
 }
 
-export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle){
+export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle,mobile=false){
   const kit=propKit(world,assets);
+  const linkCount=mobile?MOBILE_LINK_COUNT:DESKTOP_LINK_COUNT;
+  const invLinkCount=1/linkCount;
   const texture=paintedTexture(assets,256,384,drawTallyList);
   const tally=kit.group(parent,{pos:[-1.55,2.45,-4.35],quat:flatRotation(0,.3)},true);
   const plane=kit.mesh(createPlaneGeometry(.5,.75).unwrap());
@@ -134,8 +136,8 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
   ]).unwrap());
   kit.spawn(tally,tallyFrame,metal,{});
   const suspension=kit.group(parent,{},true);
-  const ring=kit.mesh(createTorusGeometry(.036,.009,6,10).unwrap());
-  const chains=[-1,1].map(side=>({side,links:Array.from({length:LINK_COUNT},(_,i)=>
+  const ring=kit.mesh(createTorusGeometry(mobile?.042:.036,mobile?.011:.009,6,10).unwrap());
+  const chains=[-1,1].map(side=>({side,links:Array.from({length:linkCount},(_,i)=>
     kit.spawn(suspension,ring,metal,{quat:flatRotation(0,i%2*Math.PI/2)}))}));
   let lift=0,weight=0,sway=0,poseY=0,poseZ=0;
   let tallyVisible=false,suspensionVisible=false;
@@ -182,9 +184,9 @@ export function tableStage(world:World,assets:AssetRegistry,parent:EntityHandle)
           alignUpInto(quatEven,0,-1,0);
         }
         twistY90Into(quatOdd,quatEven);
-        const stepX=dx*INV_LINK_COUNT,stepY=dy*INV_LINK_COUNT,stepZ=dz*INV_LINK_COUNT;
+        const stepX=dx*invLinkCount,stepY=dy*invLinkCount,stepZ=dz*invLinkCount;
         let px=ax+stepX*.5,py=ay+stepY*.5,pz=az+stepZ*.5;
-        for(let i=0;i<LINK_COUNT;i+=1){
+        for(let i=0;i<linkCount;i+=1){
           posBuf[0]=px;posBuf[1]=py;posBuf[2]=pz;
           world.set(links[i]!,Transform,{
             pos:posBuf,

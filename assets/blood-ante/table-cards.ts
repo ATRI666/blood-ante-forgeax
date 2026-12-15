@@ -289,7 +289,9 @@ export function tableCards(world: World, parent: EntityHandle, spawnModel: CardS
         entry.pitch = lerp(flight.pitch,Math.PI,t);
         write(entry,lerp(1,.65,t));
       }
-      for (const entries of Object.values(cards)) {
+      const hands = [cards.player, cards.boss] as const;
+      for (let hi = 0; hi < 2; hi += 1) {
+        const entries = hands[hi]!;
         for (const entry of entries.values()) {
           const { move } = entry;
           if (entry.dealTime !== null) {

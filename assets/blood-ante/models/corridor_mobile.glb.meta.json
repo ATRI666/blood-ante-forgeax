@@ -1,0 +1,1586 @@
+{
+  "importSettings": {
+    "defaultSceneIndex": 0,
+    "diagnostics": {
+      "matrixTrsCoexistNodes": [],
+      "nodeNames": [
+        "Cold glass",
+        "CorrStatic_Material_0",
+        "CorrStatic_Material_2",
+        "CorrStatic_Material_3",
+        "Carved leaf -1",
+        "Escutcheon -1",
+        "DoorPivotL",
+        "Carved leaf 1",
+        "Escutcheon 1",
+        "DoorPivotR",
+        "Mesh_115",
+        "Mesh_116",
+        "DoorPlateRuntimeL",
+        "Opal",
+        "Opal.001",
+        "Mesh_125",
+        "Mesh_126",
+        "ResumePlateRuntime1",
+        "Mesh_127",
+        "Mesh_128",
+        "ResumePlateRuntime2",
+        "Mesh_129",
+        "Mesh_130",
+        "ResumePlateRuntime3",
+        "Barricade",
+        "Mesh_119",
+        "Mesh_120",
+        "DoorPlateRuntimeR",
+        "Seventeen links",
+        "RightDoorSealRuntime",
+        "RushRuntime",
+        "SilhouetteRuntime"
+      ],
+      "unsupportedExtensions": []
+    }
+  },
+  "importer": "gltf",
+  "kind": "external-asset-package",
+  "schemaVersion": 1,
+  "source": "corridor_mobile.glb",
+  "sourceOverrideDescriptors": [
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Ceiling_1"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:BackWall_0"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:ConduitUpR_3"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Debris_4"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:HandleL_14"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:FarWallMid_42"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:HandlePlate_15"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:FarWallOuterL_43"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_115"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_116"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:DoorVoidBack_39"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:LampCord_51"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_125"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_126"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_127"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_128"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_129"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_130"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Molding012_34"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_119"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Mesh_120"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:FarWallSeg_45"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:RushRuntime_118"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:SilhouetteRuntime_117"
+    }
+  ],
+  "sourceOverrides": {
+    "mesh:BackWall_0": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad62670c94c",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:Ceiling_1": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad5c7f612ad",
+          "slotName": "Material_1",
+          "sourceKey": "material:Material_1"
+        }
+      ]
+    },
+    "mesh:ConduitUpR_3": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad724a380b7",
+          "slotName": "Material_2",
+          "sourceKey": "material:Material_2"
+        }
+      ]
+    },
+    "mesh:Debris_4": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad821ceb42d",
+          "slotName": "Material_3",
+          "sourceKey": "material:Material_3"
+        }
+      ]
+    },
+    "mesh:DoorVoidBack_39": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3adb69d1d828",
+          "slotName": "MAT_Black.001_6",
+          "sourceKey": "material:MAT_Black.001_6"
+        }
+      ]
+    },
+    "mesh:FarWallMid_42": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad62670c94c",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:FarWallOuterL_43": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad62670c94c",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:FarWallSeg_45": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad62670c94c",
+          "slotName": "Material_0",
+          "sourceKey": "material:Material_0"
+        }
+      ]
+    },
+    "mesh:HandleL_14": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad724a380b7",
+          "slotName": "Material_2",
+          "sourceKey": "material:Material_2"
+        }
+      ]
+    },
+    "mesh:HandlePlate_15": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad724a380b7",
+          "slotName": "Material_2",
+          "sourceKey": "material:Material_2"
+        }
+      ]
+    },
+    "mesh:LampCord_51": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3adb69d1d828",
+          "slotName": "MAT_Black.001_6",
+          "sourceKey": "material:MAT_Black.001_6"
+        }
+      ]
+    },
+    "mesh:Mesh_115": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad99b9ae56f",
+          "slotName": "Material_31",
+          "sourceKey": "material:Material_31"
+        }
+      ]
+    },
+    "mesh:Mesh_116": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ada8405e85e",
+          "slotName": "Material_32",
+          "sourceKey": "material:Material_32"
+        }
+      ]
+    },
+    "mesh:Mesh_119": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae27249d3c8",
+          "slotName": "Material_35",
+          "sourceKey": "material:Material_35"
+        }
+      ]
+    },
+    "mesh:Mesh_120": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae34a1d7a13",
+          "slotName": "Material_36",
+          "sourceKey": "material:Material_36"
+        }
+      ]
+    },
+    "mesh:Mesh_125": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3adc734373ab",
+          "slotName": "Material_39",
+          "sourceKey": "material:Material_39"
+        }
+      ]
+    },
+    "mesh:Mesh_126": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3added7edf5b",
+          "slotName": "Material_40",
+          "sourceKey": "material:Material_40"
+        }
+      ]
+    },
+    "mesh:Mesh_127": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ade5585a9c9",
+          "slotName": "Material_41",
+          "sourceKey": "material:Material_41"
+        }
+      ]
+    },
+    "mesh:Mesh_128": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3adfda32d396",
+          "slotName": "Material_42",
+          "sourceKey": "material:Material_42"
+        }
+      ]
+    },
+    "mesh:Mesh_129": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae08c1419ba",
+          "slotName": "Material_43",
+          "sourceKey": "material:Material_43"
+        }
+      ]
+    },
+    "mesh:Mesh_130": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae12d4b3a1b",
+          "slotName": "Material_44",
+          "sourceKey": "material:Material_44"
+        }
+      ]
+    },
+    "mesh:Molding012_34": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ad724a380b7",
+          "slotName": "Material_2",
+          "sourceKey": "material:Material_2"
+        }
+      ]
+    },
+    "mesh:RushRuntime_118": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae4c77fced5",
+          "slotName": "Material_34",
+          "sourceKey": "material:Material_34"
+        }
+      ]
+    },
+    "mesh:SilhouetteRuntime_117": {
+      "materialSlots": [
+        {
+          "defaultMaterialGuid": "01a27948-b7fe-7ff3-9361-3ae507ddc023",
+          "slotName": "Material_33",
+          "sourceKey": "material:Material_33"
+        }
+      ]
+    }
+  },
+  "subAssets": [
+    {
+      "guid": "01a27948-b7fd-7447-aabe-16ff7de744a6",
+      "kind": "mesh",
+      "name": "Ceiling_1",
+      "sourceIndex": 0,
+      "sourceKey": "mesh:Ceiling_1"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3abe4def48df",
+      "kind": "mesh",
+      "name": "BackWall_0",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:BackWall_0"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3abf9b219f37",
+      "kind": "mesh",
+      "name": "ConduitUpR_3",
+      "sourceIndex": 2,
+      "sourceKey": "mesh:ConduitUpR_3"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac0e14a59b4",
+      "kind": "mesh",
+      "name": "Debris_4",
+      "sourceIndex": 3,
+      "sourceKey": "mesh:Debris_4"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac1e90e78e2",
+      "kind": "mesh",
+      "name": "HandleL_14",
+      "sourceIndex": 4,
+      "sourceKey": "mesh:HandleL_14"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac232d96cd5",
+      "kind": "mesh",
+      "name": "FarWallMid_42",
+      "sourceIndex": 5,
+      "sourceKey": "mesh:FarWallMid_42"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac30f23e107",
+      "kind": "mesh",
+      "name": "HandlePlate_15",
+      "sourceIndex": 6,
+      "sourceKey": "mesh:HandlePlate_15"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac4c60e309c",
+      "kind": "mesh",
+      "name": "FarWallOuterL_43",
+      "sourceIndex": 7,
+      "sourceKey": "mesh:FarWallOuterL_43"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac5a9d1dec0",
+      "kind": "mesh",
+      "name": "Mesh_115",
+      "sourceIndex": 8,
+      "sourceKey": "mesh:Mesh_115"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac607023368",
+      "kind": "mesh",
+      "name": "Mesh_116",
+      "sourceIndex": 9,
+      "sourceKey": "mesh:Mesh_116"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac75d8a0038",
+      "kind": "mesh",
+      "name": "DoorVoidBack_39",
+      "sourceIndex": 10,
+      "sourceKey": "mesh:DoorVoidBack_39"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac858c8aa8c",
+      "kind": "mesh",
+      "name": "LampCord_51",
+      "sourceIndex": 11,
+      "sourceKey": "mesh:LampCord_51"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ac98bb84346",
+      "kind": "mesh",
+      "name": "Mesh_125",
+      "sourceIndex": 12,
+      "sourceKey": "mesh:Mesh_125"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aca74b5dada",
+      "kind": "mesh",
+      "name": "Mesh_126",
+      "sourceIndex": 13,
+      "sourceKey": "mesh:Mesh_126"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3acb739bb5d4",
+      "kind": "mesh",
+      "name": "Mesh_127",
+      "sourceIndex": 14,
+      "sourceKey": "mesh:Mesh_127"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3acc3d5206d2",
+      "kind": "mesh",
+      "name": "Mesh_128",
+      "sourceIndex": 15,
+      "sourceKey": "mesh:Mesh_128"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3acd7f76c5c6",
+      "kind": "mesh",
+      "name": "Mesh_129",
+      "sourceIndex": 16,
+      "sourceKey": "mesh:Mesh_129"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ace7d3ba391",
+      "kind": "mesh",
+      "name": "Mesh_130",
+      "sourceIndex": 17,
+      "sourceKey": "mesh:Mesh_130"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3acf3d2d1f8b",
+      "kind": "mesh",
+      "name": "Molding012_34",
+      "sourceIndex": 18,
+      "sourceKey": "mesh:Molding012_34"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad067d20968",
+      "kind": "mesh",
+      "name": "Mesh_119",
+      "sourceIndex": 19,
+      "sourceKey": "mesh:Mesh_119"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad1fad33eb2",
+      "kind": "mesh",
+      "name": "Mesh_120",
+      "sourceIndex": 20,
+      "sourceKey": "mesh:Mesh_120"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad286cfd901",
+      "kind": "mesh",
+      "name": "FarWallSeg_45",
+      "sourceIndex": 21,
+      "sourceKey": "mesh:FarWallSeg_45"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad307755049",
+      "kind": "mesh",
+      "name": "RushRuntime_118",
+      "sourceIndex": 22,
+      "sourceKey": "mesh:RushRuntime_118"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad4f4c059a2",
+      "kind": "mesh",
+      "name": "SilhouetteRuntime_117",
+      "sourceIndex": 23,
+      "sourceKey": "mesh:SilhouetteRuntime_117"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad5c7f612ad",
+      "kind": "material",
+      "name": "Material_1",
+      "sourceIndex": 0,
+      "sourceKey": "material:Material_1"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad62670c94c",
+      "kind": "material",
+      "name": "Material_0",
+      "sourceIndex": 1,
+      "sourceKey": "material:Material_0"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad724a380b7",
+      "kind": "material",
+      "name": "Material_2",
+      "sourceIndex": 2,
+      "sourceKey": "material:Material_2"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad821ceb42d",
+      "kind": "material",
+      "name": "Material_3",
+      "sourceIndex": 3,
+      "sourceKey": "material:Material_3"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ad99b9ae56f",
+      "kind": "material",
+      "name": "Material_31",
+      "sourceIndex": 4,
+      "sourceKey": "material:Material_31"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ada8405e85e",
+      "kind": "material",
+      "name": "Material_32",
+      "sourceIndex": 5,
+      "sourceKey": "material:Material_32"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3adb69d1d828",
+      "kind": "material",
+      "name": "MAT_Black.001_6",
+      "sourceIndex": 6,
+      "sourceKey": "material:MAT_Black.001_6"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3adc734373ab",
+      "kind": "material",
+      "name": "Material_39",
+      "sourceIndex": 7,
+      "sourceKey": "material:Material_39"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3added7edf5b",
+      "kind": "material",
+      "name": "Material_40",
+      "sourceIndex": 8,
+      "sourceKey": "material:Material_40"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ade5585a9c9",
+      "kind": "material",
+      "name": "Material_41",
+      "sourceIndex": 9,
+      "sourceKey": "material:Material_41"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3adfda32d396",
+      "kind": "material",
+      "name": "Material_42",
+      "sourceIndex": 10,
+      "sourceKey": "material:Material_42"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae08c1419ba",
+      "kind": "material",
+      "name": "Material_43",
+      "sourceIndex": 11,
+      "sourceKey": "material:Material_43"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae12d4b3a1b",
+      "kind": "material",
+      "name": "Material_44",
+      "sourceIndex": 12,
+      "sourceKey": "material:Material_44"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae27249d3c8",
+      "kind": "material",
+      "name": "Material_35",
+      "sourceIndex": 13,
+      "sourceKey": "material:Material_35"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae34a1d7a13",
+      "kind": "material",
+      "name": "Material_36",
+      "sourceIndex": 14,
+      "sourceKey": "material:Material_36"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae4c77fced5",
+      "kind": "material",
+      "name": "Material_34",
+      "sourceIndex": 15,
+      "sourceKey": "material:Material_34"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae507ddc023",
+      "kind": "material",
+      "name": "Material_33",
+      "sourceIndex": 16,
+      "sourceKey": "material:Material_33"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae658993311",
+      "kind": "scene",
+      "name": "Scene",
+      "sourceIndex": 0,
+      "sourceKey": "scene:Scene"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae7e62f4e9d",
+      "kind": "texture",
+      "name": "Image_0",
+      "sourceIndex": 0,
+      "sourceKey": "texture:Image_0"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae838fdf3f5",
+      "kind": "texture",
+      "name": "Image_11",
+      "sourceIndex": 1,
+      "sourceKey": "texture:Image_11"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3ae9dba2239e",
+      "kind": "texture",
+      "name": "Image_14",
+      "sourceIndex": 2,
+      "sourceKey": "texture:Image_14"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aea1313a31a",
+      "kind": "texture",
+      "name": "Image_15",
+      "sourceIndex": 3,
+      "sourceKey": "texture:Image_15"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aeb9cc533c8",
+      "kind": "texture",
+      "name": "Image_16",
+      "sourceIndex": 4,
+      "sourceKey": "texture:Image_16"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aecb517a7f9",
+      "kind": "texture",
+      "name": "Image_13",
+      "sourceIndex": 5,
+      "sourceKey": "texture:Image_13"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aed94dd16dd",
+      "kind": "texture",
+      "name": "Image_12",
+      "sourceIndex": 6,
+      "sourceKey": "texture:Image_12"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aeee83f4aff",
+      "kind": "sampler",
+      "name": "Sampler_0",
+      "sourceIndex": 0,
+      "sourceKey": "sampler:Sampler_0"
+    },
+    {
+      "guid": "01a27948-b7fe-7ff3-9361-3aefee382ba2",
+      "kind": "sampler",
+      "name": "Sampler_1",
+      "sourceIndex": 1,
+      "sourceKey": "sampler:Sampler_1"
+    }
+  ]
+}

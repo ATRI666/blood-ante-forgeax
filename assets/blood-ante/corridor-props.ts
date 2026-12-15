@@ -1,5 +1,6 @@
 import { paintContract } from './contract-paper.ts';
-import { contractMesh } from './table-voxel.ts';
+import { contractMesh, createMergedBoxesGeometry, type StaticBoxPart } from './table-voxel.ts';
+import { linearColor } from './table-layout.ts';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { Materials, PointLight, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
@@ -48,15 +49,21 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
   block(arm,0x3c2119,[0,0,.068],[.14,.137,.14]);
   block(arm,0x996243,[0,.058,.103],[.126,.028,.034]);
   // The missing pieces are cut directly out of both Dado meshes in the GLB.
-  // Keep the occluder behind the board; only splinters lie on the floor.
+  // Keep the occluder behind the board; batch the 8 axis-aligned burrow panels into 2 meshes.
+  const occluders: StaticBoxPart[] = [];
+  const thresholds: StaticBoxPart[] = [];
   for(const z of [burrows.menu,burrows.walk])for(const side of [-1,1]){
     const sign=z===burrows.menu?side:-side;
-    block(parent,0x040201,[side*(burrows.back+.021),.118,z],[.042,.236,.48]);
-    block(parent,0x0b0603,[side*1.257,.003,z],[.14,.005,.318]);
+    occluders.push({pos:[side*(burrows.back+.021),.118,z],size:[.042,.236,.48]});
+    thresholds.push({pos:[side*1.257,.003,z],size:[.14,.005,.318]});
     block(parent,0x915c35,[side*1.166,.011,z-.15*sign],[.071,.013,.017],rotation(0,sign*.55));
     block(parent,0x724324,[side*1.108,.008,z+.117*sign],[.041,.009,.022],rotation(0,-sign*.42));
     block(parent,0x774627,[side*1.215,.127,z+.14*sign],[.032,.037,.011],rotation(.24*sign));
   }
+  kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(occluders).unwrap()),
+    kit.material(Materials.standard({baseColor:[...linearColor(0x040201),1],metallic:0,roughness:1})),{});
+  kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(thresholds).unwrap()),
+    kit.material(Materials.standard({baseColor:[...linearColor(0x0b0603),1],metallic:0,roughness:1})),{});
   // A soft pool of dusty light just inside the open doorway, behind the figure.
   const haze=paintedTexture(assets,192,384,c=>{
     const g=c.createRadialGradient(94,149,9,94,149,224);

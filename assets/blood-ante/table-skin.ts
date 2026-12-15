@@ -213,5 +213,15 @@ ${promptStyle}
 .ba-hud.is-touch .corner-chip{padding-inline:16px;font-size:10.88px}
 @media(max-height:410px){.ba-hud.is-touch>nav{gap:2px;bottom:6px;left:6px}.ba-hud .ba-stack{gap:4px}.ba-hud .ba-stack .metal-btn{padding-block:8px}.ba-hud .ba-rest>section{gap:10px}}
 @media(max-width:720px){.ba-mobile .metal-btn{padding:8px 10px}.ba-hud.is-touch .corner-chip{padding-inline:7px}.ba-hud.is-touch .volume-slider{width:78px}}
+/* 移动端顶栏右侧为小程序胶囊（••• | ⊙）留出安全避让区，避免遮挡「回合 · 行动 · 牌堆」 */
+.ba-hud.is-touch>header{right:max(112px,env(safe-area-inset-right))}
+@media(pointer:coarse){
+  .ba-hud>header{right:max(112px,env(safe-area-inset-right))}
+  .ba-hud .ba-banner,.ba-hud .ba-rest,.ba-item,.ba-hud .corner-chip,.ba-mobile .corner-chip,.ba-guide:not(.ba-book)::backdrop{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .ba-hud .corner-chip,.ba-mobile .corner-chip{background:rgb(8 9 10/.86)}
+  .ba-hud .ba-banner{background:#0d1112ee}
+  .ba-hud .ba-rest{background:#000d}
+}
+.ba-hud.is-touch .corner-chip,.ba-hud.is-touch .ba-banner,.ba-hud.is-touch .ba-rest{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 @media(prefers-reduced-motion:reduce){.ba-hud .metal-btn,.ba-mobile .metal-btn{transition:none}}
 ` + guideStyle;

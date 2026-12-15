@@ -4,16 +4,27 @@ import { createPlaneGeometry } from '@forgeax/engine/geometry';
 import { paintedTexture } from './table-buttons.ts';
 import type { propKit } from './table-props.ts';
 import type { EntityHandle } from '@forgeax/engine/ecs';
+import { createMergedBoxesGeometry, type StaticBoxPart } from './table-voxel.ts';
+import { linearColor } from './table-layout.ts';
 
 type V=[number,number,number];
 type Box=(parent:EntityHandle,color:number,pos:V,scale:V)=>EntityHandle;
 
 // The existing walnut floor ends at z=2. Keep the entire added set outside it.
-export function entrance(kit:ReturnType<typeof propKit>,assets:AssetRegistry,root:EntityHandle,box:Box) {
+export function entrance(kit:ReturnType<typeof propKit>,assets:AssetRegistry,root:EntityHandle,_box:Box) {
   const stone=0x443335,iron=0x231c20,rust=0x57291e,edge=0x946247;
-  const part=(color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{
-    box(root,color,[x,y,z],[w,h,d]);
+  // 按颜色合批所有静态入口与门体方块（~115 DC -> ~16 DC），零视觉损失。
+  const rootGroups = new Map<number, StaticBoxPart[]>();
+  const doorGroups = new Map<number, StaticBoxPart[]>();
+  const pushPart = (map: Map<number, StaticBoxPart[]>, color: number, pos: V, size: V) => {
+    let list = map.get(color);
+    if (!list) { list = []; map.set(color, list); }
+    list.push({ pos, size });
   };
+  const part=(color:number,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+    pushPart(rootGroups,color,[x,y,z],[w,h,d]);
+  };
+  const doorPart=(color:number,pos:V,size:V)=>pushPart(doorGroups,color,pos,size);
   const bricks=paintedTexture(assets,512,512,c=>{
     let r=371;
     const random=()=> (r=r*16807%2147483647)/2147483647;
@@ -59,13 +70,13 @@ export function entrance(kit:ReturnType<typeof propKit>,assets:AssetRegistry,roo
   part(iron,0,2.695,2.401,2.4,.09,.34);
   // The heavy door is already open, folded back against the outer brickwork.
   const door=kit.group(root,{pos:[.92,0,2.55],quat:[0,-Math.sin(.2),0,Math.cos(.2)]});
-  box(door,0x3d2823,[.74,1.219,0],[1.47,2.417,.085]);
+  doorPart(0x3d2823,[.74,1.219,0],[1.47,2.417,.085]);
   for(const y of [.635,1.8]){
-    box(door,iron,[.74,y,.052],[1.22,1.04,.034]);
-    box(door,0x512d22,[.74,y,.075],[1.135,.953,.04]);
-    for(let i=0;i<7;i++)box(door,0x40261f,[.28+i*.153,y,.098],[.013,.92,.012]);
+    doorPart(iron,[.74,y,.052],[1.22,1.04,.034]);
+    doorPart(0x512d22,[.74,y,.075],[1.135,.953,.04]);
+    for(let i=0;i<7;i++)doorPart(0x40261f,[.28+i*.153,y,.098],[.013,.92,.012]);
   }
-  box(door,edge,[1.33,1.135,.145],[.09,.125,.125]);
+  doorPart(edge,[1.33,1.135,.145],[.09,.125,.125]);
   for(const x of [-2.44,-2.23,3.45]){
     part(iron,x,2.1,2.405,.126,4.2,.15);
     part(0x6d392d,x+.019,2.1,2.487,.069,4.2,.025);
@@ -92,5 +103,20 @@ export function entrance(kit:ReturnType<typeof propKit>,assets:AssetRegistry,roo
   part(iron,0,2.76,2.61,.083,.2,.43);
   part(iron,0,2.685,2.784,.581,.091,.253);
   part(0xffc683,0,2.617,2.778,.478,.058,.174);
+  const matCache = new Map<number, ReturnType<typeof kit.material>>();
+  const finishFor = (color: number) => {
+    let mat = matCache.get(color);
+    if (!mat) {
+      mat = kit.material(Materials.standard({ baseColor: [...linearColor(color), 1], metallic: 0, roughness: 1 }));
+      matCache.set(color, mat);
+    }
+    return mat;
+  };
+  for (const [color, parts] of rootGroups) {
+    kit.spawn(root, kit.mesh(createMergedBoxesGeometry(parts).unwrap()), finishFor(color), {});
+  }
+  for (const [color, parts] of doorGroups) {
+    kit.spawn(door, kit.mesh(createMergedBoxesGeometry(parts).unwrap()), finishFor(color), {});
+  }
   return ()=>{assets.release(plate).unwrap();assets.release(bricks).unwrap()};
 }

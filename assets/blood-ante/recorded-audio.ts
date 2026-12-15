@@ -82,7 +82,7 @@ export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
       port.addEventListener('message', receive);
       port.postMessage({kind:request, group, id});
     }).then(async clips => {
-      const failed = await Promise.all(clips.map(async ({ cue, mime, bytes }) => {
+      const decodeOne = async ({ cue, mime, bytes }: RecordedClip) => {
         // Decode the large table track directly from its transferred buffer.
         if (cue === 'mystery-go-brrrr') return (await sound.preloadTableMusic(bytes)) ? null : cue;
         const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
@@ -91,7 +91,19 @@ export function connectRecordedAudio(port: MessagePort, sound: SoundEngine) {
         } finally {
           URL.revokeObjectURL(url);
         }
-      }));
+      };
+      const coarse = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches ?? false);
+      let failed: (RecordedCue | null)[];
+      if (coarse && clips.length > 1) {
+        // 移动端逐条错峰解码并让出帧空隙，避免 8 路并发 decodeAudioData 卡死走廊交互主线程。
+        failed = [];
+        for (const clip of clips) {
+          failed.push(await decodeOne(clip));
+          await new Promise<void>(r => setTimeout(r, 0));
+        }
+      } else {
+        failed = await Promise.all(clips.map(decodeOne));
+      }
       if (failed.some(Boolean)) throw new Error('音频解码失败：' + failed.filter(Boolean).join('、'));
     }).catch(error => {
       pending.delete(group);

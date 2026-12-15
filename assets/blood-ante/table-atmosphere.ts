@@ -46,21 +46,36 @@ export function tableAtmosphere(root:HTMLElement,quality:string){
     u32[i]=(255<<24)|(b<<16)|(g<<8)|r;
   }
   noise.putImageData(pixels,0,0);
-  const grain=ctx.createPattern(tile,'repeat');
+  // 零 CPU 重绘胶片颗粒层：把 128×128 噪点编码成静态 CSS 背景平铺，仅用 GPU transform 轻抖，
+  // 双端完整保留原版胶片颗粒质感且每帧 0 纹理上传、0 2D 覆写！
+  const grainLayer=doc.createElement('div');
+  grainLayer.setAttribute('aria-hidden','true');
+  grainLayer.style.cssText='position:fixed;inset:-128px;pointer-events:none;opacity:.04;will-change:transform;background-repeat:repeat;background-size:128px 128px';
+  try {
+    grainLayer.style.backgroundImage=`url(${tile.toDataURL('image/png')})`;
+  } catch { /* headless fallback without canvas toDataURL */ }
+  root.append(grainLayer);
   const dust=buildDustSoA();
   // 4 个透明度桶的扁平坐标缓冲区（每桶最多 MAX_DUST 个粒子的 x,y,s）
   const bucketData=new Float32Array(ALPHA_BUCKETS*MAX_DUST*3);
   const bucketCounts=new Uint16Array(ALPHA_BUCKETS);
 
-  let chapter=0,paused=false,time=0,last=0,frame=0;
+  let chapter=0,paused=false,time=0,last=0,frame=0,lastGrainOp=-1;
   const draw=(now:number)=>{
     frame=0;
     const count=effectDensity(quality,win.innerWidth<900);
-    if(!count||paused||reduce.matches)return;
+    const active=count>0&&!paused&&!reduce.matches&&!doc.hidden;
+    if(!active){
+      grainLayer.style.display='none';
+      return;
+    }
+    grainLayer.style.display='';
+    const gOp=CHAPTER_GRAIN_ALPHA[chapter]??0.04;
+    if(gOp!==lastGrainOp){lastGrainOp=gOp;grainLayer.style.opacity=String(gOp)}
     frame=win.requestAnimationFrame(draw);
     if(now-last<50)return;
     time+=Math.min(100,now-last)/1000;last=now;
-    const w=Math.ceil(win.innerWidth/2),h=Math.ceil(win.innerHeight/2);
+    const w=Math.max(1,Math.ceil(win.innerWidth/2)),h=Math.max(1,Math.ceil(win.innerHeight/2));
     if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
     ctx.clearRect(0,0,w,h);
 
@@ -95,25 +110,24 @@ export function tableAtmosphere(root:HTMLElement,quality:string){
       }
       ctx.fill();
     }
-
-    if(grain){
-      const ox=-((Math.random()*128)|0);
-      const oy=-((Math.random()*128)|0);
-      ctx.globalAlpha=CHAPTER_GRAIN_ALPHA[chapter]??0.04;
-      ctx.fillStyle=grain;
-      ctx.translate(ox,oy);
-      ctx.fillRect(0,0,w+128,h+128);
-      ctx.translate(-ox,-oy);
-    }
     ctx.globalAlpha=1;
+    // GPU 合成器位移抖动胶片颗粒，0 纹理上传
+    const ox=(Math.random()*128)|0;
+    const oy=(Math.random()*128)|0;
+    grainLayer.style.transform=`translate3d(${ox}px,${oy}px,0)`;
   };
   const refresh=()=>{
     win.cancelAnimationFrame(frame);
-    ctx.clearRect(0,0,layer.width,layer.height);draw(win.performance.now());
+    frame=0;
+    ctx.clearRect(0,0,layer.width,layer.height);
+    if(!doc.hidden)draw(win.performance.now());
+    else grainLayer.style.display='none';
   };
+  const onVisibility=()=>{refresh()};
   reduce.addEventListener('change',refresh);
+  doc.addEventListener('visibilitychange',onVisibility);
   refresh();
   return {apply(mode:string){quality=mode;refresh()},
     sync(level:number,stop:boolean){chapter=level;if(paused!==stop){paused=stop;refresh()}},
-    dispose(){win.cancelAnimationFrame(frame);reduce.removeEventListener('change',refresh);layer.remove()}};
+    dispose(){win.cancelAnimationFrame(frame);reduce.removeEventListener('change',refresh);doc.removeEventListener('visibilitychange',onVisibility);grainLayer.remove();layer.remove()}};
 }

@@ -112,8 +112,9 @@
     {
       "guid": "3a14431d-b439-439d-92f6-ddbdf5f85825",
       "kind": "sampler",
+      "name": "Sampler_0",
       "sourceIndex": 0,
-      "sourceKey": "sampler"
+      "sourceKey": "sampler:Sampler_0"
     }
   ]
 }

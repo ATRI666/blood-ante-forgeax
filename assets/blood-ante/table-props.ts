@@ -6,7 +6,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
   createBoxGeometry,
-  createCylinderGeometry, createMergedBoxesGeometry, type StaticBoxPart,
+  createCylinderGeometry, createMergedBoxesGeometry, mergeMeshCopies, type StaticBoxPart,
   createSphereGeometry,
   createTorusGeometry,
 } from './table-voxel.ts';
@@ -409,18 +409,19 @@ interface GridEntry {
   hoverScale: number;
 }
 
-/** 道具栏格：每方 8 格 + 一盏栏灯；传入实例化工厂时按快照把道具模型放进槽位。 */
+/** 道具栏格：每方 8 格 + 栏灯（手机端省去冗余栏灯，16 块格底板按方合批为 2 个 Mesh）；传入实例化工厂时按快照把道具模型放进槽位。 */
 export function tableItemGrid(
   world: World,
   assets: AssetRegistry,
   parent: EntityHandle,
   instantiate?: ItemModelInstantiate,
   onUse?:(actor:ActorId,item:ItemId,model:EntityHandle,from:Vector,round:number,level:number,reading:Chamber|null,outcome:ItemOutcome)=>void,
+  mobile = false,
+  hasItem?: (item: ItemId) => boolean,
 ) {
   const kit = propKit(world, assets);
   type Slot = { readonly actor: ActorId; readonly index: number };
-  const bases = new Map<EntityHandle, Slot>();
-  const baseMesh = kit.mesh(createBoxGeometry(ITEM_GRID.slotSize, 0.006, ITEM_GRID.slotSize).unwrap());
+  const slotBoxes: { readonly slot: Slot; readonly aabb: ReturnType<typeof box3.create> }[] = [];
   const baseMat = kit.material(Materials.standard({
     baseColor: [...linearColor(0x1c1714), 1], metallic: 0.35, roughness: 0.9,
     emissive: linearColor(0x050403), emissiveIntensity: 0.14,
@@ -429,32 +430,42 @@ export function tableItemGrid(
     baseColor: [...linearColor(0x8c652f), 1], metallic: 0.78, roughness: 0.4,
     emissive: linearColor(0x2a1908), emissiveIntensity: 0.25,
   }));
-  const edge = ITEM_GRID.slotSize / 2 - 0.003;
+  const halfSlot = ITEM_GRID.slotSize / 2;
+  const edge = halfSlot - 0.003;
   for (const actor of ['player', 'boss'] as const) {
     const grid = ITEM_GRID[actor];
+    const baseParts: StaticBoxPart[] = [];
     const trim: StaticBoxPart[] = [];
     for (let index = 0; index < ITEM_GRID.columns * 2; index += 1) {
-      // Retain each base as a pick target, batch only the decorative rails.
       const [x,y,z] = itemSlotPosition(actor, index);
-      const base = kit.spawn(parent, baseMesh, baseMat, { pos: [x, y - 0.003, z] });
-      bases.set(base, { actor, index });
+      baseParts.push({ pos: [x, y - 0.003, z], size: [ITEM_GRID.slotSize, 0.006, ITEM_GRID.slotSize] });
+      slotBoxes.push({
+        slot: { actor, index },
+        aabb: box3.fromPoints(box3.create(), [
+          [x - halfSlot, y - 0.006, z - halfSlot],
+          [x + halfSlot, y, z + halfSlot],
+        ]),
+      });
       for (const d of [-edge, edge]) {
         trim.push({pos:[x,y+.002,z+d],size:[ITEM_GRID.slotSize,.004,.006]});
         trim.push({pos:[x+d,y+.002,z],size:[.006,.004,ITEM_GRID.slotSize]});
       }
     }
+    kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(baseParts).unwrap()),baseMat,{});
     kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(trim).unwrap()),barMat,{});
-    kit.light(
-      parent,
-      [
-        grid.originX + ((ITEM_GRID.columns - 1) * ITEM_GRID.spacing) / 2,
-        TABLE_TOP + 0.72,
-        grid.zSign * (grid.originZ + ITEM_GRID.spacing / 2),
-      ],
-      0xffc083,
-      actor === 'player' ? 1.3 : 1.1,
-      2.3,
-    );
+    if (!mobile) {
+      kit.light(
+        parent,
+        [
+          grid.originX + ((ITEM_GRID.columns - 1) * ITEM_GRID.spacing) / 2,
+          TABLE_TOP + 0.72,
+          grid.zSign * (grid.originZ + ITEM_GRID.spacing / 2),
+        ],
+        0xffc083,
+        actor === 'player' ? 1.3 : 1.1,
+        2.3,
+      );
+    }
   }
 
   /** 兼容层 `itemRoot`：道具实例的父节点（与格子同级，位置由槽位直接给出）。 */
@@ -594,6 +605,7 @@ export function tableItemGrid(
             entries.set(key,entry);
             return;
           }
+          if (hasItem && !hasItem(item)) return;
           const entry:GridEntry={key,actor,item,index,
             model:spawnItemModel(world,assets,instantiate,item,actor,itemRoot),
             base:[...slot],from:[...slot],to:[...slot],moveElapsed:0,moveDuration:ITEM_MOVE_SECONDS,
@@ -688,7 +700,17 @@ export function tableItemGrid(
         if(held.has(entry)) continue;
         for (const entity of world.iterDescendants(entry.model.group)) test(entity, entry);
       }
-      for (const [base, candidate] of bases) test(base, candidate);
+      const parentTransform = world.get(parent, GlobalTransform);
+      const parentWorld = parentTransform.ok ? parentTransform.value.world : null;
+      for (let i = 0; i < slotBoxes.length; i += 1) {
+        const entry = slotBoxes[i]!;
+        const target = parentWorld ? box3.transformBox3(bounds, entry.aabb, parentWorld) : entry.aabb;
+        const hit = ray.rayAabbIntersects(pointerRay, target);
+        if (hit.hit && hit.tmin < nearest) {
+          nearest = hit.tmin;
+          slot = entry.slot;
+        }
+      }
       return slot;
     },
     dispose() {
@@ -699,7 +721,7 @@ export function tableItemGrid(
       for (const ring of hintRings.values()) world.despawn(ring).unwrap();
       hintRings.clear();
       hovered = undefined;
-      bases.clear();
+      slotBoxes.length = 0;
       entries.clear();
       kit.dispose();
     },
@@ -750,30 +772,28 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
   }));
 
   const panelMesh = kit.mesh(createBoxGeometry(width, 0.004, depth).unwrap());
-  const longWallMesh = kit.mesh(createBoxGeometry(width + 0.04, 0.05, 0.02).unwrap());
-  const shortWallMesh = kit.mesh(createBoxGeometry(0.02, 0.05, depth).unwrap());
+  const rimWallsMesh = kit.mesh(createMergedBoxesGeometry([
+    { pos: [0, 0.025, -depth / 2 - 0.01], size: [width + 0.04, 0.05, 0.02] },
+    { pos: [0, 0.025, depth / 2 + 0.01], size: [width + 0.04, 0.05, 0.02] },
+    { pos: [-width / 2 - 0.01, 0.025, 0], size: [0.02, 0.05, depth] },
+    { pos: [width / 2 + 0.01, 0.025, 0], size: [0.02, 0.05, depth] },
+  ]).unwrap());
   const plateMesh = kit.mesh(createBoxGeometry(width - 0.04, 0.016, depth - 0.04).unwrap());
-  const slotMesh = kit.mesh(
-    createCylinderGeometry(BULLET_TRAY.slotSize / 2, BULLET_TRAY.slotSize / 2, 0.012, 16).unwrap(),
-  );
-  const ringMesh = kit.mesh(createTorusGeometry(BULLET_TRAY.slotSize * 0.43, 0.008, 6, 16).unwrap());
+  const slotTemplate = createCylinderGeometry(BULLET_TRAY.slotSize / 2, BULLET_TRAY.slotSize / 2, 0.012, 16).unwrap();
+  const ringTemplate = createTorusGeometry(BULLET_TRAY.slotSize * 0.43, 0.008, 6, 16).unwrap();
   const bodyMesh = kit.mesh(createCylinderGeometry(0.038, 0.042, 0.13, 10).unwrap());
   const tipMesh = kit.mesh(createSphereGeometry(0.04, 10, 6).unwrap());
   const baseMesh = kit.mesh(createCylinderGeometry(0.044, 0.044, 0.018, 10).unwrap());
 
   kit.spawn(root, panelMesh, panelMat, { pos: [0, 0.001, 0] });
-  for (const z of [-depth / 2 - 0.01, depth / 2 + 0.01]) {
-    kit.spawn(root, longWallMesh, rimMat, { pos: [0, 0.025, z] });
-  }
-  for (const x of [-width / 2 - 0.01, width / 2 + 0.01]) {
-    kit.spawn(root, shortWallMesh, rimMat, { pos: [x, 0.025, 0] });
-  }
+  kit.spawn(root, rimWallsMesh, rimMat, {});
   const lamp = kit.light(root, [0, 0.38, 0.08], 0xffd2a0, 0, 2.2);
 
   const lift = kit.group(root, {});
   kit.spawn(lift, plateMesh, plateMat, { pos: [0, 0.012, 0] });
 
-  const ringQuat = asQuat(quat.fromEuler(quat.create(), Math.PI / 2, 0, 0, 'YXZ'));
+  const slotOffsets: [number, number, number][] = [];
+  const ringOffsets: [number, number, number][] = [];
   const bullets: Bullet[] = [];
   for (let index = 0; index < BULLET_TRAY.columns * BULLET_TRAY.rows; index += 1) {
     const column = index % BULLET_TRAY.columns;
@@ -781,8 +801,8 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
     const x = (column - (BULLET_TRAY.columns - 1) / 2) * BULLET_TRAY.spacing;
     const z = (row - (BULLET_TRAY.rows - 1) / 2) * BULLET_TRAY.spacing;
 
-    kit.spawn(lift, slotMesh, slotMat, { pos: [x, 0.024, z] });
-    kit.spawn(lift, ringMesh, rimMat, { pos: [x, 0.031, z], quat: ringQuat });
+    slotOffsets.push([x, 0.024, z]);
+    ringOffsets.push([x, 0.031, z]);
 
     const group = kit.group(lift, { pos: [x, -0.24, z] }, true);
     const shell = kit.spawn(group, bodyMesh, liveMat, { pos: [0, 0.075, 0] });
@@ -790,6 +810,8 @@ export function tableBulletTray(world: World, assets: AssetRegistry, parent: Ent
     kit.spawn(group, baseMesh, rimMat, { pos: [0, 0.012, 0] });
     bullets.push({ group, shell, tip, x, z });
   }
+  kit.spawn(lift, kit.mesh(mergeMeshCopies(slotTemplate, slotOffsets, false).unwrap()), slotMat, {});
+  kit.spawn(lift, kit.mesh(mergeMeshCopies(ringTemplate, ringOffsets, true).unwrap()), rimMat, {});
 
   let elapsed = 0;
   let active = false;

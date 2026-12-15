@@ -45,6 +45,7 @@ import { ITEM_IDS } from './original/game/GameEngine.ts';
 import { serveRecordedAudio, type RecordedCue } from './recorded-audio.ts';
 import { corridorProps } from './corridor-props.ts';
 import { attachCorridorMotion, corridorChannel, type CorridorEvent } from './corridor-motion.ts';
+import { usesMobileTable } from './corridor-controls.ts';
 import cards from './card-meshes.json' with { type: 'json' };
 import { tableTrumps } from "./table-trumps.ts";
 import { cardInk } from './table-card-ink.ts';
@@ -86,10 +87,12 @@ interface ProbeConfig {
   readonly bossScenes: readonly string[];
   readonly weaponScene: string;
   readonly roomScene: string;
+  readonly mobileRoomScene: string;
   readonly props: Record<keyof typeof sources.props,string>;
   readonly tableScene: string;
   readonly mobileTableScene: string;
   readonly corridorScene: string;
+  readonly mobileCorridorScene: string;
   readonly audio: Record<RecordedCue, string>;
   readonly cards: Record<CardModel, string>;
   readonly items: Record<ItemId, string>;
@@ -157,12 +160,17 @@ export const probe: Plugin.Object<ProbeConfig> = {
       ).unwrap();
       yield () => world.despawn(tableRoot).unwrap();
       const tableParent = { component: ChildOf, data: { parent: tableRoot } } as const;
+      const nav = typeof globalThis !== 'undefined'
+        ? (globalThis as { navigator?: { userAgent?: string; maxTouchPoints?: number } }).navigator
+        : undefined;
+      let tableReady = false;
+      let mobileTable = usesMobileTable(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0);
       const corridorRoot = world.spawn(
         { component: Transform, data: {} },
         { component: Visibility, data: { state: VisibilityStateValue.inherited } },
       ).unwrap();
       yield () => world.despawn(corridorRoot).unwrap();
-      const corridorAsset = (await assets.load(config.corridorScene, 'scene')).unwrap();
+      const corridorAsset = (await assets.load(mobileTable ? config.mobileCorridorScene : config.corridorScene, 'scene')).unwrap();
       let released = false;
       yield () => { if (!released) assets.release(corridorAsset).unwrap(); };
       const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
@@ -184,23 +192,38 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { pos: [1, 2.02, -6.8], hex: 0x86b6c4, intensity: 2.6, range: 4.5 },
         { pos: [0, 2.3, -13.5], hex: 0xffb066, intensity: 2, range: 3.6 },
       ] as const;
-      const chapterLights: { entity: EntityHandle; intensity: number }[] = [];
-      const introLights = corridorLights.map(({ pos, hex, ...light }) => world.spawn(
-        { component: Transform, data: { pos } },
-        { component: PointLight, data: { ...light, color: linearColor(hex) } },
-      ).unwrap());
-      const chandelier = introLights[0]!;
+      const chapterLights: { entity: EntityHandle; intensity: number; mobileIntensity: number; alive: boolean }[] = [];
+      const introLights = corridorLights.map(({ pos, hex, ...light }) => ({
+        entity: world.spawn(
+          { component: Transform, data: { pos } },
+          { component: PointLight, data: { ...light, color: linearColor(hex) } },
+        ).unwrap(),
+        alive: true,
+      }));
+      const chandelier = introLights[0]!.entity;
+      // 保持 PC 一致的 512px 走廊动态阴影（corridor_mobile 已将走廊从 131 DC 压至 24 DC，阴影渲染开销直降 5 倍）
       world.addComponent(chandelier, { component: PointLightShadow, data: { mapSize: 512, depthBias: 0.002 } }).unwrap();
-      for (const light of introLights) yield () => world.despawn(light).unwrap();
-      let tableReady = false, mobileTable = false;
+      for (const light of introLights) yield () => { if (light.alive) { light.alive = false; world.despawn(light.entity).unwrap(); } };
       const corridor = attachCorridorMotion(world, camera, corridorScene, port, (side) => {
         world.set(corridorRoot, Visibility, { state: VisibilityStateValue.hidden }).unwrap();
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
-        for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
+        // Keep chandelier at intensity 0 (read by projection/tests), despawn remaining 4 corridor lights cleanly.
+        world.set(chandelier, PointLight, { intensity: 0 }).unwrap();
+        for (let i = 1; i < introLights.length; i += 1) {
+          const light = introLights[i]!;
+          if (light.alive) {
+            light.alive = false;
+            world.despawn(light.entity).unwrap();
+          }
+        }
         if (world.get(chandelier, PointLightShadow).ok) world.removeComponent(chandelier, PointLightShadow).unwrap();
-        for (const { entity, intensity } of chapterLights) world.set(entity, PointLight, { intensity }).unwrap();
+        // 完整保留 PC 全部 9 盏章节氛围光，零光照削减
+        for (const item of chapterLights) {
+          if (item.alive) world.set(item.entity, PointLight, { intensity: item.intensity }).unwrap();
+        }
+        // WebGPU 手机与 PC 同样开启真实聚光灯与阴影（仅 WebGL2 因 PBR 过曝走等价局部点光补光）
         const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
-        const useSpots = !mobileTable && (backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2');
+        const useSpots = backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2';
         enableRoomLights(useSpots);
         world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
         // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
@@ -235,23 +258,28 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
 
       const lights = [
-        { pos: [-2.6, 2.75, -1.25], hex: 0xffc492, intensity: 13, range: 7 },
-        { pos: [2.55, 2.35, .7], hex: 0xf5ba89, intensity: 7.5, range: 5 },
-        { pos: [0.3, 3.15, -4.35], hex: 0x6a9be0, intensity: 9, range: 7 },
-        { pos: [-1.7, 2.5, -4.55], hex: 0x4a7cb8, intensity: 8, range: 6.5 },
-        { pos: [-3.6, 2.2, 1.2], hex: 0x33506e, intensity: 3.2, range: 11 },
-        { pos: [3.4, 1.3, -4.9], hex: 0x7a2416, intensity: 10, range: 8 },
-        { pos: [-0.9, 1.25, 1], hex: 0x8fb0d0, intensity: 2.5, range: 3.6 },
-        { pos: [-5.4, 2.4, 3], hex: 0x345f8c, intensity: 5, range: 10 },
-        { pos: [0, 2.5, 5.4], hex: 0xbfd8e8, intensity: 40, range: 10 },
+        { pos: [-2.6, 2.75, -1.25], hex: 0xffc492, intensity: 13, mobileIntensity: 16, range: 7.5 },
+        { pos: [2.55, 2.35, .7], hex: 0xf5ba89, intensity: 7.5, mobileIntensity: 0, range: 5 },
+        { pos: [0.3, 3.15, -4.35], hex: 0x6a9be0, intensity: 9, mobileIntensity: 12, range: 7.5 },
+        { pos: [-1.7, 2.5, -4.55], hex: 0x4a7cb8, intensity: 8, mobileIntensity: 0, range: 6.5 },
+        { pos: [-3.6, 2.2, 1.2], hex: 0x33506e, intensity: 3.2, mobileIntensity: 0, range: 11 },
+        { pos: [3.4, 1.3, -4.9], hex: 0x7a2416, intensity: 10, mobileIntensity: 11, range: 8.5 },
+        { pos: [-0.9, 1.25, 1], hex: 0x8fb0d0, intensity: 2.5, mobileIntensity: 0, range: 3.6 },
+        { pos: [-5.4, 2.4, 3], hex: 0x345f8c, intensity: 5, mobileIntensity: 0, range: 10 },
+        { pos: [0, 2.5, 5.4], hex: 0xbfd8e8, intensity: 40, mobileIntensity: 0, range: 10 },
       ] as const;
-      for (const { pos, hex, ...data } of lights) {
-        const light = world.spawn(
-          { component: Transform, data: { pos } },
-          { component: PointLight, data: { ...data, intensity: 0, color: linearColor(hex) } },
-        ).unwrap();
-        chapterLights.push({ entity: light, intensity: data.intensity });
-        yield () => world.despawn(light).unwrap();
+      for (const { pos, hex, mobileIntensity, ...data } of lights) {
+        const entry = {
+          entity: world.spawn(
+            { component: Transform, data: { pos } },
+            { component: PointLight, data: { ...data, intensity: 0, color: linearColor(hex) } },
+          ).unwrap(),
+          intensity: data.intensity,
+          mobileIntensity,
+          alive: true,
+        };
+        chapterLights.push(entry);
+        yield () => { if (entry.alive) { entry.alive = false; world.despawn(entry.entity).unwrap(); } };
       }
 
       const spots = [
@@ -386,8 +414,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (data.action?.type === 'sync') {
           mobileTable = data.action.mobileTable ?? mobileTable;
           if (mobileTable) {
-            // Six shadow-map passes for a moving view are expensive on phone WebGL.
-            // Keep the animated lights, fog and silhouette geometry.
+            // 仅在 WebGL2 兼容回落后端移除 6 面体阴影通道，WebGPU 手机完整保留阴影精度
             const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
             if ((backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))
               && world.get(chandelier, PointLightShadow).ok) {
@@ -409,30 +436,51 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => { disposed = true; port.removeEventListener('message', warmTable); };
 
       const setupTable = async function* () {
-      for (const { scene, scale } of [
-        { scene: config.roomScene, scale: [1, 1, 1] as const },
-        { scene: mobileTable ? config.mobileTableScene : config.tableScene, scale: tableScale },
+      // 并行预加载核心首屏资产（房间、牌桌、双雕像、武器、6 个首领部件、23 张牌面），消除 42 次串行 await 瀑布。
+      // 双端均完整保留左右两尊雕像（已无损减面 4.5 倍、保留原高清贴图）与全部光影，仅将非试局 7 件重型道具改为进桌后并行流式预载。
+      const roomSpec = mobileTable ? config.mobileRoomScene : config.roomScene;
+      const tableSpec = mobileTable ? config.mobileTableScene : config.tableScene;
+      const propSpecs = [
+        ['gothic_statue',1.74,[-3.35,0,-4.35],.55],
+        ['marble_bust_01',.51,[2.15,1.48,-5.05],.5],
+      ] as const;
+      const eagerItems: readonly ItemId[] = mobileTable ? ['sedative'] : ITEM_IDS;
+      const deferredItems: readonly ItemId[] = mobileTable ? ITEM_IDS.filter(id => id !== 'sedative') : [];
+
+      const [roomAsset, tableAsset, propAssets, weaponAsset, bossAssets, loadedCards, loadedEagerItems] = await Promise.all([
+        assets.load(roomSpec, 'scene').then(r => r.unwrap()),
+        assets.load(tableSpec, 'scene').then(r => r.unwrap()),
+        Promise.all(propSpecs.map(([key]) => assets.load(config.props[key], 'scene').then(r => r.unwrap()))),
+        assets.load(config.weaponScene, 'scene').then(r => r.unwrap()),
+        Promise.all(config.bossScenes.map(scene => assets.load(scene, 'scene').then(r => r.unwrap()))),
+        Promise.all(cardModels.map(async model => [model, (await assets.load(config.cards[model], 'mesh')).unwrap()] as const)),
+        Promise.all(eagerItems.map(async item => [item, (await assets.load(config.items[item], 'scene')).unwrap()] as const)),
+      ]);
+      yield () => assets.release(roomAsset).unwrap();
+      yield () => assets.release(tableAsset).unwrap();
+      for (const asset of propAssets) yield () => assets.release(asset).unwrap();
+      yield () => assets.release(weaponAsset).unwrap();
+      for (const asset of bossAssets) yield () => assets.release(asset).unwrap();
+      for (const [, handle] of loadedCards) yield () => assets.release(handle).unwrap();
+
+      for (const { asset, scale } of [
+        { asset: roomAsset, scale: [1, 1, 1] as const },
+        { asset: tableAsset, scale: tableScale },
       ]) {
         const anchor = world.spawn({ component: Transform, data: { scale } }, tableParent).unwrap();
         yield () => world.despawn(anchor).unwrap();
-        const material = (await assets.load(scene, 'scene')).unwrap();
-        yield () => assets.release(material).unwrap();
-        const roomRoot = assets.instantiate(material, world, anchor).unwrap();
+        const roomRoot = assets.instantiate(asset, world, anchor).unwrap();
         yield () => worldDespawnScene(world, roomRoot).unwrap();
       }
 
-      // SceneManager.refreshProps: place on the floor and the shelf using local mesh bounds.
-      for (const [key,height,pos,yaw] of [
-        ['gothic_statue',1.74,[-3.35,0,-4.35],.55],
-        ['marble_bust_01',.51,[2.15,1.48,-5.05],.5],
-      ] as const) {
+      // SceneManager.refreshProps: place on the floor and the shelf using local mesh bounds (desktop only).
+      for (let pi = 0; pi < propSpecs.length; pi += 1) {
+        const [key,height,pos,yaw] = propSpecs[pi]!;
         const anchor = world.spawn({component:Transform,data:{pos,quat:flatRotation(0,yaw)}},tableParent).unwrap();
         yield () => world.despawn(anchor).unwrap();
         const fit = world.spawn({component:ChildOf,data:{parent:anchor}},{component:Transform,data:{}}).unwrap();
         yield () => world.despawn(fit).unwrap();
-        const asset = (await assets.load(config.props[key],'scene')).unwrap();
-        yield () => assets.release(asset).unwrap();
-        const model = assets.instantiate(asset,world,fit).unwrap();
+        const model = assets.instantiate(propAssets[pi]!,world,fit).unwrap();
         yield () => worldDespawnScene(world,model).unwrap();
         const b = subtreeBounds(world,assets,model);
         if (!b || b[4]!<=b[1]!) throw new Error('Missing prop bounds: '+key);
@@ -508,8 +556,6 @@ export const probe: Plugin.Object<ProbeConfig> = {
         };
       }, () => saw.restoring);
 
-      const weaponAsset = (await assets.load(config.weaponScene, 'scene')).unwrap();
-      yield () => assets.release(weaponAsset).unwrap();
       const weaponRoot = assets.instantiate(weaponAsset, world, weaponModel).unwrap();
       yield () => worldDespawnScene(world, weaponRoot).unwrap();
       /**
@@ -546,9 +592,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { component: ChildOf, data: { parent: boss } },
       ).unwrap();
       yield () => world.despawn(bossModel).unwrap();
-      for (const scene of config.bossScenes) {
-        const asset = (await assets.load(scene, 'scene')).unwrap();
-        yield () => assets.release(asset).unwrap();
+      for (const asset of bossAssets) {
         const root = assets.instantiate(asset, world, bossModel).unwrap();
         yield () => worldDespawnScene(world, root).unwrap();
         const head = Array.from(world.iterDescendants(root)).find((entity) => {
@@ -565,7 +609,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       // 实弹命中反馈：Boss 整身闪白 + 血珠飞溅 + 血雾 + 命中红光（兼容层 playShot 2148-2151）。
       const door=rearDoor(world,assets,tableRoot);
       yield door.dispose;
-      const stage=tableStage(world,assets,tableRoot);
+      // 双端统一保留完整 34 节铁链（已通过体素环无损减面 5 倍）
+      const stage=tableStage(world,assets,tableRoot,false);
       yield stage.dispose;
       // 链条末端逐脚绑定：左链跟 Thigh.L，右链跟 Thigh.R（兼容层 updateSuspensionRig 的 legs[side] 配对）。
       stage.bindFeet((side)=>legs.footWorld(side<0?'L':'R'));
@@ -644,12 +689,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
 
       // The SDK serializes every scene of the multi-scene GLB with node-0.
       // Use its distinct mesh subassets and their original default material slots.
-      const cardAssets = new Map<CardModel, AssetHandle<'mesh'>>();
-      for (const model of cardModels) {
-        const handle = (await assets.load(config.cards[model], 'mesh')).unwrap();
-        yield () => assets.release(handle).unwrap();
-        cardAssets.set(model, handle);
-      }
+      const cardAssets = new Map<CardModel, AssetHandle<'mesh'>>(loadedCards);
       const ink = cardInk(world, assets);
       yield ink.dispose;
       const spawnCard = (model: CardModel, parent: EntityHandle) => {
@@ -708,15 +748,35 @@ export const probe: Plugin.Object<ProbeConfig> = {
         return cameraRig.setShot(shot, seconds);
       };
 
-      // 道具模型：8 个 `item_*.glb` 各加载一次，栏格与补给托盘按快照实例化。
-      const itemAssets = new Map<ItemId, AssetHandle<'scene'>>();
-      for (const item of ITEM_IDS) {
-        const handle = (await assets.load(config.items[item], 'scene')).unwrap();
-        yield () => assets.release(handle).unwrap();
-        itemAssets.set(item, handle);
-      }
+      // 道具模型：桌面端已全量并行加载；手机端先持镇定剂，其余 7 件在 tableReady 后后台并行流式加载。
+      const itemAssets = new Map<ItemId, AssetHandle<'scene'>>(loadedEagerItems);
+      let tableDisposed = false;
+      yield () => {
+        tableDisposed = true;
+        for (const handle of itemAssets.values()) assets.release(handle).unwrap();
+        itemAssets.clear();
+      };
+      let deferredItemsPromise: Promise<void> | null = null;
+      const startDeferredItems = () => {
+        if (deferredItemsPromise || deferredItems.length === 0) return deferredItemsPromise;
+        deferredItemsPromise = Promise.all(deferredItems.map(async (item) => {
+          const res = await assets.load(config.items[item], 'scene');
+          if (!res.ok) return;
+          const handle = res.value;
+          if (tableDisposed) {
+            assets.release(handle).unwrap();
+            return;
+          }
+          itemAssets.set(item, handle);
+          if (latestState) {
+            itemGrid.sync(latestState);
+            supplyTrays.sync(latestState);
+          }
+        })).then(() => {});
+        return deferredItemsPromise;
+      };
       const instantiateItem = (item: ItemId, parent: EntityHandle) => {
-        const handle = itemAssets.get(item);
+        const handle = itemAssets.get(item) ?? itemAssets.get('sedative');
         if (!handle) throw new Error('Missing item scene ' + item);
         return assets.instantiate(handle, world, parent).unwrap();
       };
@@ -797,9 +857,11 @@ export const probe: Plugin.Object<ProbeConfig> = {
       });
       yield itemActions.dispose;
 
-      // 道具栏格 + 子弹托盘：同样挂在牌桌根下（走廊阶段整桌隐藏）。
+      // 道具栏格 + 子弹托盘：同样挂在牌桌根下（完整保留双方栏灯与合并底板，零光照削减）。
       const itemGrid = tableItemGrid(world, assets, tableRoot, instantiateItem,
-        (actor, item, model, from, round, level, reading, outcome) => itemActions.start(actor, item, model, from, round, level, reading, outcome));
+        (actor, item, model, from, round, level, reading, outcome) => itemActions.start(actor, item, model, from, round, level, reading, outcome),
+        false,
+        item => itemAssets.has(item));
       itemGrid.setExternalIdle(() => !itemActions.busy);
       const bulletTray = tableBulletTray(world, assets, tableRoot);
       yield () => {
@@ -861,6 +923,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
       let trialFlicker = 0;
       const presentGrant = async (grant:Grant) => {
         const token=++grantGeneration;
+        if (deferredItemsPromise) {
+          await deferredItemsPromise;
+          if (token !== grantGeneration) return;
+        }
         if(grant.reason!=='reload') for(const g of grant.grants) itemGrid.hideGrant(g.actor,g.items);
         const focus=grant.reason==='perfect'?grant.grants[0]?.actor:undefined;
         if (focus && latestState?.trial) {
@@ -983,6 +1049,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         resetGrade();
         lampDropTarget = CHAPTER_MOOD[moodIndex]!.lampDrop;
       };
+      const lampPosBuf: [number, number, number] = [0, 0, 0];
       const updateGrade = (delta: number) => {
         lampClock += delta;
         const k = Math.min(1, delta * 2.2);
@@ -998,18 +1065,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
         lampDrop += (lampDropTarget - lampDrop) * k;
         cameraRig.setSway(gradeSway);
         {
-          // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动
+          // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动（复用缓冲数组零 GC）
           const flicker = Math.sin(lampClock * 7.1) * 0.028 + Math.sin(lampClock * 17.3) * 0.018;
           const fade = 0.94 + flicker * gradeFlicker;
           trialFlicker = Math.max(0, trialFlicker - delta);
           setLamp({ intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) });
-          world.set(lamp, Transform, {
-            pos: [
-              Math.sin(lampClock * 0.42) * 0.035,
-              (lampBase.pos[1] ?? 0) - lampDrop,
-              -0.05 + Math.cos(lampClock * 0.33) * 0.025,
-            ],
-          }).unwrap();
+          lampPosBuf[0] = Math.sin(lampClock * 0.42) * 0.035;
+          lampPosBuf[1] = (lampBase.pos[1] ?? 0) - lampDrop;
+          lampPosBuf[2] = -0.05 + Math.cos(lampClock * 0.33) * 0.025;
+          world.set(lamp, Transform, { pos: lampPosBuf }).unwrap();
         }
       };
 
@@ -1534,8 +1598,9 @@ export const probe: Plugin.Object<ProbeConfig> = {
               pointerDowns.delete(event.pointerId);
               if (!down || down.pointerType !== event.pointerType) continue;
               if (event.pointerType === 'mouse' && !input.mouse.justReleased(0)) continue;
-              // 兼容层用 6 CSS px；这里输入已是 buffer 像素，阈值保持同数量级。
-              if (Math.hypot(event.x - down.x, event.y - down.y) > 6) continue;
+              // 兼容层鼠标用 6 CSS px；高 DPR 触屏拇指轻触会自然晃动 8–12 CSS px，放宽触控阈值避免误丢点击。
+              const tapLimit = down.pointerType === 'touch' ? 28 : 6;
+              if (Math.hypot(event.x - down.x, event.y - down.y) > tapLimit) continue;
               if (!click) click = { x: event.x, y: event.y, pick:down.pick };
             } else if (event.phase === 'cancel') {
               pointerDowns.delete(event.pointerId);
@@ -1648,6 +1713,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       });
       if (earlySeed) session?.dispatch(earlySeed);
       tableReady = true;
+      void startDeferredItems();
       };
       port.addEventListener('message', warmTable);
       port.start();
@@ -1668,10 +1734,12 @@ export default definePack({
         bossScenes: sources.boss.map((guid) => ({ $asset: guid })),
         weaponScene: { $asset: sources.shotgun },
         roomScene: { $asset: sources.room },
+        mobileRoomScene: { $asset: sources.mobileRoom },
         props: Object.fromEntries(Object.entries(sources.props).map(([key, guid]) => [key, { $asset: guid }])),
         tableScene: { $asset: sources.table },
         mobileTableScene: { $asset: sources.mobileTable },
         corridorScene: { $asset: sources.corridor },
+        mobileCorridorScene: { $asset: sources.mobileCorridor },
         audio: Object.fromEntries(Object.entries(sources.audio).map(([cue, guid]) => [cue, { $asset: guid }])),
         cards: Object.fromEntries(Object.entries(cards).map(([card, guid]) => [card, { $asset: guid }])),
         items: Object.fromEntries(Object.entries(sources.items).map(([item, guid]) => [item, { $asset: guid }])),

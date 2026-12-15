@@ -149,5 +149,6 @@ export const guideStyle = `
 }
 @media(max-height:540px) and (min-width:741px){.ba-guide.ba-book{width:96vw}}
 @media(max-width:355px){.ba-book .ba-ribbon{padding:0 6px;letter-spacing:0}.ba-book header>button{padding:2px;font-size:11px}}
+@media(pointer:coarse){.ba-book::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:radial-gradient(ellipse,#130b08d4,#060304f4)}}
 @media(prefers-reduced-motion:reduce){.ba-book .ba-ribbon,.ba-book .ba-curl,.ba-book .ba-fold{transition:none}}
 `;

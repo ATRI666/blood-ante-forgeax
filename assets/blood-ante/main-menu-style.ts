@@ -51,5 +51,6 @@ export const menuStyle = `
  .ba-menu-dialog h2{margin-bottom:10px}
  .ba-menu-dialog footer{margin-top:12px}
 }
+@media(pointer:coarse){.ba-menu-dialog::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:#050304d9}}
 @media(prefers-reduced-motion:reduce){.ba-title button,.ba-title button:before,.ba-title button:after,.ba-title button span{transition:none}}
 `;

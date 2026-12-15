@@ -365,7 +365,10 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (event.phase === 'done') {
       doc.removeEventListener('visibilitychange', onVisibility);
-      if (sound.isReady) sound.stopCorridorDrone(0.4);
+      if (sound.isReady) {
+        sound.stopCorridorDrone(0.4);
+        if (mobileTable) sound.releaseCorridorBuffers();
+      }
       if (event.side === 'R' && checkpoint) {
         if (directResume) {
           overlay.style.cssText = 'position:absolute;inset:0;pointer-events:auto;z-index:120;background:#000';

@@ -977,6 +977,18 @@ export class SoundEngine {
     osc.stop(t + 2.7)
   }
 
+  /** 离开走廊进入牌桌后释放仅走廊使用的解码音频缓冲，降低移动端 WebView 内存峰值。 */
+  releaseCorridorBuffers(): void {
+    this.stopCorridorClips()
+    this.corridorClips.clear()
+    this.introDoorBuffer = null
+    this.introDoorUrl = null
+    this.plateDropBuffer = null
+    this.plateDropUrl = null
+    this.rushScareBuffer = null
+    this.rushScareUrl = null
+  }
+
   dispose(): void {
     this.tableMusic?.stop()
     this.tableMusic = undefined

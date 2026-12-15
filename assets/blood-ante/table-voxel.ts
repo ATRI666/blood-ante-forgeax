@@ -106,18 +106,18 @@ function solid(size:number[], grid:number[], inside:(x:number,y:number,z:number)
   return s.finish();
 }
 export function createCylinderGeometry(top:number,bottom:number,h:number,_segments?:number){
-  const r=Math.max(top,bottom),n=r>.025?20:12;
-  return solid([2*r,h,2*r],[n,top===bottom?1:8,n],(x,y,z)=>Math.hypot(x,z)<=(top+bottom)/2+(top-bottom)*y/h);
+  const r=Math.max(top,bottom),n=r>.025?12:8;
+  return solid([2*r,h,2*r],[n,top===bottom?1:4,n],(x,y,z)=>Math.hypot(x,z)<=(top+bottom)/2+(top-bottom)*y/h);
 }
 export function createSphereGeometry(r:number,_w?:number,_h?:number){
-  return solid([2*r,2*r,2*r],[14,14,14],(x,y,z)=>Math.hypot(x,y,z)<=r);
+  return solid([2*r,2*r,2*r],[8,8,8],(x,y,z)=>Math.hypot(x,y,z)<=r);
 }
 export function createCapsuleGeometry(r:number,h:number,_a?:number,_b?:number){
-  return solid([2*r,2*r+h,2*r],[14,24,14],(x,y,z)=>Math.hypot(x,Math.max(0,Math.abs(y)-h/2),z)<=r);
+  return solid([2*r,2*r+h,2*r],[8,12,8],(x,y,z)=>Math.hypot(x,Math.max(0,Math.abs(y)-h/2),z)<=r);
 }
 export function createTorusGeometry(r:number,t:number,_a?:number,_b?:number){
   const d=2*(r+t);
-  return solid([d,d,2*t],[32,32,6],(x,y,z)=>Math.hypot(Math.hypot(x,y)-r,z)<=t);
+  return solid([d,d,2*t],[14,14,4],(x,y,z)=>Math.hypot(Math.hypot(x,y)-r,z)<=t);
 }
 export function createBoxGeometry(w:number,h:number,d:number){
   if(Math.min(w,d)<.08)return box(w,h,d);
@@ -148,6 +148,58 @@ export function createMergedBoxesGeometry(parts: readonly StaticBoxPart[]) {
     s.quad(2, -1, z0, x0, y0, w, h);
   }
   return s.finish();
+}
+
+/**
+ * 将同一份 Mesh 数据按平移 + 绕 X 轴旋转（0 或 90°）复制合批为单个 Mesh，
+ * 用于把多颗相同静态圆柱/圆环合并为 1 次 Draw Call。
+ */
+export function mergeMeshCopies(
+  source: { readonly attributes: { readonly position?: unknown; readonly normal?: unknown; readonly uv?: unknown }; readonly indices?: Uint32Array | Uint16Array },
+  offsets: readonly (readonly [number, number, number])[],
+  rotateX90 = false,
+) {
+  const pos = source.attributes.position as Float32Array;
+  const nor = source.attributes.normal as Float32Array | undefined;
+  const uv = source.attributes.uv as Float32Array | undefined;
+  const srcIdx = source.indices;
+  const vertCount = pos.length / 3;
+  const idxCount = srcIdx ? srcIdx.length : vertCount;
+  const outVerts = new Float32Array(vertCount * offsets.length * 8);
+  const outIndices = new Uint32Array(idxCount * offsets.length);
+  for (let o = 0; o < offsets.length; o += 1) {
+    const [ox, oy, oz] = offsets[o]!;
+    const vBase = o * vertCount;
+    for (let v = 0; v < vertCount; v += 1) {
+      const px = pos[v * 3]!, py = pos[v * 3 + 1]!, pz = pos[v * 3 + 2]!;
+      const nx = nor ? nor[v * 3]! : 0, ny = nor ? nor[v * 3 + 1]! : 1, nz = nor ? nor[v * 3 + 2]! : 0;
+      const d = (vBase + v) * 8;
+      if (rotateX90) {
+        outVerts[d] = px + ox;
+        outVerts[d + 1] = -pz + oy;
+        outVerts[d + 2] = py + oz;
+        outVerts[d + 3] = nx;
+        outVerts[d + 4] = -nz;
+        outVerts[d + 5] = ny;
+      } else {
+        outVerts[d] = px + ox;
+        outVerts[d + 1] = py + oy;
+        outVerts[d + 2] = pz + oz;
+        outVerts[d + 3] = nx;
+        outVerts[d + 4] = ny;
+        outVerts[d + 5] = nz;
+      }
+      outVerts[d + 6] = uv ? uv[v * 2]! : 0;
+      outVerts[d + 7] = uv ? uv[v * 2 + 1]! : 0;
+    }
+    const iBase = o * idxCount;
+    if (srcIdx) {
+      for (let i = 0; i < idxCount; i += 1) outIndices[iBase + i] = srcIdx[i]! + vBase;
+    } else {
+      for (let i = 0; i < idxCount; i += 1) outIndices[iBase + i] = vBase + i;
+    }
+  }
+  return meshFromInterleaved(outVerts, outIndices);
 }
 
 export function createPlaneGeometry(w:number,h:number){
