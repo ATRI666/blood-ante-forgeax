@@ -105,7 +105,7 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     window?.removeEventListener('error',retry);
     window?.removeEventListener('unhandledrejection',retry);
   };
-  const button = (label: string, action: () => void, styling: string) => {
+  const button = (label: string, action: (event: MouseEvent) => void, styling: string) => {
     const element = doc.createElement('button');
     element.type = 'button';
     element.textContent = label;
@@ -288,8 +288,17 @@ export function attachCorridorControls(root: HTMLElement, port: MessagePort, sou
     }
     if (event.phase === 'choose') {
       const door=(side:'L'|'R',label:string,enabled=true)=>{
-        const zone=button('',()=>enterWhenReady({type:'door',side}),
+        // A release from the skip control must not select a newly mounted door.
+        // Keyboard and assistive activation have no pointer press (detail 0).
+        let pressedHere = false;
+        const zone=button('',event=>{
+          if (event.detail > 0 && !pressedHere) return;
+          pressedHere = false;
+          enterWhenReady({type:'door',side});
+        },
           'top:0;bottom:0;width:50%;'+(side==='L'?'left':'right')+':0;cursor:'+(enabled?'pointer':'default'));
+        zone.onpointerdown = event => { pressedHere = event.isPrimary && event.button === 0; };
+        zone.onpointercancel = () => { pressedHere = false; };
         zone.setAttribute('aria-label',label);
         zone.disabled=!enabled;
       };
