@@ -171,7 +171,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { pos: [1, 2.02, -6.8], hex: 0x86b6c4, intensity: 2.6, range: 4.5 },
         { pos: [0, 2.3, -13.5], hex: 0xffb066, intensity: 2, range: 3.6 },
       ] as const;
-      const chapterLights: { entity: EntityHandle; intensity: number; kind: 'point' | 'spot' }[] = [];
+      const chapterLights: { entity: EntityHandle; intensity: number }[] = [];
       const introLights = corridorLights.map(({ pos, hex, ...light }) => world.spawn(
         { component: Transform, data: { pos } },
         { component: PointLight, data: { ...light, color: linearColor(hex) } },
@@ -184,10 +184,10 @@ export const probe: Plugin.Object<ProbeConfig> = {
         world.set(tableRoot, Visibility, { state: VisibilityStateValue.inherited }).unwrap();
         for (const light of introLights) world.set(light, PointLight, { intensity: 0 }).unwrap();
         world.removeComponent(chandelier, PointLightShadow).unwrap();
-        for (const { entity, intensity, kind } of chapterLights) {
-          if (kind === 'spot') world.set(entity, SpotLight, { intensity }).unwrap();
-          else world.set(entity, PointLight, { intensity }).unwrap();
-        }
+        for (const { entity, intensity } of chapterLights) world.set(entity, PointLight, { intensity }).unwrap();
+        const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
+        const useSpots = backend === undefined ? corridor.webGpuAvailable : backend !== 'wgpu-webgl2';
+        enableRoomLights(useSpots);
         world.set(camera, Camera, { near: 0.1, far: 80, exposure: 1.28, clearColor: [...tableColor, 1] }).unwrap();
         // A new run wakes in the chair. A checkpoint resumes at gameplay framing.
         cameraRig.snap(side==='L'?'introTable':'table');
@@ -236,7 +236,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           { component: Transform, data: { pos } },
           { component: PointLight, data: { ...data, intensity: 0, color: linearColor(hex) } },
         ).unwrap();
-        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'point' });
+        chapterLights.push({ entity: light, intensity: data.intensity });
         yield () => world.despawn(light).unwrap();
       }
 
@@ -245,28 +245,43 @@ export const probe: Plugin.Object<ProbeConfig> = {
         { pos: [-1.85, 1.15, -2.05], target: [0, 2.05, -3.4], hex: 0xffb98a, intensity: 30, range: 8, angle: 0.4, penumbra: 0.55, castShadow: false },
         { pos: [0, 4.8, -0.9], target: [0, 2.2, -5.6], hex: 0xc98f65, intensity: 20, range: 16, angle: 1.25, penumbra: 1, castShadow: false },
       ] as const;
-      /** 叙事调色用：主灯（第一盏聚光）实体与其基准位置 / 强度 */
-      let lampSpot: EntityHandle | null = null;
-      let lampBase: { readonly pos: readonly number[]; readonly intensity: number } | null = null;
-      for (const { pos, target, hex, angle, penumbra, ...data } of spots) {
-        const light = world.spawn(
-          { component: Transform, data: { pos } },
-          { component: SpotLight, data: {
-            ...data,
-            intensity: 0,
-            color: linearColor(hex),
-            direction: lightDirection(pos, target),
-            outerConeDeg: angle * 180 / Math.PI,
-            innerConeDeg: angle * (1 - penumbra) * 180 / Math.PI,
-          } },
-        ).unwrap();
-        if (lampSpot === null) {
-          lampSpot = light;
-          lampBase = { pos, intensity: data.intensity };
-        }
-        chapterLights.push({ entity: light, intensity: data.intensity, kind: 'spot' });
-        yield () => world.despawn(light).unwrap();
-      }
+      // WebGL2 spot lighting saturates imported PBR surfaces even with shadows off.
+      // Keep the original textures and aim the local fill at the same three areas.
+      const fills = [
+        { pos: [0, 3.23, -0.05], intensity: 55, range: 4.1 },
+        { pos: [-1.24, 2.12, -2.08], intensity: 17, range: 2.75 },
+        { pos: [0, 3.52, -4.2], intensity: 4, range: 3.3 },
+      ] as const;
+      const roomLights = spots.map(() => world.spawn({ component: Transform, data: {} }).unwrap());
+      for (const entity of roomLights) yield () => world.despawn(entity).unwrap();
+      const lamp = roomLights[0]!;
+      let lampBase: { readonly pos: readonly number[]; readonly intensity: number } = spots[0];
+      let spotLighting = false;
+      const enableRoomLights = (useSpots: boolean) => {
+        spotLighting = useSpots;
+        lampBase = useSpots ? spots[0] : fills[0];
+        spots.forEach(({ pos, target, hex, angle, penumbra, ...data }, i) => {
+          const entity = roomLights[i]!;
+          const fill = fills[i]!;
+          const color = linearColor(hex);
+          world.set(entity, Transform, { pos: useSpots ? pos : fill.pos }).unwrap();
+          if (useSpots) {
+            world.addComponent(entity, { component: SpotLight, data: {
+              ...data, color, direction: lightDirection(pos, target),
+              outerConeDeg: angle * 180 / Math.PI,
+              innerConeDeg: angle * (1 - penumbra) * 180 / Math.PI,
+            } }).unwrap();
+          } else {
+            world.addComponent(entity, { component: PointLight, data: {
+              color, intensity: fill.intensity, range: fill.range,
+            } }).unwrap();
+          }
+        });
+      };
+      const setLamp = (change: { color?: ReturnType<typeof linearColor>; intensity?: number }) => {
+        if (spotLighting) world.set(lamp, SpotLight, change).unwrap();
+        else world.set(lamp, PointLight, change).unwrap();
+      };
 
       for (const { scene, scale } of [
         { scene: config.roomScene, scale: [1, 1, 1] as const },
@@ -843,8 +858,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       /** 兼容层 `setChapterMood`：换章节压力档位（雾 / 暗角 / 抖幅 / 灯下沉 + 牌桌 fov） */
       const setMood = (levelIndex: number) => {
         const index=Math.min(CHAPTER_MOOD.length-1,Math.max(0,levelIndex));
-        if(index!==moodIndex && lampSpot){
-          world.set(lampSpot,SpotLight,{color:linearColor([0xffb066,0xff965a,0xff7951][index]!)}).unwrap();
+        if(index!==moodIndex){
+          setLamp({color:linearColor([0xffb066,0xff965a,0xff7951][index]!)});
         }
         moodIndex=index;
         cameraFocus.chapterIndex = moodIndex;
@@ -862,13 +877,13 @@ export const probe: Plugin.Object<ProbeConfig> = {
         lampDrop += (lampDropTarget - lampDrop) * k;
         world.set(fog, Fog, { density: gradeFog }).unwrap();
         cameraRig.setSway(gradeSway);
-        if (lampSpot && lampBase) {
+        {
           // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动
           const flicker = Math.sin(lampClock * 7.1) * 0.028 + Math.sin(lampClock * 17.3) * 0.018;
           const fade = 0.94 + flicker * gradeFlicker;
           trialFlicker = Math.max(0, trialFlicker - delta);
-          world.set(lampSpot, SpotLight, { intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) }).unwrap();
-          world.set(lampSpot, Transform, {
+          setLamp({ intensity: lampBase.intensity * fade * gradeLamp * (trialFlicker > 0 ? .25 : 1) });
+          world.set(lamp, Transform, {
             pos: [
               Math.sin(lampClock * 0.42) * 0.035,
               (lampBase.pos[1] ?? 0) - lampDrop,
@@ -1124,7 +1139,22 @@ export const probe: Plugin.Object<ProbeConfig> = {
         itemGrid.setHover(hover);
         postScene({ channel: sceneChannel, type: 'itemHover', hover });
       };
+      let platformPaused = false;
+      let resumeTable = false;
       const onSceneControl = ({ data }: MessageEvent<unknown>) => {
+        if (data && typeof data === 'object' && 'channel' in data && data.channel === 'blood-ante.platform'
+            && 'paused' in data && typeof data.paused === 'boolean') {
+          if (platformPaused === data.paused) return;
+          platformPaused = data.paused;
+          if (platformPaused) {
+            resumeTable = !!latestState && !latestState.paused && latestState.phase !== 'idle';
+            if (resumeTable) sessionRef?.dispatch({ type: 'pause' });
+          } else if (resumeTable) {
+            resumeTable = false;
+            sessionRef?.dispatch({ type: 'resume' });
+          }
+          return;
+        }
         if (!isSceneControlMessage(data)) return;
         if (data.type === 'trialMove') {
           guideCamera.move(data.shot, data.id, viewportAspect(), reducedMotion);
@@ -1173,6 +1203,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         before: [PROPAGATE_TRANSFORMS_SYSTEM],
         queries: [],
         fn: () => {
+          if (platformPaused) return;
           const delta = world.getResource(Time).delta;
           if (corridor.update(delta)) {
             openingProps.update(corridor.opening,corridor.doorwayGlow);
@@ -1365,6 +1396,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
         fn: () => {
           // 兼容层 updatePlayerButtonPress / updateBossButtonPress 在场景循环里逐帧推进，
           // 只按机位 / 特写 / 道具演出收起；叙事期间同样要跑完在途按压并按机位隐藏。
+          if (platformPaused) return;
           const dt = latestState?.paused ? 0 : world.getResource(Time).delta;
           // 兼容层 updatePlayerButtonPress:4971-4975 只判机位 / 特写；updateBoss:3962-3966 额外判姿态
           const atTable = cameraRig.shot === 'table' && !closeup.active;
@@ -1525,7 +1557,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
           contractVisible: !!corridor.opening?.paper, ratVisible: !!corridor.opening?.rat, ratFollow: corridor.opening?.follow??0,
           gripClosed: corridor.opening?.paper?.close===1,
           ratAtHole: corridor.opening?.rat?.duck===1,
-          corridorShadow: corridor.shadow,
+          corridorShadow: corridor.shadow, spotLighting,
           corridorLight: world.get(chandelier, PointLight).unwrap().intensity,
           bossTrump: latestState?.bossTrump?.trump ?? null, resolvingTrump: !!finishTrump,
           shot: cameraRig.shot, cameraY: cameraRig.position[1], recoveryMs: closeup.playerElapsedMs,

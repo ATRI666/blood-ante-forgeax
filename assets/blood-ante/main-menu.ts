@@ -1,4 +1,5 @@
 import { readSettings, settingsKey } from './scene-audio.ts';
+import type { OpeningTrack } from './flight/music.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import { menuStyle } from './main-menu-style.ts';
 import { tableSkin } from './table-skin.ts';
@@ -7,6 +8,7 @@ import { guide } from './table-guide.ts';
 
 export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | null, start: (resume: boolean) => void) {
   const doc = root.ownerDocument, win = doc.defaultView!;
+  const music = doc.querySelector<OpeningTrack>('#ba-opening-music')?.music;
   const history = tutorialHistory(win);
   const add = <K extends keyof HTMLElementTagNameMap>(parent: HTMLElement, tag: K, text = '', cls = '') => {
     const el = doc.createElement(tag);
@@ -162,6 +164,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     };
     function save() {
       sound.setMasterVolume(muted ? 0 : volume);
+      music?.setVolume(sound.masterVolume);
       reflect();
       try { win.localStorage.setItem(settingsKey,JSON.stringify({v:1,volume,muted,quality})); }
       catch { note.textContent = '浏览器无法保存设置。'; }
@@ -191,6 +194,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     button(footer,'取消',() => dialog.close());
     button(footer,'确认退出',() => {
       exited = true;
+      music?.setExited(true);
       sound.stopCorridorDrone(.25);
       if (doc.fullscreenElement) void doc.exitFullscreen().catch(() => {});
       if (win.opener) win.close();
@@ -199,7 +203,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
       button(add(dialog,'footer'),'返回主界面',() => dialog.close()).focus();
     },'confirm');
     dialog.onclose = () => {
-      if (exited) { exited = false; activate(); }
+      if (exited) { exited = false; music?.setExited(false); activate(); }
     };
     dialog.showModal();
   };
@@ -211,6 +215,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
   const leave = (resume: boolean) => {
     if (leaving) return;
     leaving = true;
+    music?.fade();
     menu.inert = true;
     menu.classList.add('inactive');
     start(resume);
@@ -244,6 +249,7 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     },
     dispose() {
       alive = false;
+      if (!leaving) music?.dispose();
       win.removeEventListener('pointerdown',unlockOnGesture);
       win.removeEventListener('keydown',unlockOnGesture);
       win.removeEventListener('keydown',arrows);

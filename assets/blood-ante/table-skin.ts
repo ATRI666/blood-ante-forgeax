@@ -1,3 +1,4 @@
+import { promptStyle } from './prompt-line.ts';
 import { guideStyle } from './guide-style.ts';
 // Only mounted after leaving the corridor. Keep the lesson's own layers independent.
 export const tableSkin = `
@@ -16,10 +17,9 @@ export const tableSkin = `
 .ba-hud .ba-live,.ba-hud .ba-keys:not(:focus-within){position:absolute;clip-path:inset(50%);overflow:hidden;width:1px;height:1px;white-space:nowrap}
 .ba-hud .ba-keys:focus-within{pointer-events:auto;position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:16px;background:#07090a;padding:12px}
 .ba-keys button:focus-visible{outline:1px solid #d97845}
-.ba-hud .ba-notice,.ba-hud .ba-hint,.ba-hud .ba-banner{position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:90vw;width:max-content}
-.ba-notice:empty,.ba-hint:empty,.ba-banner:empty{display:none}
-.ba-hud .ba-notice,.ba-hud .ba-hint{padding:6px 12px;background:#000b;border:1px solid #ffffff14;color:#d9cfbea6;font-size:10px;letter-spacing:.15em;border-radius:2px;bottom:128px}
-.ba-hud .ba-hint{top:16vh;bottom:auto;border-color:#b4552d4d;color:#db956a}
+${promptStyle}
+.ba-hud .ba-banner{position:absolute;left:50%;transform:translateX(-50%);text-align:center;max-width:90vw;width:max-content}
+.ba-banner:empty{display:none}
 .ba-hud .ba-banner{top:8%;border:1px solid #b4552d4d;background:#0d1112cc;box-shadow:0 10px 15px #0009;backdrop-filter:blur(8px);padding:12px 32px;font:18px/28px Georgia,serif}
 .ba-hud .ba-banner small,.ba-rest small{font:9px/1.5 system-ui;letter-spacing:.45em;color:#d97845bf;text-transform:uppercase}
 .ba-hud .ba-banner p{font-size:11px}

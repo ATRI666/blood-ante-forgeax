@@ -9,11 +9,12 @@ export const corridorChannel = 'blood-ante/corridor';
 type Side = 'L' | 'R';
 type Phase = 'ready' | 'contract' | 'walk' | 'choose' | 'plate' | 'open' | 'black' | 'resuming' | 'done';
 export type CorridorAction =
-  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean }
+  | { readonly type: 'sync'; readonly resumeLevel: number | null; readonly reducedMotion: boolean; readonly flying?: boolean; readonly webGpuAvailable?: boolean }
   | { readonly type: 'paperLanded' }
   | { readonly type: 'approach'; readonly seconds: number }
   | { readonly type: 'resume' }
   | { readonly type: 'covered' }
+  | { readonly type: 'blackoutElapsed' }
   | { readonly type: 'skip' }
   | { readonly type: 'walk'; readonly readPaper?: boolean; readonly reducedMotion: boolean; readonly showSilhouette: boolean }
   | { readonly type: 'door'; readonly side: Side };
@@ -22,9 +23,13 @@ export type CorridorEvent =
   | { readonly type: 'phase'; readonly phase: Phase; readonly side: Side }
   | { readonly type: 'line'; readonly text: string | null }
   | { readonly type: 'audio'; readonly cue: 'plate' | 'door' | 'rush' | 'rustle' }
+  | { readonly type: 'audio'; readonly cue: 'rat'; readonly direction: number; readonly distant: boolean }
   | { readonly type: 'rushCover'; readonly opacity: number }
   | { readonly type: 'silhouette' };
 
+// Same duration on both clocks. Rendering may suspend simulation time while
+// the first room pipelines compile. The UI clock must never skip the first room frame.
+export const blackoutSeconds = (reduced: boolean) => reduced ? 2.2 : 2.9;
 const walkSeconds = 11;
 const walkEndZ = -10.4;
 const openSeconds = 1.1;
@@ -101,6 +106,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   let elapsed = 0;
   let idleClock=0;
   let flying=false;
+  let webGpuAvailable=true;
   let arrival=0;
   let opening:EntryFrame|null=null;
   let gazeX = 0;
@@ -127,6 +133,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
     emit({ type: 'line', text });
   };
   let covered=false;
+  let blackoutElapsed=false;
   let roomEntered=false;
   const open = () => {
     setPhase('open');
@@ -142,10 +149,14 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       flying = false;
       idleClock = 0;
     }
-    if (action.type === 'covered' && phase === 'black') covered=true;
+    if (phase === 'black') {
+      if (action.type === 'covered') covered = true;
+      if (action.type === 'blackoutElapsed') blackoutElapsed = true;
+    }
     if (action.type === 'sync') {
       if (phase === 'ready') {
         reducedMotion = action.reducedMotion;
+        webGpuAvailable = action.webGpuAvailable ?? webGpuAvailable;
         flying = !!action.flying && !reducedMotion;
         arrival=0;
         const level = action.resumeLevel;
@@ -179,6 +190,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
   return {
     bulb: node('Opal.001'),
     get opening(){return opening},
+    get webGpuAvailable(){return webGpuAvailable},
     get shadow(){
       if(phase==='walk' && showSilhouette && phaseTime>=8.94 && phaseTime<9.60)return 'walk';
       if(phase==='open' && side==='L' && !reducedMotion && phaseTime>=rushRevealAt && phaseTime<rushDashAt)return 'door';
@@ -209,7 +221,8 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       phaseTime += delta;
       if(phase==='ready'||phase==='contract')idleClock+=delta;
       if(phase==='contract'){
-        if(phaseTime>=1.88 && phaseTime-delta<1.88)emit({type:'audio',cue:'rustle'});
+        // The fingers brush the sheet before the louder flex, 0.5 s into the clip.
+        if(phaseTime>=1.69 && phaseTime<2.3 && phaseTime-delta<1.69)emit({type:'audio',cue:'rustle'});
         if(phaseTime>=readingSeconds){
           const carry=phaseTime-readingSeconds;
           setPhase('walk');phaseTime=carry;
@@ -304,7 +317,9 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           setPhase('black');
         }
       }
-      if (phase === 'black' && covered) {
+      // If the presentation port missed 'covered', allow a full fade plus
+      // the normal hold before taking the camera. Late replies are idempotent.
+      if (phase === 'black' && (covered || phaseTime >= blackoutSeconds(reducedMotion) + 1)) {
         // Render the room under the existing blackout. Once we give up the
         // camera, no later corridor frame may write the doorway transform.
         if (!roomEntered) {
@@ -312,7 +327,7 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
           roomEntered=true;
           return true;
         }
-        if (phaseTime >= (reducedMotion ? 2.2 : 2.9)) {
+        if (blackoutElapsed || phaseTime >= blackoutSeconds(reducedMotion)) {
           setPhase('done');
           return false;
         }
@@ -325,6 +340,10 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       if (flying && phase === 'ready' && opening) {
         opening.paper = null;
         opening.rat = null;
+      }
+      const rat = opening?.rat;
+      if (rat && opening?.audiblePass && rat.age >= .52 && rat.age < 1.1 && rat.age - delta < .52) {
+        emit({type:'audio', cue:'rat', direction:rat.dir, distant:phase==='walk'});
       }
       if(opening){[x,y,z]=opening.eye;roll=opening.roll}
       const pos = [x, y, z] as const;

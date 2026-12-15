@@ -7,6 +7,9 @@ export const recordedCues = {
   'chamber-click': 'preloadEmptyClick',
   'plate-drop': 'preloadPlateDrop',
   'rush-scare': 'preloadRushScare',
+  'paper-pickup': 'preloadPaperPickup',
+  'regret': 'preloadEndingMusic',
+  'rat-crossing': 'preloadRatCrossing',
 } as const;
 
 export type RecordedCue = keyof typeof recordedCues;

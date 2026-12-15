@@ -3,10 +3,9 @@ import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import {
   createBoxGeometry,
-  createCapsuleGeometry,
+  type StaticBoxPart,
   createCylinderGeometry,
   createMergedBoxesGeometry,
-  createPlaneGeometry,
 } from './table-voxel.ts';
 import { quat } from '@forgeax/engine/math';
 import { Materials, MeshFilter, MeshRenderer, Visibility, VisibilityStateValue } from '@forgeax/engine/render';
@@ -18,16 +17,9 @@ import { linearColor } from './table-layout.ts';
 /**
  * 原生血袋架。
  *
- * 几何与时序对齐兼容层 `src/scene/SceneManager.ts`：
- * - `BLOOD_RACK_LAYOUT`（417-456）：每格生命挂一只血袋（袋数 = maxHp）；
- *   玩家小架在桌面左前角，Boss 落地架在它左后侧，袋口露出桌沿之上。
- * - `buildBloodRack`（8482-8631）：底座 / 立杆 / 横杆 / 汇流管 + 每袋的挂片、外壳、
- *   液体、标签、短管；`syncBlood`（8444-8480）掉血从右往左排空、回血注满，maxHp 变了整架重建。
- *
- * 与兼容层的已知差异（未验证，需截图对照）：
- * - 汇流管到各自一侧的细管（`TubeGeometry` + CatmullRom）**尚未移植**；
- * - 外壳透明用引擎 `renderState.blend` + `depthWriteEnabled: false` 近似，未验证排序表现；
- * - 兼容层的 `castShadow` / `receiveShadow` 在引擎 `MeshRenderer` 上没有对应字段，未设置。
+ * 一袋一格生命。以哑光封边、暗色内衬和独立液面表现满空，
+ * 不依赖透明材质的排序、镜面高光或桌灯方向。
+ * 数值变化只更新液面；换层时按最大生命重建整架。
  */
 
 type Vector = readonly [number, number, number];
@@ -46,33 +38,25 @@ interface RackLayout {
   readonly bagH: number;
 }
 
-const BLOOD_RACK_LAYOUT: Readonly<Record<ActorId, RackLayout>> = {
+export const BLOOD_RACK_LAYOUT: Readonly<Record<ActorId, RackLayout>> = {
   player: {
     x: -0.98, y: TABLE_TOP, z: 1.3, yaw: 0.26,
-    poleH: 0.46, baseR: 0.075, spacing: 0.068, bagW: 0.058, bagH: 0.105,
+    poleH: 0.49, baseR: 0.075, spacing: 0.116, bagW: 0.090, bagH: 0.154,
   },
   boss: {
     // 哥特桌后沿伸到 z=-2.74，落地架得退到桌外，否则立杆会插进桌板
-    x: -1.62, y: 0, z: -3.05, yaw: 0.42,
-    poleH: 1.62, baseR: 0.16, spacing: 0.092, bagW: 0.075, bagH: 0.14,
+    x: -1.62, y: 0, z: -3.05, yaw: 0.26,
+    poleH: 1.74, baseR: 0.16, spacing: 0.205, bagW: 0.164, bagH: 0.280,
   },
 };
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-/** 与 three.js `transparent: true, depthWrite: false` 等价的引擎混合状态。 */
-const ALPHA_BLEND = {
-  color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-  alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
-} as const;
-
 interface Bag {
   readonly bx: number;
   readonly liquid: EntityHandle;
-  readonly shell: EntityHandle;
-  /** 逻辑填充（0/1）：与兼容层 `bag.fill` 同义 */
-  fill: number;
+  readonly meniscus: EntityHandle;
   /** 当前可见填充：与兼容层 `bag.liquid.scale.y` 同义 */
   visual: number;
   from: number;
@@ -108,10 +92,10 @@ export function tableBloodRack(
   const barQuat = quat.fromEuler(quat.create(), 0, 0, Math.PI / 2, 'YXZ');
 
   const bagCenterY = cfg.poleH - 0.02 - cfg.bagH / 2;
-  const liquidH = cfg.bagH * 0.72;
-  const bottomY = bagCenterY - cfg.bagH * 0.36;
-  const manifoldY = cfg.poleH - 0.02 - cfg.bagH - 0.032;
-  const shellDepth = (fill: number) => 0.5 * (0.72 + 0.28 * Math.min(1, fill * 1.4));
+  const { bagH: h, bagW: w } = cfg;
+  const liquidH = h * 0.74;
+  const bottomY = bagCenterY - liquidH / 2;
+  const manifoldY = cfg.poleH - 0.02 - h - 0.032;
 
   let rack: Rack | null = null;
 
@@ -123,6 +107,7 @@ export function tableBloodRack(
   ): EntityHandle => {
     const entity = world.spawn(
       { component: ChildOf, data: { parent: owner } },
+      { component: Visibility, data: { state: VisibilityStateValue.inherited } },
       { component: Transform, data },
       { component: MeshFilter, data: { assetHandle: mesh } },
       { component: MeshRenderer, data: { materials: [material] } },
@@ -132,14 +117,19 @@ export function tableBloodRack(
 
   const writeBag = (bag: Bag) => {
     const f = bag.visual;
+    const y = bottomY + liquidH * f;
     world.set(bag.liquid, Transform, {
-      pos: [bag.bx, bottomY + (liquidH * f) / 2, 0],
+      pos: [bag.bx, (bottomY + y) / 2, w * 0.165],
       scale: [1, Math.max(0.001, f), 1],
     }).unwrap();
-    world.set(bag.shell, Transform, {
-      pos: [bag.bx, bagCenterY, 0],
-      scale: [1, 1, shellDepth(f)],
+    // The top seam travels with the liquid. Hide both meshes when fully drained.
+    world.set(bag.meniscus, Transform, {
+      pos: [bag.bx, y, w * 0.214],
+      scale: [1, Math.max(0.001, f), 1],
     }).unwrap();
+    const state = f < 0.005 ? VisibilityStateValue.hidden : VisibilityStateValue.inherited;
+    world.set(bag.liquid, Visibility, { state }).unwrap();
+    world.set(bag.meniscus, Visibility, { state }).unwrap();
   };
 
   const disposeRack = () => {
@@ -167,43 +157,47 @@ export function tableBloodRack(
     };
 
     const metal = material(Materials.standard({
-      baseColor: [...linearColor(0x8f959b), 1], metallic: 0.82, roughness: 0.38,
+      baseColor: [...linearColor(0x454143), 1], metallic: 0.22, roughness: 0.87,
     }));
-    const shell = material(Materials.standard({
-      baseColor: [...linearColor(0xe6dfd0), 0.16], metallic: 0, roughness: 0.12,
-      renderState: { blend: ALPHA_BLEND, depthWriteEnabled: false },
-    }));
-    const blood = material(Materials.standard({
-      baseColor: [...linearColor(0x6e0b0c), 1], metallic: 0.05, roughness: 0.32,
-      emissive: linearColor(0x230303),
-    }));
-    const tube = material(Materials.standard({
-      baseColor: [...linearColor(0x3d1114), 1], metallic: 0.1, roughness: 0.55,
-    }));
-    const label = material(Materials.standard({
-      baseColor: [...linearColor(0xc4b8a2), 1], metallic: 0, roughness: 0.9,
-    }));
-    const hook = material(Materials.standard({
-      baseColor: [...linearColor(0xb08a45), 1], metallic: 0.9, roughness: 0.3,
-    }));
+    const matte = (color: number) => material(Materials.unlit([...linearColor(color), 1]));
+    const edge = matte(0x887968);
+    const lining = matte(0x211d21);
+    const blood = matte(0xad1822);
+    const surface = matte(0xd0473c);
+    const hook = matte(0x987143);
+    const tube = matte(0x422129);
 
     const span = cfg.spacing * (maxHp - 1);
     const baseMesh = mesh(createCylinderGeometry(cfg.baseR, cfg.baseR * 1.18, 0.022, 20).unwrap());
     const poleMesh = mesh(createCylinderGeometry(0.009, 0.009, cfg.poleH, 10).unwrap());
-    const barMesh = mesh(createCylinderGeometry(0.007, 0.007, span + 0.06, 8).unwrap());
+    const barMesh = mesh(createCylinderGeometry(0.007, 0.007, span + w + 0.012, 8).unwrap());
     const manifoldMesh = mesh(createCylinderGeometry(0.005, 0.005, span + 0.02, 8).unwrap());
-    const shellMesh = mesh(
-      createCapsuleGeometry(cfg.bagW / 2, Math.max(0.01, cfg.bagH - cfg.bagW), 4, 10).unwrap(),
-    );
-    // 整架所有静态金属挂片合批为 1 个 Mesh（maxHp DC -> 1 DC）
-    const tabParts = Array.from({ length: maxHp }, (_, i) => ({
-      pos: [(i - (maxHp - 1) / 2) * cfg.spacing, cfg.poleH - 0.011, 0] as const,
-      size: [0.008, 0.022, 0.008] as const,
-    }));
-    const tabsMesh = mesh(createMergedBoxesGeometry(tabParts).unwrap());
-    const stubMesh = mesh(createCylinderGeometry(0.0042, 0.0042, 0.032, 6).unwrap());
-    const liquidMesh = mesh(createBoxGeometry(cfg.bagW * 0.66, liquidH, cfg.bagW * 0.3).unwrap());
-    const labelMesh = mesh(createPlaneGeometry(cfg.bagW * 0.44, cfg.bagH * 0.2).unwrap());
+    // Batch the fixed parts by finish. The front sits toward local +Z.
+    const shells: StaticBoxPart[] = [], windows: StaticBoxPart[] = [];
+    const clips: StaticBoxPart[] = [], outlets: StaticBoxPart[] = [];
+    for (let i = 0; i < maxHp; i++) {
+      const x = (i - (maxHp - 1) / 2) * cfg.spacing;
+      // Pressed corners, narrow sealed ends, dark window and crimped neck.
+      shells.push(
+        {pos: [x,bagCenterY,0], size: [w,h*.86,w*.20]},
+        {pos: [x,bagCenterY,0], size: [w*.84,h*.94,w*.17]},
+        {pos: [x,bagCenterY,0], size: [w*.60,h,w*.14]},
+      );
+      windows.push({pos: [x,bagCenterY,w*.115],size: [w*.83,h*.77,w*.042]});
+      clips.push(
+        {pos: [x,cfg.poleH-.013,0],size: [w*.14,.034,w*.11]},
+        {pos: [x,bagCenterY+h*.448,w*.10],size: [w*.46,h*.049,w*.055]},
+        {pos: [x,bagCenterY-h*.455,w*.092],size: [w*.27,h*.055,w*.05]},
+      );
+      outlets.push({pos: [x,manifoldY+.016,0],size: [w*.104,.034,w*.104]});
+    }
+    // Bridge the rear pole to the crossbar without crossing the middle bag.
+    clips.push({pos:[0,cfg.poleH,-w*.11],size:[.022,.018,w*.25]});
+    const liquidMesh = mesh(createBoxGeometry(w*.79,liquidH,w*.076).unwrap());
+    const surfaceMesh = mesh(createMergedBoxesGeometry([
+      {pos:[0,-h*.019,0],size:[w*.79,h*.038,w*.012]},
+      {pos:[-w*.314,-h*.112,0],size:[w*.046,h*.148,w*.012]},
+    ]).unwrap());
 
     const root = world.spawn(
       { component: ChildOf, data: { parent } },
@@ -233,7 +227,7 @@ export function tableBloodRack(
     entities.push(pick);
 
     entities.push(spawn(root, baseMesh, metal, { pos: [0, 0.011, 0] }));
-    entities.push(spawn(root, poleMesh, metal, { pos: [0, cfg.poleH / 2, 0] }));
+    entities.push(spawn(root, poleMesh, metal, { pos: [0, cfg.poleH / 2, -w*.22] }));
     entities.push(spawn(root, barMesh, metal, {
       pos: [0, cfg.poleH, 0],
       quat: [barQuat[0]!, barQuat[1]!, barQuat[2]!, barQuat[3]!],
@@ -243,23 +237,24 @@ export function tableBloodRack(
       quat: [barQuat[0]!, barQuat[1]!, barQuat[2]!, barQuat[3]!],
     }));
 
-    entities.push(spawn(root, tabsMesh, hook, {}));
+    const batch = (parts: StaticBoxPart[], finish: AssetHandle<'material'>) =>
+      entities.push(spawn(root, mesh(createMergedBoxesGeometry(parts).unwrap()), finish, {}));
+    batch(shells, edge);
+    batch(windows, lining);
+    batch(clips, hook);
+    batch(outlets, tube);
 
     const bags: Bag[] = [];
     for (let i = 0; i < maxHp; i += 1) {
       const bx = (i - (maxHp - 1) / 2) * cfg.spacing;
-      entities.push(spawn(root, stubMesh, tube, { pos: [bx, manifoldY + 0.016, 0] }));
-      const shellEntity = spawn(root, shellMesh, shell, { pos: [bx, bagCenterY, 0] });
-      const liquidEntity = spawn(root, liquidMesh, blood, { pos: [bx, bagCenterY, 0] });
-      entities.push(shellEntity, liquidEntity);
-      entities.push(spawn(root, labelMesh, label, {
-        pos: [bx, bagCenterY + cfg.bagH * 0.14, cfg.bagW * 0.27],
-      }));
+      const liquidEntity = spawn(root, liquidMesh, blood, {});
+      const meniscus = spawn(root, surfaceMesh, surface, {});
+      entities.push(liquidEntity, meniscus);
 
       const fill = i < hp ? 1 : 0;
       const bag: Bag = {
-        bx, liquid: liquidEntity, shell: shellEntity,
-        fill, visual: fill, from: fill, target: fill,
+        bx, liquid: liquidEntity, meniscus,
+        visual: fill, from: fill, target: fill,
         elapsed: 0, delay: 0, duration: 0.001, animating: false,
       };
       writeBag(bag);
@@ -287,11 +282,16 @@ export function tableBloodRack(
         const bag = rack.bags[i]!;
         const target = i < hp ? 1 : 0;
         const from = bag.visual;
-        if (Math.abs(from - target) < 0.01) continue;
-        if (drain && bag.fill === target) continue;
+        // Repeated snapshots must not restart a drain or a refill.
+        if (bag.target === target) continue;
+        if (Math.abs(from - target) < 0.01) {
+          bag.animating = false;
+          bag.visual = bag.target = target;
+          writeBag(bag);
+          continue;
+        }
         bag.from = from;
         bag.target = target;
-        bag.fill = target;
         bag.delay = (rack.bags.length - 1 - i) * 0.04;
         bag.duration = (0.5 + Math.abs(from - target) * 0.18) * (drain ? 5 / 3 : 1);
         bag.elapsed = 0;

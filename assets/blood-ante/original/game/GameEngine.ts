@@ -1,3 +1,4 @@
+import { BossLimits, readTable, chooseTrump, shouldHit } from './BossStrategy.ts'
 import gameData from '../data/game.json'
 
 export type ActorId = 'player' | 'boss'
@@ -268,6 +269,7 @@ export type GameEvent =
       readonly resumed?: boolean
       readonly levelIndex: number
       readonly carryOver: readonly ItemId[]
+      readonly bossCarryOver: readonly ItemId[]
       readonly runRounds: number
     }
   | { readonly type: 'gameOver'; readonly winner: ActorId }
@@ -381,10 +383,10 @@ export function evaluateHand(cards: readonly Card[], target = 21): HandState {
  * 对手的展示手牌：第 2 张起手牌默认扣住，直到亮牌阶段。
  * 点数额仍按真实手牌计算，UI 只隐藏牌面。
  */
-function withHoleCard(hand: HandState, hidden: boolean): HandState {
+function withHoleCard(hand: HandState, hidden: boolean, holeIndex = 1): HandState {
   return {
     ...hand,
-    visible: hand.cards.map((card, index) => (hidden && index === 1 ? null : card)),
+    visible: hand.cards.map((card, index) => (hidden && index === holeIndex ? null : card)),
   }
 }
 
@@ -399,6 +401,7 @@ class ActorRuntime {
   stayed = false
   gunCuffed = false
   sawBoost = 0
+  holeIndex = 1
   itemsUsedThisTurn = 0
 
   constructor(id: ActorId, hp: number) {
@@ -566,6 +569,8 @@ export class GameEngine {
   /** 层间三选一选中的道具：beginLevel 会重建 Actor，必须先寄存再注入 */
   private carryOver: ItemId[] = []
   private carryOverBoss: ItemId[] = []
+  private opening = { player: [] as ItemId[], boss: [] as ItemId[], rounds: 0 }
+  private limits = new BossLimits(0)
   private readonly listeners = new Set<GameEventListener>()
   private readonly delays = new Set<PausableDelay>()
   private readonly resumeWaiters = new Set<() => void>()
@@ -631,7 +636,7 @@ export class GameEngine {
   }
 
   /** 从层首检查点继续：血袋与补给重置，不保留局内手牌 */
-  startAtLevel(levelIndex: number, carryOver: readonly ItemId[] = [], runRounds?: number): void {
+  startAtLevel(levelIndex: number, carryOver: readonly ItemId[] = [], runRounds?: number, bossCarryOver: readonly ItemId[] = [], retry = false): void {
     if (this.destroyed) return
     const index = Math.max(0, Math.min(this.levelList.length - 1, Math.floor(levelIndex)))
     if (this.started) this.cancelTimers()
@@ -640,20 +645,20 @@ export class GameEngine {
     this.runRounds = typeof runRounds === 'number' && Number.isSafeInteger(runRounds) && runRounds > 0 ? runRounds : 0
     this.paused = false
     this.carryOver = [...carryOver]
-    this.carryOverBoss = []
+    this.carryOverBoss = [...bossCarryOver]
     this.bossSupplyOptions = []
     this.bossSupplyPick = null
     this.logLines = []
     this.log('你从门缝里退回上一层，血袋重新注满。')
-    void this.beginLevel(index, this.generation, runRounds !== undefined)
+    void this.beginLevel(index, this.generation, !retry && runRounds !== undefined)
   }
 
-  /** 死亡后从本层重来；不保留旧手牌与旧补给 */
+  /** 死亡后从本层重来；恢复层首双方补给，不继承层内变动 */
   retryLevel(): boolean {
     if (this.phase !== 'gameOver') {
       return this.reject('现在还不能重来。')
     }
-    this.startAtLevel(this.levelIndex)
+    this.startAtLevel(this.levelIndex, this.opening.player, this.opening.rounds, this.opening.boss, true)
     return true
   }
 
@@ -707,6 +712,7 @@ export class GameEngine {
     if (this.inputLocked) {
       return this.reject('上一张牌还在飞。')
     }
+    if (!this.deck.length) return this.reject('牌堆已空，请停牌或使用王牌。')
     this.dispatch({ type: 'playerTableAction', action: 'hit' })
     if (this.presentationGate) {
       this.queuePlayerAction(150, () => this.finishPlayerHit())
@@ -902,6 +908,7 @@ export class GameEngine {
   private async beginLevel(index: number, token: number, resumed = false): Promise<void> {
     if (!this.alive(token)) return
     this.levelIndex = index
+    this.limits = new BossLimits(index)
     this.phase = 'reloading'
     this.round = 0
     this.roundTarget = 21
@@ -917,7 +924,7 @@ export class GameEngine {
     this.bossSupplyOptions = []
     this.bossSupplyPick = null
     const level = this.currentLevel()
-    this.player = new ActorRuntime('player', level.playerHp)
+    this.player = new ActorRuntime('player', this.trial ? 2 : level.playerHp)
     if (this.trial) this.player.hp = 1
     this.boss = new ActorRuntime('boss', level.hp)
     if (this.carryOver.length > 0) {
@@ -935,7 +942,7 @@ export class GameEngine {
       const carried = this.carryOverBoss
       this.carryOverBoss = []
       for (const item of carried) {
-        if (!this.canHoldItem(this.boss, item)) break
+        if (!this.canHoldItem(this.boss, item) || !this.limits.canReceive(item, this.boss.items)) continue
         this.boss.items.push(item)
       }
       this.log(
@@ -950,12 +957,14 @@ export class GameEngine {
     }
     this.log(`—— 第 ${index + 1} 层 · ${level.title} ——`)
     this.log(`「${level.name}」把一枚生锈的转轮推到你面前。`)
+    this.opening = { player: [...this.player.items], boss: [...this.boss.items], rounds: this.runRounds }
     // 进入新层即是一个可继续的检查点：血袋与补给已按本层重置
     this.dispatch({
       type: 'checkpoint',
       ...(resumed ? { resumed: true } : {}),
       levelIndex: index,
       carryOver: [...this.player.items],
+      bossCarryOver: [...this.boss.items],
       runRounds: this.runRounds,
     })
     this.dispatch({
@@ -982,6 +991,8 @@ export class GameEngine {
     this.tableTrumps = { player: [], boss: [] }
     this.holeRevealed = false
     this.playerHoleRevealed = false
+    this.limits.newRound(this.round)
+    this.player.holeIndex = this.boss.holeIndex = 1
     this.player.itemsUsedThisTurn = 0
     this.boss.itemsUsedThisTurn = 0
     this.retainOneTrump(this.player)
@@ -1113,8 +1124,7 @@ export class GameEngine {
       if (this.boss.trumps.length === trumpCount) break
     }
 
-    const target = this.bossTarget(profile, profile.personality)
-    const wantHit = !this.trial && !this.boss.hand.busted && this.boss.hand.total < target
+    const wantHit = !this.trial && shouldHit(this.tableRead(), profile.personality, profile.standAt)
     if (wantHit) {
       this.dispatch({ type: 'bossBark', action: 'hit', hand: true })
       await this.wait(150)
@@ -1140,7 +1150,7 @@ export class GameEngine {
       if (!this.alive(token) || this.phase !== 'bossTurn') return
       this.boss.stayed = true
       this.boss.standing = true
-      this.log(`「${this.currentLevel().name}」停牌在 ${this.boss.hand.total} 点。`)
+      this.log(`「${this.currentLevel().name}」停牌。`)
     }
 
     this.publish()
@@ -1171,11 +1181,11 @@ export class GameEngine {
     this.player.hand = withHoleCard(this.player.hand, false)
     this.boss.hand = withHoleCard(this.boss.hand, false)
     if (wasPlayerHidden) {
-      const hole = this.player.hand.cards[1]
+      const hole = this.player.hand.cards[this.player.holeIndex]
       if (hole) this.log(`你亮出暗牌 ${formatCard(hole)}，共 ${this.player.hand.total} 点。`)
     }
     if (wasBossHidden) {
-      const hole = this.boss.hand.cards[1]
+      const hole = this.boss.hand.cards[this.boss.holeIndex]
       if (hole) {
         this.log(`它亮出底牌 ${formatCard(hole)}，共 ${this.boss.hand.total} 点。`)
       }
@@ -1211,7 +1221,7 @@ export class GameEngine {
       if (mine) this.log(`你从桌下摸到了【${ITEM_CATALOG[mine].name}】。`)
       else this.log('你的背包已满，摸不到新道具。')
       if (theirs) this.log(`它也摸到了【${ITEM_CATALOG[theirs].name}】。`)
-      this.log('轮盘发出空转的咔哒声。双方各摸一件补给。')
+      this.log('轮盘发出空转的咔哒声。按双方可获得的道具发放补给。')
       this.dispatch({ type: 'tie', player: playerTotal, boss: bossTotal })
       this.publish()
       // 平局补给走左托盘弹现：双方同时弹一件，播完再开下一回合
@@ -1242,7 +1252,7 @@ export class GameEngine {
       if (winner === 'player') this.lastPerfectWin = true
       this.log(bonus
         ? `${winner === 'player' ? '你' : '它'}满点收局。发牌人多推来一件【${ITEM_CATALOG[bonus].name}】。`
-        : `${winner === 'player' ? '你' : '它'}满点收局，但背包已经塞不下了。`)
+        : `${winner === 'player' ? '你' : '它'}满点收局，没有可领取的道具。`)
       this.dispatch({ type: 'perfectWin', actor: winner, item: bonus })
       if (bonus) {
         this.publish()
@@ -1541,10 +1551,11 @@ export class GameEngine {
     return shuffle(this.unlockedItems(), this.rng).slice(0, count)
   }
 
-  /** Boss 与玩家使用同一份已解锁道具池 */
+  /** 门前抽取沿用本层解锁池，限制按接收层判断。 */
   private rollBossSupplyOptions(count: number): ItemId[] {
     if (count <= 0) return []
-    return shuffle([...this.unlockedItems()], this.rng).slice(0, count)
+    const next = new BossLimits(this.levelIndex + 1)
+    return shuffle(this.unlockedItems().filter(item => next.canReceive(item, [])), this.rng).slice(0, count)
   }
 
   useTrump(index: number, trumpId?: TrumpId): boolean {
@@ -1580,7 +1591,7 @@ export class GameEngine {
     const trumpIndex = trumpId ? actor.trumps.indexOf(trumpId) : index
     const trump = actor.trumps[trumpIndex]
     // A stale selection must not spend another card or interrupt the current hand.
-    if (!trump) return false
+    if (!trump || (actor === this.boss && !this.limits.canPlay(trump))) return false
     const foe = actor.id === 'player' ? this.boss : this.player
     let detail: string | null = null
 
@@ -1603,6 +1614,7 @@ export class GameEngine {
       const nextCards = targetActor.hand.cards.filter((_, i) => i !== cardIndex)
       const card = targetActor.hand.cards[cardIndex]
       if (!card) return this.reject('没有可以弹回的明牌。')
+      if (cardIndex < targetActor.holeIndex) targetActor.holeIndex -= 1
       targetActor.hand = evaluateHand(nextCards, this.roundTarget)
       this.deck.push(card)
       this.deck = shuffle(this.deck, this.rng)
@@ -1665,6 +1677,7 @@ export class GameEngine {
     }
 
     if (detail === null) return false
+    if (actor === this.boss) this.limits.playTrump()
     this.standPassDirty = true
     actor.trumps.splice(trumpIndex, 1)
     this.log(`${actorLabel(actor.id)}使用了【${TRUMP_CATALOG[trump].name}】。${detail}`)
@@ -1703,7 +1716,7 @@ export class GameEngine {
 
   private preserveHoleCard(actor: ActorRuntime): void {
     const revealed = actor.id === 'boss' ? this.holeRevealed : this.playerHoleRevealed
-    if (!revealed) actor.hand = withHoleCard(actor.hand, true)
+    if (!revealed) actor.hand = withHoleCard(actor.hand, true, actor.holeIndex)
   }
 
   private reevaluateActorHand(actor: ActorRuntime): void {
@@ -1731,45 +1744,15 @@ export class GameEngine {
     }
   }
 
+  // No deck contents, opponent totals, private flags or opponent trumps enter the strategy.
+  private tableRead() {
+    return readTable(this.boss.hand.cards.map(c => c.rank),
+      this.player.hand.visible.map(c => c?.rank ?? null), this.player.stayed, this.roundTarget, this.boss.holeIndex)
+  }
+
   private chooseBossTrump(): number | null {
-    // The decision loop uses null for a missing card. Index zero is a valid play.
-    const indexOf = (id: TrumpId): number | null => {
-      const index = this.boss.trumps.indexOf(id)
-      return index < 0 ? null : index
-    }
-    if (this.boss.hand.busted) {
-      const index = indexOf('return')
-      if (index !== null) {
-        const cardIndex = this.lastVisibleCardIndex(this.boss)
-        const card = cardIndex === null ? null : this.boss.hand.cards[cardIndex]
-        if (card && this.boss.hand.total - card.rank <= this.roundTarget) return index
-      }
-    }
-    if (this.boss.hand.total < this.roundTarget && this.boss.hand.total < this.player.hand.total) {
-      const preferred = this.roundTarget >= 27 ? 'go27' : this.roundTarget >= 24 ? 'go24' : null
-      if (preferred && indexOf(preferred) !== null) return indexOf(preferred)
-    }
-    if (
-      this.wouldLose() &&
-      indexOf('exchange') !== null &&
-      this.lastVisibleCardIndex(this.boss) !== null &&
-      this.lastVisibleCardIndex(this.player) !== null
-    ) return indexOf('exchange')
-    for (let rank = 2; rank <= 7; rank += 1) {
-      const id = `card${rank}` as TrumpId
-      const index = indexOf(id)
-      const next = this.boss.hand.total + rank
-      if (index !== null && next <= this.roundTarget && next > this.boss.hand.total) return index
-    }
-    if (this.tableTrumps.player.some((id) => id === 'go24' || id === 'go27') && indexOf('destroy') !== null) {
-      return indexOf('destroy')
-    }
-    if (this.boss.trumps.length < 2 && indexOf('happiness') !== null) return indexOf('happiness')
-    if (!this.player.hand.busted && this.deck.length > 0 && indexOf('love') !== null) {
-      const lowest = Math.min(...this.deck.map((card) => card.rank))
-      if (this.player.hand.total + lowest > this.roundTarget) return indexOf('love')
-    }
-    return null
+    if (this.trial) return null
+    return chooseTrump(this.tableRead(), this.boss.trumps, this.limits, this.tableTrumps.player.length > 0)
   }
 
   private applyItem(actor: ActorRuntime, item: ItemId, target?: ItemId): boolean {
@@ -1804,6 +1787,7 @@ export class GameEngine {
   }
 
   private applyItemEffect(actor: ActorRuntime, item: ItemId, target?: ItemId): boolean {
+    if (actor === this.boss && !this.limits.canUse(item)) return false
     const index = actor.items.indexOf(item)
     if (index === -1) {
       return this.reject(`${actorLabel(actor.id)}没有【${ITEM_CATALOG[item].name}】。`)
@@ -1811,6 +1795,7 @@ export class GameEngine {
     const result = this.resolveItemEffect(actor, item, target)
     if (!result.ok || result.detail === null) return false
     actor.items.splice(index, 1)
+    if (actor === this.boss) this.limits.useItem(item)
     actor.itemsUsedThisTurn += 1
     this.log(`${actorLabel(actor.id)}使用了【${ITEM_CATALOG[item].name}】。${result.detail}`)
     this.dispatch({ type: 'itemUsed', actor: actor.id, item, detail: result.detail, ...result.visual })
@@ -1930,106 +1915,35 @@ export class GameEngine {
 
   private chooseBossItem(): ItemId | null {
     const me = this.boss
-    const foe = this.player
-    const has = (id: ItemId): boolean => me.items.includes(id)
+    const has = (id: ItemId) => me.items.includes(id) && this.limits.canUse(id)
+    const known = this.revealedBy.boss
+    const { remaining, liveRemaining } = this.cylinder
+    const chance = known === 'live' ? 1 : known === 'blank' || !remaining ? 0 : liveRemaining / remaining
     if (has('sedative') && me.hp < me.maxHp) return 'sedative'
+    if (has('magnifier') && known === null && remaining > 0) return 'magnifier'
+    if (has('hammer') && chance < 0.5) return 'hammer'
+    if (has('aegis') && chance <= 0.5 && liveRemaining > 0 && !known) return 'aegis'
+    if (has('saw') && me.sawBoost === 0 && chance >= 0.5) return 'saw'
+    if (has('handcuffs') && !this.player.gunCuffed && chance < 1 && known !== 'blank') return 'handcuffs'
+    if (has('gloves') && this.player.items.some(id => id !== 'gloves')) return 'gloves'
     if (has('iou') && me.hp > 2 && me.hp < me.maxHp) return 'iou'
-    if (has('magnifier') && this.revealedBy.boss === null && this.cylinder.remaining > 0) return 'magnifier'
-    // 护心镜是「跳过哑弹」：当前空膛、后面还压着实弹时退掉它，把实弹顶上膛口。
-    // 已经看穿这一发是空膛就不用镜子，直接留给自己自射跳过本轮。
-    if (
-      has('aegis') &&
-      this.cylinder.current === 'blank' &&
-      this.cylinder.liveRemaining > 0 &&
-      this.revealedBy.boss !== 'blank'
-    ) return 'aegis'
-    if (has('saw') && me.sawBoost === 0 && this.cylinder.current === 'live') return 'saw'
-    if (has('hammer') && this.cylinder.current === 'blank') return 'hammer'
-    if (has('handcuffs') && !foe.gunCuffed) return 'handcuffs'
-    if (has('gloves') && foe.items.some((id) => id !== 'gloves')) return 'gloves'
     return null
-  }
-
-  private wouldLose(): boolean {
-    const mine = this.boss.hand.total
-    const theirs = this.player.hand.total
-    if (this.boss.hand.busted && this.player.hand.busted) return mine >= theirs
-    if (this.boss.hand.busted) return true
-    if (this.player.hand.busted) return false
-    return mine < theirs
-  }
-
-  private bossTarget(profile: BossProfile, personality: BossPersonality): number {
-    if (this.player.hand.busted) return 0
-    const mine = this.boss.hand.total
-    const theirs = this.player.hand.total
-    const visible = this.playerVisibleTotal()
-    let target = profile.standAt
-
-    if (personality === 'cautious') {
-      if (this.player.stayed) {
-        const tooGreedy = theirs >= this.roundTarget - 3
-        if (!tooGreedy) target = Math.max(target, Math.min(this.roundTarget, theirs + 1))
-      }
-    } else if (personality === 'gambler') {
-      if (this.player.stayed) {
-        if (theirs >= this.roundTarget - 3 && mine <= this.roundTarget - 5) target = this.roundTarget
-        else if (theirs <= this.roundTarget - 5 && mine >= this.roundTarget - 4) target = mine
-        else target = Math.max(target, Math.min(this.roundTarget, theirs + 1))
-      } else if (mine < visible) {
-        target = Math.max(target, Math.min(this.roundTarget, visible + 1))
-      }
-    } else {
-      const risk = this.bustRisk()
-      target += this.executionerAdjustment()
-      if (risk > 0.62) target = Math.min(target, mine)
-      else if (risk < 0.25) target = Math.max(target, this.roundTarget)
-      else if (this.player.stayed) target = Math.max(target, Math.min(this.roundTarget, theirs + 1))
-    }
-    return Math.max(0, Math.min(this.roundTarget, target))
-  }
-
-  /** 玩家明牌点数（不含扣住的底牌） */
-  private playerVisibleTotal(): number {
-    const visible = this.player.hand.visible.filter((card): card is Card => card !== null)
-    return evaluateHand(visible).total
-  }
-
-  /** 估计剩余牌堆里「再摸一张会爆」的概率，换算成停牌线的微调 */
-  private executionerAdjustment(): number {
-    const risk = this.bustRisk()
-    if (risk > 0.62) return -3
-    if (risk > 0.45) return -1
-    if (risk < 0.25) return 1
-    return 0
-  }
-
-  private bustRisk(): number {
-    const total = this.roundTarget - this.boss.hand.total
-    if (total <= 0) return 1
-    let bust = 0
-    let count = 0
-    for (const card of this.deck) {
-      count += 1
-      if (card.rank > total) bust += 1
-    }
-    if (count === 0) return 0
-    return bust / count
   }
 
   private dealTo(actor: ActorRuntime): void {
     const card = this.drawCard()
     let hand = evaluateHand([...actor.hand.cards, card], this.roundTarget)
     const revealed = actor.id === 'boss' ? this.holeRevealed : this.playerHoleRevealed
-    if (!revealed && hand.cards.length >= 2) hand = withHoleCard(hand, true)
+    if (!revealed) hand = withHoleCard(hand, true, actor.holeIndex)
     actor.hand = hand
     this.dispatch({ type: 'cardDealt', actor: actor.id, card })
     // 双方的第 2 张起手牌都是暗牌，日志不能提前报出牌面
-    const concealed = !revealed && actor.hand.cards.length === 2
+    const concealed = !revealed && actor.hand.cards.length === actor.holeIndex + 1
     this.log(
       concealed
         ? `${actor.id === 'player' ? '你' : '它'}扣下一张暗牌。`
-        : `${actorLabel(actor.id)}摸到 ${formatCard(card)}，${actor.hand.total} 点。`,
+        : actor.id === 'boss' && !revealed ? `它摸到 ${formatCard(card)}。`
+          : `${actorLabel(actor.id)}摸到 ${formatCard(card)}，${actor.hand.total} 点。`,
     )
     this.publish()
   }
@@ -2114,7 +2028,8 @@ export class GameEngine {
 
   /** 只在还没拿满上限的类型里抽，所以池子永远抽不完 */
   private availableTypes(actor: ActorRuntime): ItemId[] {
-    return this.unlockedItems().filter((item) => this.canHoldItem(actor, item))
+    return this.unlockedItems().filter(item => this.canHoldItem(actor, item) &&
+      (actor !== this.boss || this.limits.canReceive(item, actor.items)))
   }
 
   private giveOne(actor: ActorRuntime): ItemId | null {
@@ -2139,7 +2054,7 @@ export class GameEngine {
       )
     }
     if (drawn.length < count) {
-      this.log(`${actorLabel(actor.id)}的背包已满，剩下的补给留在桌上。`)
+      this.log(`${actorLabel(actor.id)}无法领取更多道具，剩下的补给留在桌上。`)
     }
     return drawn
   }
@@ -2160,8 +2075,7 @@ export class GameEngine {
 
   private viewOf(actor: ActorRuntime): ActorView {
     const revealed = actor.id === 'boss' ? this.holeRevealed : this.playerHoleRevealed
-    const hidden = !revealed && actor.hand.cards.length >= 2
-    const hand = hidden ? withHoleCard(actor.hand, true) : actor.hand
+    const hand = withHoleCard(actor.hand, !revealed, actor.holeIndex)
     return {
       id: actor.id,
       hp: actor.hp,

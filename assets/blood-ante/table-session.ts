@@ -23,7 +23,7 @@ export type TableAction =
   | { readonly type: 'item'; readonly item: ItemId; readonly target?: ItemId }
   | { readonly type: 'confirmBossTrump'; readonly id: number }
   | { readonly type: 'trump'; readonly index: number }
-  | { readonly type: 'checkpoint'; readonly levelIndex: number; readonly carryOver: readonly ItemId[]; readonly runRounds?: number };
+  | { readonly type: 'checkpoint'; readonly levelIndex: number; readonly carryOver: readonly ItemId[]; readonly bossCarryOver?: readonly ItemId[]; readonly runRounds?: number };
 
 export type TableMessage =
   | { readonly channel: typeof tableChannel; readonly action: TableAction }
@@ -217,7 +217,8 @@ export function createTableSession(port: MessagePort, onEvent: GameEventListener
         break;
       case 'checkpoint':
         if (Number.isSafeInteger(action.levelIndex) && Array.isArray(action.carryOver)) {
-          game.startAtLevel(action.levelIndex, action.carryOver.filter((item) => ITEM_IDS.includes(item)), action.runRounds ?? 0);
+          game.startAtLevel(action.levelIndex, action.carryOver.filter((item) => ITEM_IDS.includes(item)), action.runRounds ?? 0,
+            Array.isArray(action.bossCarryOver) ? action.bossCarryOver.filter(item => ITEM_IDS.includes(item)) : []);
         }
         break;
     }

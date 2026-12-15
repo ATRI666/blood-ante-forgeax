@@ -14,7 +14,10 @@
     "supply-tray-slide": "01a260c8-98b7-79e0-aa59-989f9fee1cad",
     "chamber-click": "01a260c8-2f1a-7eb5-8095-b4597f1effc0",
     "plate-drop": "01a260c8-62b2-718b-b836-0b23d73e7585",
-    "rush-scare": "01a260c8-7de1-7802-b5cd-08c5afe948b5"
+    "rush-scare": "01a260c8-7de1-7802-b5cd-08c5afe948b5",
+    "paper-pickup": "01a27468-6e0d-7fa6-9a01-a4f17999fad9",
+    "regret": "019bc4a3-2ecd-79e9-9ee1-bbf832c86781",
+    "rat-crossing": "01a27468-a867-7719-9251-1a9517a779f3"
   },
   "items": {
     "magnifier": "01a267e8-3fd9-780d-ae40-f568191ee8bd",

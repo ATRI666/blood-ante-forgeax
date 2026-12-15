@@ -25,6 +25,16 @@ export const frontend: Plugin = {
       const { muted, volume } = readSettings(root.ownerDocument.defaultView);
       const audio = new SoundEngine({ masterVolume: muted ? 0 : volume });
       yield () => audio.dispose();
+      const doc = root.ownerDocument;
+      const syncPlatform = () => {
+        const paused = doc.documentElement.hasAttribute('data-ba-platform-paused');
+        port.postMessage({ channel: 'blood-ante.platform', paused });
+        if (paused) audio.suspend();
+        else if (!doc.hidden && audio.isReady) audio.resume();
+      };
+      doc.addEventListener('ba-platform-change', syncPlatform);
+      if (doc.documentElement.hasAttribute('data-ba-platform-paused')) syncPlatform();
+      yield () => doc.removeEventListener('ba-platform-change', syncPlatform);
       const recordings = connectRecordedAudio(port, audio);
       yield recordings.dispose;
       // Only the local acceptance server opts into reproducible gameplay.
@@ -36,6 +46,7 @@ export const frontend: Plugin = {
         }
       }
       let removeTable: (() => void) | undefined;
+      const backend = host.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
       yield attachCorridorControls(root, port, audio, recordings.prepare, (action) => {
         removeTable = attachTableControls(root, port, audio, recordings.prepare, host, action.type==='start');
         if (audio.isReady) audio.startAmbient();
@@ -43,7 +54,7 @@ export const frontend: Plugin = {
           // 续档：直接进对应层，不重播入场
           port.postMessage({ channel: tableChannel, action } satisfies TableMessage);
         }
-      });
+      }, backend);
       yield () => {
         removeTable?.();
       };

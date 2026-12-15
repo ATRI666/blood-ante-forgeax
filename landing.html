@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- landing-diversity:
+  archetype: L2
+  title.placement: top-hero
+  slice.anchor: below-title
+  slice.motion_axis: vertical
+  bg.id: BG-spotlight
+  hud.zones: above-bottom-chrome
+  hook.combo: H-B+H-C
+-->
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#090609"><title>Blood Ante</title>
+<style>
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--host-top:max(92px,var(--safe-top));--host-bottom:max(128px,var(--safe-bottom))}
+*{box-sizing:border-box;touch-action:manipulation;overscroll-behavior:none}
+html,body{width:100%;height:100vh;height:100dvh;overflow:hidden;margin:0}
+body{position:fixed;inset:0;overflow:clip;background:radial-gradient(ellipse at 50% 48%,#693727 0%,#371810 35%,#090609 74%);color:#f4e7d4;font:16px Georgia,SimSun,serif}
+body:after{content:"";position:fixed;inset:0;background:repeating-linear-gradient(#10050622 0 1px,transparent 1px 4px)}
+main{overflow:hidden;position:absolute;inset:var(--host-top) max(12px,var(--safe-right)) var(--host-bottom) max(12px,var(--safe-left));display:grid;grid-template-rows:24% 59% 17%;text-align:center;container-type:size}
+header,footer{align-self:center}
+h1{font:normal min(9cqw,9cqh)/1 Georgia,serif;margin:0;letter-spacing:-.055em}
+em{color:#d84631;font-style:normal}
+p{font-size:clamp(12px,3cqh,16px);letter-spacing:.24em;color:#edbd91;margin:2cqh 0 0}
+article{display:flex;align-items:center;justify-content:center;perspective:650px;position:relative}
+article:before{content:"";position:absolute;width:94%;height:100%;border:3px double #ae9374;border-radius:50%;transform:rotateX(54deg);background:radial-gradient(#693727,#371810 62%,#100506);box-shadow:0 10px 0 #100506}
+i{position:relative;display:grid;place-items:center;width:min(26cqw,23cqh);aspect-ratio:.68;background:linear-gradient(130deg,#f4e7d4,#ae9374);color:#371810;font:normal min(15cqw,13cqh) Georgia;border:4px double #693727;box-shadow:0 8px 13px #100506aa;transform:rotate(-11deg) translateY(8%);animation:deal 7s infinite both}
+i:before,i:after{content:"◆";font-size:12px;position:absolute;color:#781814}
+i:before{top:5%;left:10%}i:after{bottom:5%;right:10%}
+i+i{margin-left:-3cqw;transform:translateY(-6%)}
+i:last-child{transform:rotate(12deg) translateY(9%);color:#781814}
+@keyframes deal{0%,92%,100%{opacity:0;translate:10% -45%}8%,83%{opacity:1;translate:0}}
+i:nth-child(2){animation-name:second}i:last-child{animation-name:third}
+@keyframes second{0%,14%,92%,100%{opacity:0;translate:10% -45%}22%,83%{opacity:1;translate:0}}
+@keyframes third{0%,42%,92%,100%{opacity:0;translate:10% -45%}50%,83%{opacity:1;translate:0}}
+footer{font-size:min(6cqw,6cqh);letter-spacing:.1em;color:#edbd91}
+b{display:inline-block;width:2em;color:#f4e7d4;font-size:1.4em}
+.still *{animation-play-state:paused}
+@media(max-height:480px){p{display:none}}
+</style></head>
+<body class="still"><main><header><h1>血契 <em>Blood Ante</em></h1><p>赢下三层，赎回血契</p></header>
+<article><i>9</i><i>7</i><i>5</i></article><footer>点数 <b>0</b> / 21</footer></main>
+<script>
+const output=document.querySelector('b'),deal=document.querySelector('i').getAnimations()[0];
+let intersecting=false,frame=0;
+function tick(){
+ const t=deal.currentTime%7000;
+ output.textContent=t<350||t>=6150?'0':t<1300?'9':t<3250?'16':'21';
+ frame=requestAnimationFrame(tick);
+}
+function setCoverPlaying(active){
+ document.body.classList.toggle('still',!active);
+ cancelAnimationFrame(frame);
+ if(active)tick();
+}
+function sync(){setCoverPlaying(!document.hidden&&intersecting)}
+document.addEventListener('visibilitychange',sync);
+new IntersectionObserver(entries=>{intersecting=entries[entries.length-1].intersectionRatio>0;sync()}).observe(document.documentElement);
+</script></body></html>

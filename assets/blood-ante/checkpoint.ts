@@ -5,6 +5,7 @@ export const checkpointKey = 'blood-ante.checkpoint.v1';
 interface Checkpoint {
   readonly levelIndex: number;
   readonly carryOver: readonly ItemId[];
+  readonly bossCarryOver?: readonly ItemId[];
   readonly runRounds: number;
 }
 
@@ -21,7 +22,10 @@ export function readCheckpoint(window: Window | null): Checkpoint | null {
       : [];
     const rounds = 'runRounds' in value ? value.runRounds : 0;
     const runRounds = typeof rounds === 'number' && Number.isInteger(rounds) && rounds >= 0 ? rounds : 0;
-    return { levelIndex, carryOver, runRounds };
+    const bossCarryOver = 'bossCarryOver' in value && Array.isArray(value.bossCarryOver)
+      ? value.bossCarryOver.filter((item): item is ItemId => ITEM_IDS.includes(item)).slice(0, MAX_ITEMS)
+      : [];
+    return { levelIndex, carryOver, bossCarryOver, runRounds };
   } catch {
     return null;
   }

@@ -1,3 +1,4 @@
+import { BossLimits, outcome } from '../BossStrategy'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   GameEngine,
@@ -28,6 +29,13 @@ type Probe = Record<string, any>
 function newEngine(options: GameEngineOptions = {}): { engine: GameEngine; probe: Probe } {
   const engine = new GameEngine({ dealDelayMs: 0, thinkDelayMs: 0, ...options })
   return { engine, probe: engine as unknown as Probe }
+}
+
+function executioner(probe: Probe) {
+  probe.levelIndex = 2
+  probe.round = 2
+  probe.limits = new BossLimits(2)
+  probe.limits.newRound(2)
 }
 
 async function toPlayerTurn(engine: GameEngine): Promise<void> {
@@ -68,9 +76,9 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('数字牌与目标值', () => {
-  it('血量配置为玩家 2/3/4，Boss 2/4/5', () => {
-    expect(LEVELS.map((level) => level.playerHp)).toEqual([2, 3, 4])
-    expect(LEVELS.map((level) => level.hp)).toEqual([2, 4, 5])
+  it('血量配置为玩家 3/3/4，Boss 2/3/5', () => {
+    expect(LEVELS.map((level) => level.playerHp)).toEqual([3, 3, 4])
+    expect(LEVELS.map((level) => level.hp)).toEqual([2, 3, 5])
   })
 
   it('1 固定按 1 点计，目标改变时爆牌阈值同步改变', () => {
@@ -233,6 +241,7 @@ describe('严格交替回合', () => {
 
   it('Boss 使用王牌会标记本次停牌作废', async () => {
     const { probe } = newEngine()
+    executioner(probe)
     probe.standPassDirty = false
     probe.boss.trumps = ['happiness']
     probe.trumpPool = ['remove', 'return']
@@ -246,6 +255,7 @@ describe('严格交替回合', () => {
       bossTrumpPresentation: () => new Promise<void>(resolve => { finish = resolve }),
     })
     await toPlayerTurn(engine)
+    executioner(probe)
     const played: string[] = []
     engine.subscribe(event => {
       if (event.type === 'trumpPlayed' && event.actor === 'boss') played.push(event.trump)
@@ -289,6 +299,7 @@ describe('严格交替回合', () => {
   it('重开牌局后，旧亮牌的确认不能影响新局', async () => {
     const {engine, probe} = newEngine()
     await toPlayerTurn(engine)
+    executioner(probe)
     probe.boss.trumps = ['happiness']
     engine.stand()
     await vi.advanceTimersByTimeAsync(1000)
@@ -355,13 +366,9 @@ describe('严格交替回合', () => {
   })
 
   it('Boss 的双爆判断与低者胜规则一致', () => {
-    const { probe } = newEngine()
-    probe.boss.hand = hand(10, 10, 2)
-    probe.player.hand = hand(10, 10, 5)
-    expect(probe.wouldLose()).toBe(false)
-    probe.boss.hand = hand(10, 10, 5)
-    probe.player.hand = hand(10, 10, 2)
-    expect(probe.wouldLose()).toBe(true)
+    expect(outcome(22,25,21)).toBe(1)
+    expect(outcome(25,22,21)).toBe(0)
+    expect(outcome(23,23,21)).toBe(0.5)
   })
 })
 
@@ -628,8 +635,9 @@ describe('开枪道具与伤害', () => {
     await toPlayerTurn(engine)
     setTargeting(probe, [10, 9], [10, 5], 'blank')
     probe.pendingShot = 'boss'
+    executioner(probe)
     probe.boss.items = ['handcuffs']
-    probe.revealedBy.boss = 'live'
+    probe.cylinder.chambers = ['blank','live']
     void probe.runBossTargeting(probe.generation)
     await settleUntil(() => {
       const snapshot = engine.getSnapshot()
@@ -789,6 +797,7 @@ describe('开枪道具与伤害', () => {
     const { engine, probe } = newEngine({ thinkDelayMs: 0 })
     await toPlayerTurn(engine)
     setTargeting(probe, [10, 5], [10, 9], 'live')
+    executioner(probe)
     probe.boss.items = ['gloves']
     probe.player.items = ['saw']
     probe.pendingShot = 'boss'
@@ -831,6 +840,7 @@ describe('开枪道具与伤害', () => {
     const { engine, probe } = newEngine()
     await toPlayerTurn(engine)
     setTargeting(probe, [10, 5], [10, 9], 'live')
+    executioner(probe)
     probe.boss.items = ['saw']
     probe.pendingShot = 'boss'
     void probe.settleRound(probe.generation)
@@ -845,6 +855,7 @@ describe('开枪道具与伤害', () => {
     setTargeting(probe, [10, 5], [10, 9], 'blank')
     probe.cylinder.chambers = ['blank', 'live']
     probe.cylinder.cursor = 0
+    executioner(probe)
     probe.boss.items = ['saw', 'aegis']
     probe.pendingShot = 'boss'
     void probe.runBossTargeting(probe.generation)
@@ -858,11 +869,13 @@ describe('开枪道具与伤害', () => {
     expect(log).toContain('承受 2 点伤害')
   })
 
-  it('道具池按持有上限抽取，双方共用同一份可抽类型', () => {
+  it('前两层过滤敌方道具，第三层共用道具池并遵守持有上限', () => {
     const { probe } = newEngine()
     for (let level = 0; level < 3; level += 1) {
       probe.levelIndex = level
-      expect(probe.availableTypes(probe.boss)).toEqual(probe.availableTypes(probe.player))
+      probe.limits = new BossLimits(level)
+      const expected = [['magnifier'], ['magnifier','sedative','saw','aegis'], probe.availableTypes(probe.player)]
+      expect(probe.availableTypes(probe.boss)).toEqual(expected[level])
     }
     probe.levelIndex = 2
     probe.player.items = ['hammer', 'hammer']
@@ -877,6 +890,7 @@ describe('开枪道具与伤害', () => {
     const { engine, probe } = newEngine()
     await toPlayerTurn(engine)
     setTargeting(probe, [10, 5], [10, 9], 'live')
+    executioner(probe)
     probe.boss.items = ['iou']
     probe.boss.hp = 3
     probe.pendingShot = 'boss'
@@ -941,9 +955,9 @@ describe('层间补给', () => {
     expect(options.every((item: ItemId) => ITEM_IDS.includes(item))).toBe(true)
   })
 
-  it('开局补给 0/1/2，弹仓打空重装发 1/2/4', () => {
+  it('开局补给 0/1/2，弹仓打空重装发 1/2/3', () => {
     expect(LEVELS.map((level) => level.supply)).toEqual([0, 1, 2])
-    expect(LEVELS.map((level) => level.reloadSupply)).toEqual([1, 2, 4])
+    expect(LEVELS.map((level) => level.reloadSupply)).toEqual([1, 2, 3])
   })
 
   it('从走廊续档进入某层时，只恢复检查点里的门前补给', () => {
@@ -1028,6 +1042,7 @@ describe('层间补给', () => {
 describe('对手王牌选择：缺牌情形', () => {
   it('爆牌时没有割牌，继续检查实际持有的王牌，下标 0 也有效', () => {
     const { probe } = newEngine()
+    executioner(probe)
     probe.boss.hand = hand(10, 11, 3)
     probe.boss.trumps = ['happiness']
     probe.player.hand = hand(10, 9)
@@ -1036,6 +1051,7 @@ describe('对手王牌选择：缺牌情形', () => {
 
   it('目标 24 且缺少血注和交换时，仍能找到后面的索牌', () => {
     const { probe } = newEngine()
+    executioner(probe)
     probe.roundTarget = 24
     probe.boss.hand = hand(5, 7)
     probe.player.hand = hand(10, 10)
@@ -1045,6 +1061,7 @@ describe('对手王牌选择：缺牌情形', () => {
 
   it('空手或没有可用王牌时不尝试使用无效下标', () => {
     const { probe } = newEngine()
+    executioner(probe)
     probe.player.hand = hand(9, 10)
     for (const target of [21,24,27]) {
       probe.roundTarget = target
@@ -1072,6 +1089,7 @@ describe('对手王牌选择：缺牌情形', () => {
   it('对手手里确实有对应王牌时返回有效下标（对照组）', () => {
     const { probe } = newEngine()
     probe.roundTarget = 21
+    executioner(probe)
     probe.boss.hand = hand(10, 12)
     probe.boss.trumps = ['happiness', 'return']
     probe.player.hand = hand(10, 9)

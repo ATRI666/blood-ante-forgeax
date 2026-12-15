@@ -9,6 +9,7 @@ import { itemFlavor } from './table-copy.ts';
 import { guide, type GuidePage } from './table-guide.ts';
 import { playerVision } from './player-recovery.ts';
 import { trialDialogue } from './trial-dialogue.ts';
+import { tablePrompts } from './table-prompts.ts';
 import { trialRule } from './trial-rule.ts';
 import { trialStep } from './trial.ts';
 import { tableNotice, tutorialHistory } from './table-tips.ts';
@@ -58,18 +59,8 @@ export function attachTableControls(
   const title = doc.createElement('span'), round = doc.createElement('span');
   header.append(title, round);
   for (const el of [heading, player, dealer]) el.className = 'ba-live';
-  const hint = doc.createElement('div');
-  hint.setAttribute('aria-live', 'polite');
-  hint.className='ba-hint';
-  const notice = doc.createElement('div');
-  notice.className='ba-notice';
-  notice.setAttribute('aria-live', 'polite');
-  let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-  const showNotice = (message: string) => {
-    clearTimeout(noticeTimer);
-    notice.textContent = message;
-    if (message) noticeTimer = setTimeout(() => { notice.textContent = ''; }, 3800);
-  };
+  const prompts = tablePrompts(doc);
+  const { hint, notice, showNotice } = prompts;
 
   const flash=doc.createElement('div');
   flash.style.cssText='position:fixed;inset:0;pointer-events:none;z-index:61;opacity:0';
@@ -755,7 +746,7 @@ export function attachTableControls(
       await audio.unlock();
       await prepareAudio();
     } catch (error) {
-      notice.textContent = '音频准备失败：' + String(error);
+      showNotice('音频准备失败：' + String(error));
     } finally {
       starting = false;
       if (active) {
@@ -775,7 +766,7 @@ export function attachTableControls(
       await audio.unlock();
       await prepareAudio();
     } catch (error) {
-      notice.textContent = '音频准备失败：' + String(error);
+      showNotice('音频准备失败：' + String(error));
     } finally {
       starting = false;
       if (active) {
@@ -806,7 +797,6 @@ export function attachTableControls(
   let lastHeading = '';
   let lastPlayerText = '';
   let lastDealerText = '';
-  let lastHintText = '';
   const render = (state: GameSnapshot) => {
     latest = state;
     flip.style.visibility=state.paused ? 'hidden' : 'visible';
@@ -831,8 +821,7 @@ export function attachTableControls(
       panel.style.setProperty("--shade",String(.31+.06*state.levelIndex));
     }
     syncLayout();
-    const nextHint = sceneHint ?? '';
-    if (nextHint !== lastHintText) { lastHintText = nextHint; hint.textContent = nextHint; }
+    prompts.setHint(panel.hidden || state.paused ? '' : sceneHint ?? '');
     const nextTitle = 'BLOOD ANTE  ·  第 '+(state.levelIndex+1)+' 层';
     if (nextTitle !== lastTitle) { lastTitle = nextTitle; title.textContent = nextTitle; }
     const nextRound = '回合 '+(state.round||1)+'  ·  '+phases[state.phase]+'  ·  牌堆 1–11';
@@ -1057,7 +1046,7 @@ export function attachTableControls(
             try { doc.defaultView?.localStorage.removeItem(seenKey); } catch { /* optional */ }
           } else film.chapter(event.levelIndex);
         }
-        writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, runRounds: event.runRounds });
+        writeCheckpoint(doc.defaultView, { levelIndex: event.levelIndex, carryOver: event.carryOver, bossCarryOver: event.bossCarryOver, runRounds: event.runRounds });
         break;
       case 'gameOver':
         writeCheckpoint(doc.defaultView, null);
@@ -1153,7 +1142,11 @@ export function attachTableControls(
   };
 
   const updateAudio = tableAudio(audio, () => send({ type: 'pause' }));
-  const syncAudio = () => updateAudio(latest, doc.hidden, directorActive || film.active || trial.active || openingBook);
+  const syncAudio = () => {
+    const cinematic = directorActive || film.active;
+    updateAudio(latest, doc.hidden, cinematic || trial.active || openingBook);
+    audio.tableMusic?.sync(latest, trial.active, cinematic, narrativeActive, openingBook);
+  };
   const onResize = () => syncLayout();
   coarse?.addEventListener('change', onResize);
   vertical?.addEventListener('change', onResize);
@@ -1195,6 +1188,7 @@ export function attachTableControls(
   return () => {
     motion?.removeEventListener('change', syncMotion);
     active = false;
+    audio.tableMusic?.stop();
     film.dispose();
     dev.dispose();
     overlays.dispose();
@@ -1217,7 +1211,7 @@ export function attachTableControls(
     doc.defaultView?.removeEventListener('resize', onResize);
     doc.defaultView?.removeEventListener('orientationchange', onResize);
     doc.removeEventListener('visibilitychange', syncAudio);
-    clearTimeout(noticeTimer);
+    prompts.dispose();
     doc.removeEventListener('pointermove', onSurface, true);
     surface?.removeEventListener('pointerleave', leave);
     doc.defaultView?.removeEventListener('blur', leave);

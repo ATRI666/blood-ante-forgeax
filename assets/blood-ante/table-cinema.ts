@@ -1,3 +1,4 @@
+import { returnToOpening } from './flight/return.ts';
 import { TYPE_CHAR_MS, TYPE_PAUSE_CHARS, TYPE_PAUSE_MS } from './original/narrative/dialogue.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
 import type { PixelFilmPlayer, PixelFilmSpec } from './table-cutscene-film.ts';
@@ -98,7 +99,16 @@ export function cinema(root:HTMLElement,sound:SoundEngine,pause:(value:boolean)=
         }
         line.textContent=text;
       },
-      onFinish(){close();refresh()}});
+      onFinish(){
+        if (disposed) return;
+        // Leave the final frame covering the table until navigation commits.
+        if (!transition) {
+          try { returnToOpening(win); return; }
+          catch { /* A host that blocks reload can still use the result screen. */ }
+        }
+        close();
+        refresh();
+      }});
     director=instance;instance.start();refresh();
   }
   return {

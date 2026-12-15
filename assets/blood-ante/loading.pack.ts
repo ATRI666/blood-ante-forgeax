@@ -1,4 +1,5 @@
 import type {} from '@forgeax/engine/devkit/plugin-build';
+import { music } from './flight/piano.ts';
 import type { Plugin } from '@forgeax/engine/plugin';
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import { ok } from '@forgeax/engine/types';
@@ -8,9 +9,11 @@ import { flight } from './flight/screen.ts';
 export const loading: Plugin = {
   name: 'blood-ante/flight',
   apply(ctx) {
+    // StartupUi is inline and precedes the engine's asset catalog.
+    const html = flight.html + '<audio hidden loop id="ba-opening-music" data-src="data:audio/mpeg;base64,' + music + '"></audio>';
     ctx.provide('devkitAppOptions', {
       loadingLabels: {lang:'zh-CN'},
-      startupUi: {loading:flight},
+      startupUi: {loading:{...flight,html}},
     });
   },
 };
