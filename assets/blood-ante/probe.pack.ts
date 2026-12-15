@@ -1,3 +1,5 @@
+import { budgetChannel } from './render-budget.ts';
+import { stackSpawner } from './card-stack.ts';
 import { sawStage } from './saw-stage.ts';
 import { sawView } from './saw-motion.ts';
 import { magnifierTiming } from './magnifier-motion.ts';
@@ -11,7 +13,7 @@ import { FRAME_START_SCAN_SYSTEM_NAME, INPUT_SNAPSHOT_RESOURCE_KEY, type InputSn
 import { definePack, definePackageId } from '@forgeax/engine/pack/source';
 import { viewportToWorld } from '@forgeax/engine/picking';
 import type { Plugin } from '@forgeax/engine/plugin';
-import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
+import { Camera, Fog, FogModeValue, Materials, MeshFilter, MeshRenderer, PointLight, PointLightShadow, ShadowParticipation, SpotLight, Visibility, VisibilityStateValue, perspective, TONEMAP_ACES_FILMIC } from '@forgeax/engine/render';
 import { ChildOf, GlobalTransform, Name, PROPAGATE_TRANSFORMS_SYSTEM, Transform, worldDespawnScene } from '@forgeax/engine/scene';
 import { ok, type AssetHandle } from '@forgeax/engine/types';
 import { BossPoseController, BOSS_POSE_PROFILES, shouldRespawnBossPose } from './BossPose.ts';
@@ -164,6 +166,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
       yield () => assets.release(corridorAsset).unwrap();
       const corridorScene = assets.instantiate(corridorAsset, world, corridorRoot).unwrap();
       yield () => worldDespawnScene(world, corridorScene).unwrap();
+      // The outer floor and plaster receive the moving silhouettes, but
+      // projecting the shell back onto itself costs six cube-map passes.
+      for (const entity of world.iterDescendants(corridorScene)) {
+        const name = world.get(entity, Name);
+        if (!name.ok || !/^(Floor • staggered walnut|Spalled plaster • -?1)$/.test(name.value.value)) continue;
+        if (world.get(entity, ShadowParticipation).ok) world.set(entity, ShadowParticipation, {cast:false}).unwrap();
+        else world.addComponent(entity,{component:ShadowParticipation,data:{cast:false,receive:true}}).unwrap();
+      }
       // The palette-baked corridor has higher diffuse reflectance than the source walls.
       // Table exposure, fog and lights are restored separately by the entrance callback.
       const corridorLights = [
@@ -301,6 +311,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       // Scene creation stays in a separate, disposable effect. The corridor
       // owns the camera until every table callback has been installed.
       let corridorActive = true, platformPaused = false;
+      let sampleSeconds = 0, sampleFrames = 0;
       let updateTable: ((delta: number) => void) | undefined;
       let pickTable: (() => void) | undefined;
       let readTable: (() => object) | undefined;
@@ -312,6 +323,14 @@ export const probe: Plugin.Object<ProbeConfig> = {
         fn: () => {
           if (platformPaused) return;
           const delta = world.getResource(Time).delta;
+          if (delta > 0 && delta < .5) {
+            sampleSeconds += delta;
+            sampleFrames++;
+            if (sampleSeconds >= 1) {
+              port.postMessage({ channel: budgetChannel, fps: sampleFrames / sampleSeconds });
+              sampleSeconds = sampleFrames = 0;
+            }
+          }
           if (corridor.update(delta)) {
             openingProps.update(corridor.opening,corridor.doorwayGlow);
             updateCorridorLamp(corridor.lampScale);
@@ -360,6 +379,12 @@ export const probe: Plugin.Object<ProbeConfig> = {
         if (loading) return;
         loading = true;
         mobileTable = data.action.mobileTable === true;
+        // A WebGPU depth copy must cover the entire 512px atlas layer.
+        // Use smaller shadow faces only on the WebGL2 fallback.
+        const backend = gameHost.renderer?.inspect({ fields: ['capabilities'] }).capabilities.backendKind;
+        if (mobileTable && (backend === 'wgpu-webgl2' || (backend === undefined && data.action.webGpuAvailable === false))) {
+          world.set(chandelier, PointLightShadow, { mapSize: 256 }).unwrap();
+        }
         void Promise.resolve(ctx.effect(setupTable)).then(() => reportRoom('ready'), error => {
           console.error('Blood Ante table', error);
           reportRoom('failed');
@@ -625,7 +650,8 @@ export const probe: Plugin.Object<ProbeConfig> = {
       };
       const renderedCards = tableCards(world, tableRoot, spawnCard);
       yield renderedCards.dispose;
-      const deckPile = tableDeckPile(world, tableRoot, spawnCard);
+      const stack = stackSpawner(world, assets, cardAssets.get('BossHole')!, ink.materials('BossHole'));
+      const deckPile = tableDeckPile(world, tableRoot, spawnCard, stack);
       yield deckPile.dispose;
       const activeTrumps = tableTrumps(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
       yield activeTrumps.dispose;
@@ -769,7 +795,7 @@ export const probe: Plugin.Object<ProbeConfig> = {
       let trayHoldLeft: number | null = null;
       /** 兼容层 `waitFree`：血袋特写期间到达的 `reload` 先挂起，特写结束后再开镜。 */
       let pendingReload: { readonly live: number; readonly blank: number } | null = null;
-      const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent));
+      const trumpDecks = tableTrumpDecks(world, assets, tableRoot, parent => spawnCard('BossHole', parent), stack);
       yield trumpDecks.dispose;
 
       // 补给托盘：桌面左侧两只（玩家左前 / Boss 左后），快照驱动开合。
@@ -946,12 +972,15 @@ export const probe: Plugin.Object<ProbeConfig> = {
         lampClock += delta;
         const k = Math.min(1, delta * 2.2);
         door.update(moodIndex,k);
-        gradeFog += (gradeFogTarget - gradeFog) * k;
+        if (gradeFog !== gradeFogTarget) {
+          gradeFog += (gradeFogTarget - gradeFog) * k;
+          if (Math.abs(gradeFogTarget - gradeFog) < 1e-6) gradeFog = gradeFogTarget;
+          world.set(fog, Fog, { density: gradeFog }).unwrap();
+        }
         gradeLamp += (gradeLampTarget - gradeLamp) * k;
         gradeFlicker += (gradeFlickerTarget - gradeFlicker) * k;
         gradeSway += (gradeSwayTarget - gradeSway) * k;
         lampDrop += (lampDropTarget - lampDrop) * k;
-        world.set(fog, Fog, { density: gradeFog }).unwrap();
         cameraRig.setSway(gradeSway);
         {
           // 兼容层 updateLighting：钨丝灯双频抖动 + 极小幅摆动

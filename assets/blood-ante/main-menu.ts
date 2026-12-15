@@ -1,3 +1,4 @@
+import { qualityChange } from './render-budget.ts';
 import { readSettings, settingsKey } from './scene-audio.ts';
 import type { OpeningTrack } from './flight/music.ts';
 import type { SoundEngine } from './original/audio/SoundEngine.ts';
@@ -171,7 +172,12 @@ export function mainMenu(root: HTMLElement, sound: SoundEngine, level: number | 
     }
     range.oninput = () => { volume = Number(range.value)/100; muted = false; save(); };
     range.onchange = rustle;
-    select.onchange = () => { quality = select.value; save(); rustle(); };
+    select.onchange = () => {
+      quality = select.value;
+      save();
+      doc.dispatchEvent(new CustomEvent(qualityChange, { detail: quality }));
+      rustle();
+    };
     reflect();
     button(add(dialog,'footer'),'返回',() => dialog.close());
     dialog.showModal();

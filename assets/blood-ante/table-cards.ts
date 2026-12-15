@@ -1,3 +1,4 @@
+import type { StackSpawner } from './card-stack.ts';
 import { type EntityHandle, type World } from '@forgeax/engine/ecs';
 import { PointLight } from '@forgeax/engine/render';
 import { ChildOf, Name, Transform } from '@forgeax/engine/scene';
@@ -113,27 +114,21 @@ function rotation(yaw: number, pitch: number) {
  * 牌体复用已导入的 `BossHole`（包围盒 `0.3 × 0.012 × 0.42`，上下两面都是牌背）。
  * 兼容层的 `castShadow` / `receiveShadow` 在引擎 `MeshRenderer` 上没有对应字段。
  */
-export function tableDeckPile(world: World, parent: EntityHandle, spawnModel: CardSpawner) {
+export function tableDeckPile(world: World, parent: EntityHandle, spawnModel: CardSpawner, stack: StackSpawner) {
   const root = world.spawn(
     { component: Name, data: { value: 'DeckPile' } },
     { component: ChildOf, data: { parent } },
     { component: Transform, data: { pos: DECK_POS } },
   ).unwrap();
-  const anchors: EntityHandle[] = [];
-  const models: EntityHandle[] = [];
-  for (let index = 0; index < DECK_PILE_COUNT; index += 1) {
-    // 兼容层用 `Math.random()` 给每张一个 ±0.06 的随机偏角，纯外观，不进牌序。
-    const anchor = world.spawn(
-      { component: ChildOf, data: { parent: root } },
-      {
-        component: Transform,
-        data: { pos: [0, deckPileHeight(index), 0], quat: rotation((Math.random() - 0.5) * 0.12, 0) },
-      },
-    ).unwrap();
-    anchors.push(anchor);
-    models.push(spawnModel('BossHole', anchor));
-  }
-  const top = anchors[anchors.length - 1]!;
+  const lower = Array.from({length: DECK_PILE_COUNT - 1}, (_, i) => ({
+    y: deckPileHeight(i), yaw: (Math.random() - .5) * .12,
+  }));
+  const disposeStack = stack(root, lower);
+  const top = world.spawn(
+    { component: ChildOf, data: { parent: root } },
+    { component: Transform, data: { pos: [0,deckPileHeight(lower.length),0] } },
+  ).unwrap();
+  const topCard = spawnModel('BossHole', top);
   let clock = 0;
   return {
     update(delta: number) {
@@ -141,8 +136,9 @@ export function tableDeckPile(world: World, parent: EntityHandle, spawnModel: Ca
       world.set(top, Transform, { quat: rotation(deckTopYaw(clock), 0) }).unwrap();
     },
     dispose() {
-      for (const model of models) world.despawn(model).unwrap();
-      for (const anchor of anchors) world.despawn(anchor).unwrap();
+      world.despawn(topCard).unwrap();
+      world.despawn(top).unwrap();
+      disposeStack();
       world.despawn(root).unwrap();
     },
   };

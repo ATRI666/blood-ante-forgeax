@@ -15,7 +15,10 @@ type V = [number, number, number];
 export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHandle){
   const kit=propKit(world,assets);
   const block=playerBlocks(kit);
+  const visible = new Map<EntityHandle, boolean>();
   function show(h:EntityHandle,on:boolean){
+    if(visible.get(h)===on)return;
+    visible.set(h,on);
     world.set(h,Visibility,{state:on?VisibilityStateValue.inherited:VisibilityStateValue.hidden}).unwrap();
   }
   const sheet=kit.group(parent,{},true);
@@ -97,7 +100,7 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
     block(seg,ear,[-.015,0,0],[.032,.018-j*.0013,.018-j*.0013]);
   }
   block(rat,0x100b08,[0,.004,0],[.283,.003,.121]);
-  let asleep=false;
+  let asleep=false,lastEntry=-1,lastWarmth=-1;
   return {
     update(f:EntryFrame|null,glow:number){
       if(glow!==lastGlow){
@@ -112,10 +115,18 @@ export function corridorProps(world:World,assets:AssetRegistry,parent:EntityHand
         show(porch,atEntrance);
         world.set(porchLight,PointLight,{intensity:atEntrance?5.6:0}).unwrap();
       }
-      world.set(hallLight,PointLight,{intensity:f?.entryLight??0}).unwrap();
+      const intensity=f?.entryLight??0;
+      if(intensity!==lastEntry){
+        world.set(hallLight,PointLight,{intensity}).unwrap();
+        lastEntry=intensity;
+      }
       show(sheet,!!f?.paper);show(hand,!!f?.hand);show(arm,!!f?.hand);show(rat,!!f?.rat);
-      world.set(floorPool,PointLight,{intensity:1.35*(f?.warmth??0)}).unwrap();
-      world.set(light,PointLight,{intensity:1.08*(f?.warmth??0)}).unwrap();
+      const warmth=f?.warmth??0;
+      if(warmth!==lastWarmth){
+        world.set(floorPool,PointLight,{intensity:1.35*warmth}).unwrap();
+        world.set(light,PointLight,{intensity:1.08*warmth}).unwrap();
+        lastWarmth=warmth;
+      }
       if(!f)return;
       if(f.paper){
         const {center,pitch,yaw,roll,grip,wrist,close}=f.paper;

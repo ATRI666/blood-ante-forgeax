@@ -93,7 +93,10 @@ export function attachCorridorMotion(world: World, camera: EntityHandle, root: E
       world.addComponent(entity, { component: Visibility, data: { state: VisibilityStateValue.hidden } }).unwrap();
     }
   }
+  const visibility = new Map<EntityHandle, boolean>();
   const visible = (entity: EntityHandle, show: boolean) => {
+    if (visibility.get(entity) === show) return;
+    visibility.set(entity, show);
     world.set(entity, Visibility, { state: show ? VisibilityStateValue.inherited : VisibilityStateValue.hidden }).unwrap();
   };
   visible(silhouette, false);

@@ -7,7 +7,8 @@ import { ok } from '@forgeax/engine/types';
 import { SoundEngine } from './original/audio/SoundEngine.ts';
 import { attachTableControls } from './table-controls.ts';
 import { connectRecordedAudio } from './recorded-audio.ts';
-import { attachCorridorControls } from './corridor-controls.ts';
+import { attachCorridorControls, usesMobileTable } from './corridor-controls.ts';
+import { installBudget } from './render-budget.ts';
 import { tableChannel, type TableMessage } from './table-session.ts';
 
 export const frontend: Plugin = {
@@ -22,10 +23,14 @@ export const frontend: Plugin = {
 
     ctx.effect(function* () {
       yield attachLandscapeHint(root, host.controlMode);
-      const { muted, volume } = readSettings(root.ownerDocument.defaultView);
+      const { muted, volume, quality } = readSettings(root.ownerDocument.defaultView);
       const audio = new SoundEngine({ masterVolume: muted ? 0 : volume });
       yield () => audio.dispose();
       const doc = root.ownerDocument;
+      const nav = doc.defaultView?.navigator;
+      const mobile = usesMobileTable(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0);
+      const execution = 'execution' in host.app ? host.app.execution : undefined;
+      yield installBudget(doc, port, mobile, quality, fps => execution?.setFrameRateLimit(fps));
       const syncPlatform = () => {
         const paused = doc.documentElement.hasAttribute('data-ba-platform-paused');
         port.postMessage({ channel: 'blood-ante.platform', paused });

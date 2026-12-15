@@ -78,15 +78,28 @@ function solid(size:number[], grid:number[], inside:(x:number,y:number,z:number)
   }
   for(let a=0;a<3;a++){
     const b=(a+1)%3,c=(a+2)%3;
-    for(let k=0;k<=grid[a]!;k++)for(let j=0;j<grid[c]!;j++){
-      let first=0,sign=0;
-      for(let i=0;i<=grid[b]!;i++){
+    // Merge identical runs in adjacent rows as well. These untextured
+    // solids need only the exterior, with the original face normals.
+    const width=grid[b]!, height=grid[c]!;
+    const mask=new Int8Array(width*height);
+    for(let k=0;k<=grid[a]!;k++){
+      for(let j=0;j<height;j++)for(let i=0;i<width;i++){
         const t=k*stride[a]!+j*stride[c]!+i*stride[b]!;
-        const next=i===grid[b]?0:(k?cells[t-stride[a]!]!:0)-(k===grid[a]?0:cells[t]!);
-        if(next===sign)continue;
-        if(sign)s.quad(a,sign,k*step[a]!-size[a]!/2,first*step[b]!-size[b]!/2,
-          j*step[c]!-size[c]!/2,(i-first)*step[b]!,step[c]!);
-        first=i;sign=next;
+        mask[j*width+i]=(k?cells[t-stride[a]!]!:0)-(k===grid[a]?0:cells[t]!);
+      }
+      for(let j=0;j<height;j++)for(let i=0;i<width;){
+        const offset=j*width+i,sign=mask[offset]!;
+        if(!sign){i++;continue}
+        let w=1,h=1;
+        while(i+w<width&&mask[offset+w]===sign)w++;
+        rows: while(j+h<height){
+          for(let dx=0;dx<w;dx++)if(mask[offset+h*width+dx]!==sign)break rows;
+          h++;
+        }
+        for(let y=1;y<h;y++)mask.fill(0,offset+y*width,offset+y*width+w);
+        s.quad(a,sign,k*step[a]!-size[a]!/2,i*step[b]!-size[b]!/2,
+          j*step[c]!-size[c]!/2,w*step[b]!,h*step[c]!);
+        i+=w;
       }
     }
   }

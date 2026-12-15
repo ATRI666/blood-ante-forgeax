@@ -1,3 +1,4 @@
+import type { StackSpawner } from './card-stack.ts';
 import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import type { AssetRegistry } from '@forgeax/engine/assets-runtime';
 import { reliefPlane } from './table-voxel.ts';
@@ -48,11 +49,12 @@ export type TrumpCardSpawner = (parent: EntityHandle) => EntityHandle;
 
 interface Deck {
   readonly root: EntityHandle;
-  readonly anchors: EntityHandle[];
-  readonly models: EntityHandle[];
+  readonly top: EntityHandle;
+  readonly model: EntityHandle;
+  readonly disposeStack: () => void;
 }
 
-export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: EntityHandle, spawnCard: TrumpCardSpawner) {
+export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: EntityHandle, spawnCard: TrumpCardSpawner, stack: StackSpawner) {
   const kit = propKit(world, assets);
   const labels = new Map<ActorId, EntityHandle>();
   const plane = kit.mesh(reliefPlane(.30*200/256,.42*126/358,200,126,rim(200,126,0,1.5)).unwrap());
@@ -100,21 +102,20 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
       } },
       { component: Visibility, data: { state: VisibilityStateValue.hidden } },
     ).unwrap();
-    const anchors: EntityHandle[] = [];
-    const models: EntityHandle[] = [];
-    for (let index = 0; index < STACK; index += 1) {
-      const anchor = world.spawn(
-        { component: ChildOf, data: { parent: root } },
-        { component: Transform, data: {
-          pos: [0, index * (CARD_T + CARD_GAP), 0],
-          quat: asQuat(quat.fromEuler(quat.create(), 0, (index - 3.5) * 0.006, 0, 'YXZ')),
-        } },
-      ).unwrap();
-      anchors.push(anchor);
-      models.push(spawnCard(anchor));
-    }
-    labels.set(actor,kit.spawn(anchors[STACK-1]!,plane,material(1),{pos:[0,.0075,0],quat:flatRotation(-Math.PI/2,0)}));
-    decks[actor] = { root, anchors, models };
+    const layers = Array.from({length: STACK}, (_, i) => ({
+      y: i * (CARD_T + CARD_GAP), yaw: (i - 3.5) * .006,
+    }));
+    const last = layers.pop()!;
+    const disposeStack = stack(root, layers);
+    const top = world.spawn(
+      { component: ChildOf, data: { parent: root } },
+      { component: Transform, data: {
+        pos: [0,last.y,0], quat: asQuat(quat.fromEuler(quat.create(),0,last.yaw,0,'YXZ')),
+      } },
+    ).unwrap();
+    const model = spawnCard(top);
+    labels.set(actor,kit.spawn(top,plane,material(1),{pos:[0,.0075,0],quat:flatRotation(-Math.PI/2,0)}));
+    decks[actor] = { root, top, model, disposeStack };
   }
 
   return {
@@ -155,8 +156,9 @@ export function tableTrumpDecks(world: World, assets: AssetRegistry, parent: Ent
       for (const t of textures) assets.release(t).unwrap();
       for (const actor of ['player', 'boss'] as const) {
         const deck = decks[actor];
-        for (const model of deck.models) world.despawn(model).unwrap();
-        for (const anchor of deck.anchors) world.despawn(anchor).unwrap();
+        world.despawn(deck.model).unwrap();
+        world.despawn(deck.top).unwrap();
+        deck.disposeStack();
         world.despawn(deck.root).unwrap();
       }
     },

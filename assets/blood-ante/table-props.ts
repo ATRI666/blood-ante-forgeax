@@ -6,7 +6,7 @@ import type { EntityHandle, World } from '@forgeax/engine/ecs';
 import { create2dRingGeometry } from '@forgeax/engine/geometry';
 import {
   createBoxGeometry,
-  createCylinderGeometry,
+  createCylinderGeometry, createMergedBoxesGeometry, type StaticBoxPart,
   createSphereGeometry,
   createTorusGeometry,
 } from './table-voxel.ts';
@@ -421,8 +421,6 @@ export function tableItemGrid(
   type Slot = { readonly actor: ActorId; readonly index: number };
   const bases = new Map<EntityHandle, Slot>();
   const baseMesh = kit.mesh(createBoxGeometry(ITEM_GRID.slotSize, 0.006, ITEM_GRID.slotSize).unwrap());
-  const horizontalMesh = kit.mesh(createBoxGeometry(ITEM_GRID.slotSize, 0.004, 0.006).unwrap());
-  const verticalMesh = kit.mesh(createBoxGeometry(0.006, 0.004, ITEM_GRID.slotSize).unwrap());
   const baseMat = kit.material(Materials.standard({
     baseColor: [...linearColor(0x1c1714), 1], metallic: 0.35, roughness: 0.9,
     emissive: linearColor(0x050403), emissiveIntensity: 0.14,
@@ -434,13 +432,18 @@ export function tableItemGrid(
   const edge = ITEM_GRID.slotSize / 2 - 0.003;
   for (const actor of ['player', 'boss'] as const) {
     const grid = ITEM_GRID[actor];
+    const trim: StaticBoxPart[] = [];
     for (let index = 0; index < ITEM_GRID.columns * 2; index += 1) {
-      const slot = kit.group(parent, { pos: itemSlotPosition(actor, index) });
-      const base = kit.spawn(slot, baseMesh, baseMat, { pos: [0, -0.003, 0] });
+      // Retain each base as a pick target, batch only the decorative rails.
+      const [x,y,z] = itemSlotPosition(actor, index);
+      const base = kit.spawn(parent, baseMesh, baseMat, { pos: [x, y - 0.003, z] });
       bases.set(base, { actor, index });
-      for (const z of [-edge, edge]) kit.spawn(slot, horizontalMesh, barMat, { pos: [0, 0.002, z] });
-      for (const x of [-edge, edge]) kit.spawn(slot, verticalMesh, barMat, { pos: [x, 0.002, 0] });
+      for (const d of [-edge, edge]) {
+        trim.push({pos:[x,y+.002,z+d],size:[ITEM_GRID.slotSize,.004,.006]});
+        trim.push({pos:[x+d,y+.002,z],size:[.006,.004,ITEM_GRID.slotSize]});
+      }
     }
+    kit.spawn(parent,kit.mesh(createMergedBoxesGeometry(trim).unwrap()),barMat,{});
     kit.light(
       parent,
       [

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 export default async function mobileStartup(play) {
   const {page} = play;
   const read = 'blood-ante.compatibility';
-    const c=await page.context().newCDPSession(page);
+  const c=await page.context().newCDPSession(page);
   await c.send('Emulation.setUserAgentOverride',{userAgent:'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/133.0.0.0 Mobile Safari/537.36'});
   await c.send('Emulation.setDeviceMetricsOverride',{width:844,height:390,mobile:true,deviceScaleFactor:2});
   await c.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5});
@@ -46,7 +46,12 @@ export default async function mobileStartup(play) {
     assert.equal(scene.heads,6);
     assert.equal(scene.mobileTable,true);
     await play.screenshot(pass+'-table');
-    results.push({pass,room:scene.tableReady,mobile:scene.mobileTable,phase:scene.phase,locked:scene.locked,metrics:await page.evaluate(()=>[innerWidth,innerHeight,navigator.maxTouchPoints])});
+    const hit = page.locator('.ba-mobile').getByRole('button', {name:'要牌', exact:true});
+    await press(hit);
+    const dealt = await play.waitFor(s=>s.total>scene.total && s.round===scene.round, {read,timeoutMs:12000});
+    await play.advance(.8,{read});
+    await play.screenshot(pass+'-hit');
+    results.push({pass,before:scene.total,after:dealt.total,room:scene.tableReady,mobile:scene.mobileTable,phase:scene.phase,locked:scene.locked,metrics:await page.evaluate(()=>[innerWidth,innerHeight,navigator.maxTouchPoints])});
   }
   return results;
 }

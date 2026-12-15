@@ -1,3 +1,4 @@
+import { qualityChange } from './render-budget.ts';
 import { readSettings, settingsKey, tableAudio } from './scene-audio.ts';
 import type { developerPanel } from './dev-panel.ts';
 import { attachHoldToSkip } from './hold-skip.ts';
@@ -766,6 +767,7 @@ export function attachTableControls(
       quality = mode;
       writeSettings({ muted, volume });
       atmosphere.apply(quality);
+      doc.dispatchEvent(new CustomEvent(qualityChange, { detail: quality }));
     },
   });
   let lastShadeLevel = -1;
