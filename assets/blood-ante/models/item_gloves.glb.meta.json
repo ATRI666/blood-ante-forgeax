@@ -105,9 +105,8 @@
     {
       "guid": "01a267e1-c90a-7003-aea9-d46821e0b75e",
       "kind": "sampler",
-      "name": "Sampler_0",
       "sourceIndex": 0,
-      "sourceKey": "sampler:Sampler_0"
+      "sourceKey": "sampler"
     }
   ]
 }

@@ -1,15 +1,13 @@
 {
   "importSettings": {
-    "defaultSceneIndex": 2,
+    "defaultSceneIndex": 0,
     "diagnostics": {
       "matrixTrsCoexistNodes": [],
       "nodeNames": [
-        "Cube",
-        "Hammer_WoodHandle",
-        "item_hammer_MAT_AgedBrass",
-        "item_hammer_MAT_DarkWax",
-        "item_hammer_MAT_OldIron",
-        "round_spectacles"
+        "Hammer_BrassCollar",
+        "Hammer_HeadSide",
+        "Hammer_RagBand",
+        "Hammer_WoodHandle"
       ],
       "unsupportedExtensions": []
     }
@@ -57,7 +55,47 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:Cube"
+      "sourceKey": "mesh:Cube.002"
+    },
+    {
+      "payloadSchema": {
+        "additionalProperties": true,
+        "properties": {
+          "materialSlotDefaultOverrides": {
+            "additionalProperties": {
+              "nullable": true,
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "materialSlots": {
+            "items": {
+              "additionalProperties": true,
+              "properties": {
+                "defaultMaterialGuid": {
+                  "type": "string"
+                },
+                "slotName": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "sourceKey": {
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slotName"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "semantic": "mesh-material-slot-defaults",
+      "sourceKey": "mesh:Cube.004"
     },
     {
       "payloadSchema": {
@@ -138,152 +176,9 @@
       },
       "semantic": "mesh-material-slot-defaults",
       "sourceKey": "mesh:Cylinder.006"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:Cube.004"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:Cube.002"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:Circle.008"
     }
   ],
   "sourceOverrides": {
-    "mesh:Circle.008": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a267e9-830f-7c05-8592-53d915d22b88",
-          "slotName": "round_spectacles",
-          "sourceKey": "material:round_spectacles"
-        },
-        {
-          "defaultMaterialGuid": "01a267e9-830f-7c05-8592-53da7ad29925",
-          "slotName": "round_spectacles_glass",
-          "sourceKey": "material:round_spectacles_glass"
-        }
-      ]
-    },
-    "mesh:Cube": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a267e9-830f-7c05-8592-53dfd97e32d4",
-          "slotName": "Material",
-          "sourceKey": "material:Material"
-        }
-      ]
-    },
     "mesh:Cube.002": {
       "materialSlots": [
         {
@@ -323,158 +218,67 @@
   },
   "subAssets": [
     {
-      "guid": "01a267e9-830f-7c05-8592-53d86f0c61cc",
+      "guid": "01a267e9-830f-7c05-8592-53d202652b32",
       "kind": "mesh",
-      "name": "Cube",
+      "name": "Cube.002",
       "sourceIndex": 0,
-      "sourceKey": "mesh:Cube"
+      "sourceKey": "mesh:Cube.002"
+    },
+    {
+      "guid": "01a267e9-830f-7c05-8592-53d5655b4b5d",
+      "kind": "mesh",
+      "name": "Cube.004",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:Cube.004"
     },
     {
       "guid": "01a267e9-830f-7c05-8592-53d78ece2ab1",
       "kind": "mesh",
       "name": "Cylinder.005",
-      "sourceIndex": 1,
+      "sourceIndex": 2,
       "sourceKey": "mesh:Cylinder.005"
     },
     {
       "guid": "01a267e9-830f-7c05-8592-53d13c51f7bb",
       "kind": "mesh",
       "name": "Cylinder.006",
-      "sourceIndex": 2,
-      "sourceKey": "mesh:Cylinder.006"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53d5655b4b5d",
-      "kind": "mesh",
-      "name": "Cube.004",
       "sourceIndex": 3,
-      "sourceKey": "mesh:Cube.004"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53d202652b32",
-      "kind": "mesh",
-      "name": "Cube.002",
-      "sourceIndex": 4,
-      "sourceKey": "mesh:Cube.002"
-    },
-    {
-      "guid": "01a267e9-830e-7ea8-9bff-1b246a24f25b",
-      "kind": "mesh",
-      "name": "Circle.008",
-      "sourceIndex": 5,
-      "sourceKey": "mesh:Circle.008"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53dfd97e32d4",
-      "kind": "material",
-      "name": "Material",
-      "sourceIndex": 0,
-      "sourceKey": "material:Material"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53de276b3ffb",
-      "kind": "material",
-      "name": "MAT_DarkWood",
-      "sourceIndex": 1,
-      "sourceKey": "material:MAT_DarkWood"
+      "sourceKey": "mesh:Cylinder.006"
     },
     {
       "guid": "01a267e9-830f-7c05-8592-53db1423e4a3",
       "kind": "material",
       "name": "MAT_AgedBrass",
-      "sourceIndex": 2,
+      "sourceIndex": 0,
       "sourceKey": "material:MAT_AgedBrass"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53dd19d3f646",
-      "kind": "material",
-      "name": "MAT_DarkWax",
-      "sourceIndex": 3,
-      "sourceKey": "material:MAT_DarkWax"
     },
     {
       "guid": "01a267e9-830f-7c05-8592-53dceeca2efd",
       "kind": "material",
       "name": "MAT_OldIron",
-      "sourceIndex": 4,
+      "sourceIndex": 1,
       "sourceKey": "material:MAT_OldIron"
     },
     {
-      "guid": "01a267e9-830f-7c05-8592-53d915d22b88",
+      "guid": "01a267e9-830f-7c05-8592-53dd19d3f646",
       "kind": "material",
-      "name": "round_spectacles",
-      "sourceIndex": 5,
-      "sourceKey": "material:round_spectacles"
+      "name": "MAT_DarkWax",
+      "sourceIndex": 2,
+      "sourceKey": "material:MAT_DarkWax"
     },
     {
-      "guid": "01a267e9-830f-7c05-8592-53da7ad29925",
+      "guid": "01a267e9-830f-7c05-8592-53de276b3ffb",
       "kind": "material",
-      "name": "round_spectacles_glass",
-      "sourceIndex": 6,
-      "sourceKey": "material:round_spectacles_glass"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e048dce735",
-      "kind": "scene",
-      "name": "CC0_Item_Convert",
-      "sourceIndex": 0,
-      "sourceKey": "scene:CC0_Item_Convert"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e1e9611d2d",
-      "kind": "scene",
-      "name": "Item_Aegis",
-      "sourceIndex": 1,
-      "sourceKey": "scene:Item_Aegis"
+      "name": "MAT_DarkWood",
+      "sourceIndex": 3,
+      "sourceKey": "material:MAT_DarkWood"
     },
     {
       "guid": "01a267e9-830f-7c05-8592-53e3ca7f08aa",
       "kind": "scene",
       "name": "Scene",
-      "sourceIndex": 2,
+      "sourceIndex": 0,
       "sourceKey": "scene:Scene"
-    },
-    {
-      "guid": "6d0bcd43-193c-4102-a0c6-e42040103d9a",
-      "kind": "scene",
-      "name": "Scene.001",
-      "sourceIndex": 3,
-      "sourceKey": "scene:Scene.001"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e4e9d4a4a4",
-      "kind": "texture",
-      "name": "round_spectacles_nor_gl_1k",
-      "sourceIndex": 0,
-      "sourceKey": "texture:round_spectacles_nor_gl_1k"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e5b0eea8c4",
-      "kind": "texture",
-      "name": "round_spectacles_diff_1k",
-      "sourceIndex": 1,
-      "sourceKey": "texture:round_spectacles_diff_1k"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e6254df1fa",
-      "kind": "texture",
-      "name": "round_spectacles_arm_1k",
-      "sourceIndex": 2,
-      "sourceKey": "texture:round_spectacles_arm_1k"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e7f4792fcf",
-      "kind": "texture",
-      "name": "round_spectacles_diff_1k__round_spectacles_glass",
-      "sourceIndex": 3,
-      "sourceKey": "texture:round_spectacles_diff_1k__round_spectacles_glass"
-    },
-    {
-      "guid": "01a267e9-830f-7c05-8592-53e8540e6c98",
-      "kind": "sampler",
-      "name": "Sampler_0",
-      "sourceIndex": 0,
-      "sourceKey": "sampler:Sampler_0"
     }
   ]
 }

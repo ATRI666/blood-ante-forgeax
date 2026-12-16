@@ -4,8 +4,7 @@
     "diagnostics": {
       "matrixTrsCoexistNodes": [],
       "nodeNames": [
-        "Cube",
-        "item_iou_binder_notebook"
+        "binder_notebook"
       ],
       "unsupportedExtensions": []
     }
@@ -53,59 +52,10 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:Cube"
-    },
-    {
-      "payloadSchema": {
-        "additionalProperties": true,
-        "properties": {
-          "materialSlotDefaultOverrides": {
-            "additionalProperties": {
-              "nullable": true,
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "materialSlots": {
-            "items": {
-              "additionalProperties": true,
-              "properties": {
-                "defaultMaterialGuid": {
-                  "type": "string"
-                },
-                "slotName": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "sourceKey": {
-                  "minLength": 1,
-                  "type": "string"
-                }
-              },
-              "required": [
-                "slotName"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "type": "object"
-      },
-      "semantic": "mesh-material-slot-defaults",
       "sourceKey": "mesh:Cube.003"
     }
   ],
   "sourceOverrides": {
-    "mesh:Cube": {
-      "materialSlots": [
-        {
-          "defaultMaterialGuid": "01a267e1-aa59-77eb-99e2-7ed7e4154005",
-          "slotName": "Material",
-          "sourceKey": "material:Material"
-        }
-      ]
-    },
     "mesh:Cube.003": {
       "materialSlots": [
         {
@@ -118,31 +68,17 @@
   },
   "subAssets": [
     {
-      "guid": "01a267e1-aa59-77eb-99e2-7ed5e2fcce03",
-      "kind": "mesh",
-      "name": "Cube",
-      "sourceIndex": 0,
-      "sourceKey": "mesh:Cube"
-    },
-    {
       "guid": "01a267e1-aa58-74be-8d96-744514bcb4a6",
       "kind": "mesh",
       "name": "Cube.003",
-      "sourceIndex": 1,
-      "sourceKey": "mesh:Cube.003"
-    },
-    {
-      "guid": "01a267e1-aa59-77eb-99e2-7ed7e4154005",
-      "kind": "material",
-      "name": "Material",
       "sourceIndex": 0,
-      "sourceKey": "material:Material"
+      "sourceKey": "mesh:Cube.003"
     },
     {
       "guid": "01a267e1-aa59-77eb-99e2-7ed641cba7e4",
       "kind": "material",
       "name": "binder_notebook",
-      "sourceIndex": 1,
+      "sourceIndex": 0,
       "sourceKey": "material:binder_notebook"
     },
     {
@@ -151,13 +87,6 @@
       "name": "Scene",
       "sourceIndex": 0,
       "sourceKey": "scene:Scene"
-    },
-    {
-      "guid": "5683cc7c-4831-4d91-9440-ea5ff7381416",
-      "kind": "scene",
-      "name": "Scene.001",
-      "sourceIndex": 1,
-      "sourceKey": "scene:Scene.001"
     },
     {
       "guid": "01a267e1-aa59-77eb-99e2-7edae9e0aab5",
@@ -183,9 +112,8 @@
     {
       "guid": "01a267e1-aa59-77eb-99e2-7eddcbb313ee",
       "kind": "sampler",
-      "name": "Sampler_0",
       "sourceIndex": 0,
-      "sourceKey": "sampler:Sampler_0"
+      "sourceKey": "sampler"
     }
   ]
 }

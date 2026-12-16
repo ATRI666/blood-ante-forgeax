@@ -4,8 +4,8 @@
     "diagnostics": {
       "matrixTrsCoexistNodes": [],
       "nodeNames": [
-        "item_handcuffs_CuffKeyhole",
-        "item_handcuffs_CuffSteel"
+        "ChainLink0",
+        "KeyholeA"
       ],
       "unsupportedExtensions": []
     }
@@ -53,7 +53,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:KeyholeA"
+      "sourceKey": "mesh:ChainLink0.001"
     },
     {
       "payloadSchema": {
@@ -93,7 +93,7 @@
         "type": "object"
       },
       "semantic": "mesh-material-slot-defaults",
-      "sourceKey": "mesh:ChainLink0.001"
+      "sourceKey": "mesh:KeyholeA"
     }
   ],
   "sourceOverrides": {
@@ -118,32 +118,32 @@
   },
   "subAssets": [
     {
-      "guid": "01a267e0-1f97-7b4f-9b0e-69bb11cda88f",
-      "kind": "mesh",
-      "name": "KeyholeA",
-      "sourceIndex": 0,
-      "sourceKey": "mesh:KeyholeA"
-    },
-    {
       "guid": "01a267e0-1f96-7d42-a2cf-4fa693a239fa",
       "kind": "mesh",
       "name": "ChainLink0.001",
-      "sourceIndex": 1,
+      "sourceIndex": 0,
       "sourceKey": "mesh:ChainLink0.001"
     },
     {
-      "guid": "01a267e0-1f97-7b4f-9b0e-69c007dd8b4e",
-      "kind": "material",
-      "name": "CuffKeyhole",
-      "sourceIndex": 0,
-      "sourceKey": "material:CuffKeyhole"
+      "guid": "01a267e0-1f97-7b4f-9b0e-69bb11cda88f",
+      "kind": "mesh",
+      "name": "KeyholeA",
+      "sourceIndex": 1,
+      "sourceKey": "mesh:KeyholeA"
     },
     {
       "guid": "01a267e0-1f97-7b4f-9b0e-69bf53fabb3c",
       "kind": "material",
       "name": "CuffSteel",
-      "sourceIndex": 1,
+      "sourceIndex": 0,
       "sourceKey": "material:CuffSteel"
+    },
+    {
+      "guid": "01a267e0-1f97-7b4f-9b0e-69c007dd8b4e",
+      "kind": "material",
+      "name": "CuffKeyhole",
+      "sourceIndex": 1,
+      "sourceKey": "material:CuffKeyhole"
     },
     {
       "guid": "01a267e0-1f97-7b4f-9b0e-69c100e71e7f",
