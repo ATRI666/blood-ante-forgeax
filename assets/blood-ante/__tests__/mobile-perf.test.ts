@@ -22,6 +22,7 @@ function readGlbStats(file: string) {
   return {
     bytes: statSync(full).size,
     meshes: (json.meshes ?? []).length,
+    scenes: (json.scenes ?? []).length,
     nodes: (json.nodes ?? []).map((n: { name?: string }) => n.name ?? ''),
     tris,
   };
@@ -98,5 +99,26 @@ describe('移动端极致性能优化约束', () => {
     const packText = readFileSync(resolve(process.cwd(), 'assets/blood-ante/probe.pack.ts'), 'utf8');
     expect(packText).toContain('startTableWarmup()');
     expect(packText).toContain('startDeferredProps()');
+  });
+
+  it('全部 8 个道具 GLB 均为纯净单 Scene，严禁混入未激活默认 Cube 或无关眼镜节点', () => {
+    const items = [
+      'item_aegis.glb',
+      'item_hammer.glb',
+      'item_iou.glb',
+      'item_handcuffs.glb',
+      'item_gloves.glb',
+      'item_magnifier.glb',
+      'item_saw.glb',
+      'item_syringe.glb',
+    ];
+    for (const file of items) {
+      const stats = readGlbStats(file);
+      expect(stats.scenes, `${file} 必须仅含 1 个激活 Scene`).toBe(1);
+      expect(stats.nodes, `${file} 不得混入 Blender 默认 Cube`).not.toContain('Cube');
+      expect(stats.nodes, `${file} 不得混入无关 round_spectacles`).not.toContain('round_spectacles');
+    }
+    expect(readGlbStats('item_aegis.glb').bytes).toBeLessThan(512 * 1024);
+    expect(readGlbStats('item_hammer.glb').bytes).toBeLessThan(64 * 1024);
   });
 });
